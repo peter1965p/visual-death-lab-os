@@ -65,7 +65,7 @@ def startmedium() -> set[str]:
     """Platten, von denen das Live-System gestartet wurde (Ventoy-Stick, Brennstick): nie als Ziel anbieten."""
     r = subprocess.run(["lsblk", "-J", "-o", "PATH,LABEL,TYPE,PKNAME"], capture_output=True, text=True)
     weg = set()
-    marken = ("VTOYEFI", "VENTOY", "ARCH_", "VDLAB", "ITLAB")
+    marken = ("VTOYEFI", "VENTOY", "ARCH_", "ITLAB_")  # ISO-Label ITLAB_JJJJMM; die Boot-Partition einer Installation heißt ITLABBOOT
 
     def durchsuchen(knoten: list[dict]):
         for x in knoten:
