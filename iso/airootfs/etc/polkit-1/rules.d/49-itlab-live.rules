@@ -1,0 +1,6 @@
+// Nur im Live-System: Der Live-Benutzer darf Festplatten ohne Rückfrage einbinden (für den Umzug aus Windows).
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.udisks2.filesystem-mount") === 0 && subject.user === "itlab" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,5 @@
+# Kein automatischer Bildschirmschoner und keine Sperre nach Leerlauf. Selbst einschaltbar: Einstellungen → Energie/Sperrbildschirm.
+[Daemon]
+Autolock=false
+LockOnResume=false
+Timeout=0

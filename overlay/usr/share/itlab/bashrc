@@ -1,0 +1,43 @@
+# Visual Death Lab OS – Bash mit Design (Orange und Blau). Eigene Anpassungen gehören in ~/.bashrc darunter.
+[[ $- != *i* ]] && return
+
+HISTSIZE=50000
+HISTFILESIZE=50000
+HISTCONTROL=ignoreboth:erasedups
+shopt -s histappend checkwinsize autocd cdspell globstar
+
+[[ -r /usr/share/bash-completion/bash_completion ]] && . /usr/share/bash-completion/bash_completion
+
+# Pfeil hoch/runter sucht im Verlauf nach dem schon Getippten; Tab ohne Groß-/Kleinschreibung
+bind '"\e[A": history-search-backward'
+bind '"\e[B": history-search-forward'
+bind 'set completion-ignore-case on'
+bind 'set show-all-if-ambiguous on'
+bind 'set colored-stats on'
+
+alias ls='ls --color=auto --group-directories-first'
+alias ll='ls -lh'
+alias la='ls -lAh'
+alias grep='grep --color=auto'
+alias ip='ip -color=auto'
+alias df='df -h'
+alias free='free -h'
+
+__itlab_prompt() {
+    local code=$? zweig="" kopf n='\[\e[0m\]'
+    local orange='\[\e[38;2;245;166;35m\]' blau='\[\e[38;2;90;160;230m\]' dim='\[\e[38;2;107;112;128m\]'
+    local gruen='\[\e[38;2;159;211;107m\]' rot='\[\e[38;2;240;113;106m\]' fett='\[\e[1m\]'
+    history -a
+    if [[ $TERM == linux ]]; then # Textkonsole ohne Sonderzeichen und Echtfarben
+        PS1='\u@\h \w \$ '
+        return
+    fi
+    kopf="$orange$fett\u$n$dim@$blau\h$n  $fett\w$n"
+    if zweig=$(git symbolic-ref --quiet --short HEAD 2>/dev/null); then
+        __itlab_zweig=$zweig  # als Variable einsetzen: ein Zweigname wird so nie ausgeführt
+        kopf+="  $gruen⎇ \${__itlab_zweig}$n"
+    fi
+    ((code)) && kopf+="  $rot✘ $code$n"
+    PS1="\n$dim╭─$n $kopf\n$dim╰─$orange❯$n "
+}
+PROMPT_COMMAND=__itlab_prompt

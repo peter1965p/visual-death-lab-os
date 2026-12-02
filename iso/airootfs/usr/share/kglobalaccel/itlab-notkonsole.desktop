@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lab-Notkonsole
+Comment=Konsole für den Notfall (Strg+F10)
+Exec=konsole --profile ITLab -p tabtitle=Notkonsole
+Icon=utilities-terminal
+NoDisplay=true
+X-KDE-Shortcuts=Ctrl+F10

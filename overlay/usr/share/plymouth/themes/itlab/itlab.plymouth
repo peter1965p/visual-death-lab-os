@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Visual Death Lab OS
+Description=Visual Death Lab OS Startbild
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/itlab
+ScriptFile=/usr/share/plymouth/themes/itlab/itlab.script

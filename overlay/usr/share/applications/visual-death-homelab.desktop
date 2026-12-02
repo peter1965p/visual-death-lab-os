@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death HomeLab
+Comment=Heim-Lab als Netzplan
+Exec=/usr/bin/python3 /usr/share/itlab/homelab/desktop.py
+Icon=/usr/share/itlab/icon.png
+Categories=System;Network;
+StartupWMClass=visual-death-homelab

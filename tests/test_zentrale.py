@@ -1,0 +1,119 @@
+import importlib.util
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+W = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(W / "homelab"))
+spec = importlib.util.spec_from_file_location("zentrale_dienst", W / "zentrale/dienst.py")
+d = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(d)
+
+KSCREEN = json.dumps({"outputs": [{"name": "DP-1", "connected": True, "enabled": True, "currentModeId": "1", "scale": 1, "modes": [
+    {"id": "1", "size": {"width": 1920, "height": 1080}, "refreshRate": 60.0},
+    {"id": "2", "size": {"width": 1280, "height": 720}, "refreshRate": 74.97}]}]})
+WPCTL = """PipeWire 'x'
+ └─ Clients:
+Audio
+ ├─ Devices:
+ │      43. Internes Audio [alsa]
+ ├─ Sinks:
+ │      52. Headset                  [vol: 1.00 MUTED]
+ │  *   54. Internes Audio Analog    [vol: 0.40]
+ ├─ Sources:
+ │  *   55. Mikro                    [vol: 0.70]
+Video
+ ├─ Sinks:
+ │      99. Falsch [vol: 1.00]
+"""
+
+
+class Uhr:
+    laeuft = []
+
+    def __init__(self, s, f):
+        self.f, self.ab = f, False
+        Uhr.laeuft.append(self)
+
+    def start(self):
+        pass
+
+    def cancel(self):
+        self.ab = True
+
+
+def zentrale():
+    rufe = []
+
+    def run(*b, gut=(0,)):
+        rufe.append(b)
+        if b[:2] == ("kscreen-doctor", "-j"):
+            return KSCREEN
+        if b[:2] == ("wpctl", "status"):
+            return WPCTL
+        if b[0] == "busctl" and "get-property" in b:
+            return {"DisplaysDBusNames": 'as 1 "display0"', "Brightness": "i 50", "MaxBrightness": "i 200", "Label": 's "Monitor"'}[b[-1]]
+        if b[0] == "checkupdates":
+            return "a 1 -> 2\nb 1 -> 2\n"
+        return ""
+
+    auf = []
+    return d.Zentrale(run, auf.append, Uhr), rufe, auf
+
+
+def test_lesen():
+    z = zentrale()[0]
+    k = z.klang()
+    assert [g["id"] for g in k["ausgabe"]] == ["52", "54"] and k["ausgabe"][0]["stumm"] and k["ausgabe"][1]["standard"]
+    assert k["eingabe"][0]["laut"] == 70
+    a = z.anzeige()
+    assert a["bildschirme"][0]["modi"][1]["hz"] == 75 and a["helligkeit"] == [{"id": "display0", "name": "Monitor", "wert": 25}]
+    assert z.updates()["anzahl"] == 2
+
+
+def test_bildschirm_stellt_sich_ohne_bestaetigung_zurueck():
+    z, rufe, _ = zentrale()
+    assert z.setzen("modus", "2", "DP-1") == {"bedenkzeit": 15}
+    with pytest.raises(d.Fehler, match="erst"):
+        z.setzen("skala", 1.5, "DP-1")
+    Uhr.laeuft[-1].f()  # Zeit abgelaufen
+    assert rufe[-1] == ("kscreen-doctor", "output.DP-1.mode.1") and z.offen is None
+    z.setzen("modus", "2", "DP-1")
+    z.setzen("behalten", True)
+    assert Uhr.laeuft[-1].ab and z.offen is None and rufe[-1] != ("kscreen-doctor", "output.DP-1.mode.1")
+
+
+@pytest.mark.parametrize("was,wert,ziel", [
+    ("modus", "9", "DP-1"), ("modus", "2", "DP-9"), ("skala", 7, "DP-1"), ("helligkeit", 0, "display0"), ("helligkeit", 50, "x"),
+    ("lautstaerke", 101, "54"), ("lautstaerke", True, "54"), ("lautstaerke", 50, "99"), ("stumm", True, "-1"),
+    ("akzent", "red; rm -rf /", None), ("hintergrund", "../../etc/passwd", None), ("__init__", 1, 1), ("unfug", 1, 1)])
+def test_nur_angebotenes_wird_gestellt(was, wert, ziel):
+    z, rufe, _ = zentrale()
+    with pytest.raises(d.Fehler):
+        z.setzen(was, wert, ziel)
+    assert all(r[0] in ("kscreen-doctor", "wpctl", "busctl") and ("-j" in r or "status" in r or "get-property" in r) for r in rufe)
+
+
+def test_oeffnen_nur_aus_der_liste():
+    z, _, auf = zentrale()
+    z.oeffnen("bluetooth")
+    z.oeffnen("alle")
+    assert auf == [["systemsettings", "kcm_bluetooth"], ["systemsettings"]]
+    with pytest.raises(d.Fehler):
+        z.oeffnen("xterm -e boese")
+
+
+def test_nur_mit_token():
+    server, adresse = d.starten(zentrale=zentrale()[0])
+    basis, token = adresse.split("/index.html#")
+    for kopf, soll in (({}, 403), ({"X-Zentrale-Token": token, "Host": "boese.example"}, 403), ({"X-Zentrale-Token": token}, 200)):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(basis + "/api/klang", headers=kopf), timeout=10) as a:
+                assert a.status == soll
+        except urllib.error.HTTPError as e:
+            assert e.code == soll
+    server.shutdown()
