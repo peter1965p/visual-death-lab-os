@@ -1,0 +1,57 @@
+import importlib.machinery
+import importlib.util
+import json
+import tarfile
+from pathlib import Path
+
+LAUF = Path(__file__).resolve().parent.parent / "overlay/usr/local/bin/itlab-aktualisieren"
+lader = importlib.machinery.SourceFileLoader("aktualisieren", str(LAUF))
+spec = importlib.util.spec_from_loader("aktualisieren", lader)
+akt = importlib.util.module_from_spec(spec)
+lader.exec_module(akt)
+
+
+def quelle_bauen(tmp: Path, version: str) -> Path:
+    q = tmp / f"q-{version}"
+    (q / "homelab/web").mkdir(parents=True)
+    (q / "homelab/dienst.py").write_text(f"# dienst {version}\n")
+    (q / "homelab/web/index.html").write_text(f"<p>{version}</p>")
+    (q / "overlay/usr/local/bin").mkdir(parents=True)
+    (q / "overlay/usr/local/bin/itlab-test").write_text(f"#!/bin/sh\n# {version}\n")
+    (q / "etc").mkdir()
+    (q / "etc/passwd").write_text("nicht anfassen")  # liegt außerhalb der Zuordnung
+    (q / "homelab/ausserhalb.py").write_text("nicht in der Liste")
+    return q
+
+
+def test_erstes_einspielen_sicherung_und_rechte(tmp_path):
+    wurzel = tmp_path / "root"
+    (wurzel / "usr/share/itlab/homelab").mkdir(parents=True)
+    (wurzel / "usr/share/itlab/homelab/dienst.py").write_text("# alt\n")
+    n = akt.anwenden(quelle_bauen(tmp_path, "v2"), wurzel, "abc123")
+    assert n == 3
+    assert (wurzel / "usr/share/itlab/homelab/dienst.py").read_text() == "# dienst v2\n"
+    assert (wurzel / "usr/share/itlab/homelab/web/index.html").read_text() == "<p>v2</p>"
+    assert (wurzel / "usr/local/bin/itlab-test").stat().st_mode & 0o777 == 0o755
+    assert not (wurzel / "etc/passwd").exists() and not (wurzel / "usr/share/itlab/homelab/ausserhalb.py").exists()
+    sicherung = list((wurzel / "var/lib/itlab/sicherung").glob("*.tar.gz"))
+    assert len(sicherung) == 1 and "usr/share/itlab/homelab/dienst.py" in tarfile.open(sicherung[0]).getnames()
+    assert json.loads((wurzel / "var/lib/itlab/stand.json").read_text())["stand"] == "abc123"
+
+
+def test_zweites_mal_nichts_zu_tun(tmp_path):
+    wurzel, q = tmp_path / "root", quelle_bauen(tmp_path, "v2")
+    akt.anwenden(q, wurzel, "a")
+    assert akt.anwenden(q, wurzel, "a") == 0 and akt.aenderungen(q, wurzel) == []
+
+
+def test_nur_geaenderte_dateien(tmp_path):
+    wurzel = tmp_path / "root"
+    akt.anwenden(quelle_bauen(tmp_path, "v1"), wurzel, "a")
+    q2 = quelle_bauen(tmp_path, "v2")
+    assert sorted(str(n) for _, n in akt.aenderungen(q2, wurzel)) == [
+        "usr/local/bin/itlab-test", "usr/share/itlab/homelab/dienst.py", "usr/share/itlab/homelab/web/index.html"]
+    (q2 / "homelab/web/index.html").write_text("<p>v1</p>")
+    (q2 / "homelab/dienst.py").write_text("# dienst v1\n")
+    (q2 / "overlay/usr/local/bin/itlab-test").write_text("#!/bin/sh\n# v1\n")
+    assert akt.aenderungen(q2, wurzel) == []
