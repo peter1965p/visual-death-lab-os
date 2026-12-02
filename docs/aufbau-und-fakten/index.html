@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Visual Death Lab OS – Aufbau und Fakten</title>
+<style>
+@page { size: A4; margin: 20mm 17mm 20mm 17mm;
+  @top-left { content: "Visual Death Lab OS – Aufbau und Fakten"; font: 8pt "Noto Sans", sans-serif; color: #8a8a85; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 7.5pt "Noto Sans", sans-serif; color: #8a8a85; } }
+* { box-sizing: border-box; }
+body { font: 10.4pt/1.58 "Noto Sans", sans-serif; color: #1f1f1d; margin: 0; }
+h1, h2, h3 { font-family: "Noto Serif", Georgia, serif; font-weight: 400; color: #141413; }
+h1 { font-size: 29pt; line-height: 1.15; margin: 4mm 0 4mm; }
+h2 { font-size: 19pt; margin: 9mm 0 3mm; page-break-after: avoid; }
+h3 { font-size: 14pt; margin: 6mm 0 2mm; page-break-after: avoid; }
+p { margin: 0 0 3mm; }
+.meta { margin: 0 0 4mm; }
+.chip { display: inline-block; background: #efeee8; border-radius: 4px; padding: 0.4mm 2.2mm; font-size: 9.4pt; color: #3d3d3a; margin-right: 2mm; }
+img.breit { width: 100%; border-radius: 6px; display: block; margin: 3mm 0 1.5mm; }
+figure { margin: 3mm 0 4mm; page-break-inside: avoid; }
+figure img { width: 100%; border-radius: 6px; display: block; }
+figcaption { font-style: italic; font-size: 9.4pt; color: #3d3d3a; margin-top: 1.5mm; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9.6pt; }
+th { background: #f5f4ee; text-align: left; font-weight: 400; color: #3d3d3a; padding: 2.6mm 3mm; border: 1px solid #e8e6dc; }
+td { padding: 2.6mm 3mm; border: 1px solid #e8e6dc; vertical-align: top; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; break-after: avoid; }
+h2 + p, h3 + figure, h2 + h3, p + table { break-before: avoid; }
+table.beisammen { break-inside: avoid; }
+figure { break-inside: avoid; }
+h2, h3 { break-after: avoid; }
+td b { font-weight: 600; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #f1f0ea; border-radius: 3px; padding: 0 1mm; }
+ul { margin: 0 0 4mm 5mm; padding: 0; } li { margin: 0 0 1.4mm; }
+.hinweis { border-left: 3px solid #f5a623; background: #fdf6e8; padding: 2.5mm 4mm; margin: 3mm 0 5mm; border-radius: 0 4px 4px 0; page-break-inside: avoid; }
+.bild2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+svg text { font-family: "Noto Sans", sans-serif; }
+</style>
+</head>
+<body>
+
+<h1>Visual Death Lab OS –<br>Aufbau und Fakten</h1>
+<div class="meta"><span class="chip">02.12.2026</span><span class="chip">@Peter</span></div>
+<img class="breit" src="bilder/hero.jpg" alt="">
+
+<h2>Warum ich das mache</h2>
+<p>Ein eigenes Betriebssystem ist kein Kursprojekt und kein Kundenauftrag. Ich habe es gebaut, weil mich genau das antreibt: Systeme aufsetzen, Fehler bis zur Ursache verfolgen und alles so dokumentieren, dass ein anderer Admin morgen weitermachen kann.</p>
+<p>Wer sich fragt, ob jemand mit meiner Erfahrung noch Lust auf eigene Technik hat: Die Antwort steht unten, mit Versionsnummern, Prüfsummen, echten Fehlern samt Lösung und Aufnahmen vom ersten Lauf auf echter Hardware. Gebaut habe ich es zusammen mit einem KI-Assistenten. Ich gebe Ziel, Aussehen und Entscheidungen vor, der Assistent setzt um, testet in virtuellen Maschinen und schreibt mit.</p>
+
+<h2>Überblick</h2>
+<p>Am 1. und 2. Dezember 2026 ist ein eigenes Linux mit grafischem Installer entstanden. Es basiert auf Arch Linux, bringt ein eigenes HomeLab für virtuelle Maschinen und Container mit und hält sich nach der Installation selbst aktuell. Alle Werte unten sind am 2.12. auf dem Laptop und im Bau-Rechner direkt abgelesen.</p>
+<table>
+<thead><tr><th style="width:32%">Kennzahl</th><th>Wert</th></tr></thead><tbody>
+<tr><td>Basis</td><td>Arch Linux (rollierend), Pakete kommen direkt von den Arch-Mirrors</td></tr>
+<tr><td>Oberfläche</td><td>KDE Plasma, Anmeldebild COSMIC (cosmic-greeter über greetd), Look in Blau und Orange</td></tr>
+<tr><td>Installer</td><td>PyQt6, 8 Seiten (Willkommen, Region, System, Festplatte, Benutzer, Software, Überblick, Installation); der Motor läuft als root und bekommt seine Aufträge als JSON</td></tr>
+<tr><td>Plattenaufteilung</td><td>GPT mit 1 MB BIOS-Boot, 2 GB EFI (/boot) und btrfs mit den Teilvolumen @, @home, @log und @pkg</td></tr>
+<tr><td>Bootloader</td><td>Limine, startet auf UEFI- und BIOS-Rechnern von derselben Platte</td></tr>
+<tr><td>ISO</td><td>2,45 GB (archiso), UEFI und BIOS, Datenträgername ITLAB_JJJJMM, Bau in einer Arch-VM in 10 bis 15 Minuten</td></tr>
+<tr><td>Eingebaut</td><td>HomeLab 0.2, Lab-Zentrale, Windows-Umzug, Visual Death SysUpdate, AdGuard Home, Visual Studio Code mit Coding Forever, Visual Death DB Studio, Visual Death Art, paru</td></tr>
+<tr><td>Automatische Tests</td><td>113 Tests (Installer, Systemerkennung, HomeLab, Updater)</td></tr>
+<tr><td>Getestet auf</td><td>HP-Laptop mit Toshiba-NVMe (256 GB), 8 Kernen und 15,4 GB RAM, UEFI, gestartet von einem Ventoy-Stick</td></tr>
+<tr><td>Quellcode</td><td>öffentlich auf GitHub: github.com/peter1965p/visual-death-lab-os</td></tr>
+</tbody></table>
+
+<h2>Aufbau</h2>
+<p>Zwei Bauteile sind bewusst getrennt: das Live-Medium (die ISO, ein schreibgeschütztes System im Arbeitsspeicher) und das installierte System, das der Installer frisch aus den Paketquellen auf die Platte schreibt. Die Pakete kommen aus dem Netz. Das hält die ISO klein und das System aktuell.</p>
+<figure>
+<svg viewBox="0 0 760 392" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="760" height="392" rx="8" fill="#ffffff" stroke="#e8e6dc"/>
+  <text x="16" y="24" font-size="13" font-weight="700" fill="#1f1f1d">Ein Stick, ein Installer, ein System, und danach alles übers Netz</text>
+  <rect x="16" y="40" width="238" height="64" rx="6" fill="#eef4fb" stroke="#4a8fd8"/>
+  <text x="28" y="62" font-size="12" font-weight="700" fill="#1f1f1d">Ventoy-Stick mit ISO</text>
+  <text x="28" y="80" font-size="10.5" fill="#444">archiso · UEFI + BIOS · 2,45 GB</text>
+  <text x="28" y="94" font-size="10.5" fill="#444">Live-System mit Plasma + Installer</text>
+  <rect x="286" y="40" width="230" height="64" rx="6" fill="#eef4fb" stroke="#4a8fd8"/>
+  <text x="298" y="62" font-size="12" font-weight="700" fill="#1f1f1d">Installer (PyQt6)</text>
+  <text x="298" y="80" font-size="10.5" fill="#444">läuft als normaler Benutzer, zeigt</text>
+  <text x="298" y="94" font-size="10.5" fill="#444">Seiten und Karte, ändert nichts</text>
+  <rect x="548" y="40" width="196" height="64" rx="6" fill="#fdf3e0" stroke="#f5a623"/>
+  <text x="560" y="62" font-size="12" font-weight="700" fill="#1f1f1d">Motor (Python, root)</text>
+  <text x="560" y="80" font-size="10.5" fill="#444">prüft, teilt auf, installiert,</text>
+  <text x="560" y="94" font-size="10.5" fill="#444">richtet ein, schreibt Limine</text>
+  <path d="M254 72 L284 72 M284 72 L278 68 M284 72 L278 76" stroke="#4a8fd8" stroke-width="2" fill="none"/><path d="M516 72 L546 72 M546 72 L540 68 M546 72 L540 76" stroke="#f5a623" stroke-width="2" fill="none"/>
+  <text x="470" y="118" font-size="9.5" fill="#777">eine JSON-Zeile</text>
+  <path d="M646 104 L646 142" stroke="#f5a623" stroke-width="2"/><path d="M646 142 L641 134 M646 142 L651 134" stroke="#f5a623" stroke-width="2"/>
+  <rect x="16" y="144" width="728" height="116" rx="8" fill="#f7f9fc" stroke="#4a8fd8" stroke-width="1.5"/>
+  <text x="30" y="166" font-size="12.5" font-weight="700" fill="#1f1f1d">Installiertes System · Arch Linux + KDE Plasma + COSMIC-Anmeldebild · btrfs mit Schnappschüssen · Limine</text>
+  <rect x="30" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="40" y="200" font-size="11" font-weight="700" fill="#1f1f1d">HomeLab 0.2</text><text x="40" y="216" font-size="10" fill="#555">VMs, Container, Docker,</text><text x="40" y="229" font-size="10" fill="#555">Netzplan, AdGuard Home</text>
+  <rect x="204" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="214" y="200" font-size="11" font-weight="700" fill="#1f1f1d">Lab-Zentrale</text><text x="214" y="216" font-size="10" fill="#555">Anzeige, Klang, Netz,</text><text x="214" y="229" font-size="10" fill="#555">Updates an einem Ort</text>
+  <rect x="378" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="388" y="200" font-size="11" font-weight="700" fill="#1f1f1d">Entwicklung</text><text x="388" y="216" font-size="10" fill="#555">VS Code + Coding Forever,</text><text x="388" y="229" font-size="10" fill="#555">DB Studio, Art, paru</text>
+  <rect x="552" y="180" width="180" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="562" y="200" font-size="11" font-weight="700" fill="#1f1f1d">SysUpdate + Windows-Umzug</text><text x="562" y="216" font-size="10" fill="#555">Updates, Daten von Windows</text><text x="562" y="229" font-size="10" fill="#555">sichern und zurückspielen</text>
+  <path d="M380 260 L380 290" stroke="#f5a623" stroke-width="2" stroke-dasharray="5 3"/><path d="M380 292 L375 284 M380 292 L385 284" stroke="#f5a623" stroke-width="2"/>
+  <text x="392" y="278" font-size="9.5" fill="#777">täglich um 4 Uhr und 4 Minuten nach jedem Start</text>
+  <rect x="16" y="294" width="238" height="84" rx="6" fill="#fff" stroke="#e8e6dc"/><text x="28" y="316" font-size="12" font-weight="700" fill="#1f1f1d">Arch-Mirror</text><text x="28" y="334" font-size="10.5" fill="#444">Systempakete (pacman),</text><text x="28" y="348" font-size="10.5" fill="#444">Sicherheitsupdates, SysUpdate</text>
+  <rect x="261" y="294" width="238" height="84" rx="6" fill="#fff" stroke="#e8e6dc"/><text x="273" y="316" font-size="12" font-weight="700" fill="#1f1f1d">GitHub (öffentliches Repo)</text><text x="273" y="334" font-size="10.5" fill="#444">Lab-Programme, Paketliste,</text><text x="273" y="348" font-size="10.5" fill="#444">Erweiterungen: itlab-aktualisieren</text>
+  <rect x="506" y="294" width="238" height="84" rx="6" fill="#fff" stroke="#e8e6dc"/><text x="518" y="316" font-size="12" font-weight="700" fill="#1f1f1d">AUR (optional)</text><text x="518" y="334" font-size="10.5" fill="#444">VS Code und eigene Wünsche</text><text x="518" y="348" font-size="10.5" fill="#444">über paru, aus SysUpdate heraus</text>
+</svg>
+<figcaption>Von der ISO bis zum selbst aktualisierenden System. Blau: normaler Benutzer, orange: root und Netzwege.</figcaption>
+</figure>
+
+<h2>Der Installer</h2>
+<p>Die Oberfläche läuft als normaler Benutzer und darf nichts am System ändern. Sie schickt dem Motor eine JSON-Zeile mit Platte, Benutzer, Region und Auswahl. Der Motor antwortet zeilenweise mit Fortschritt (<code>@ 42 Text</code>) oder Fehler (<code>! Text</code>). So kann die Oberfläche nie aus Versehen als root laufen, der Motor ist ohne Oberfläche testbar, und beides lässt sich getrennt ersetzen.</p>
+<table>
+<thead><tr><th style="width:20%">Seite</th><th>Was sie tut</th></tr></thead><tbody>
+<tr><td>Willkommen</td><td>Begrüßung, WLAN-Wahl und Internetprüfung (ohne Internet geht es nicht weiter)</td></tr>
+<tr><td>Region</td><td>Sprache, Tastatur, Zeitzone</td></tr>
+<tr><td>System</td><td>erkennt vorhandene Systeme auf allen Platten (nur lesend) und bietet Übernehmen, Umbauen oder Reparieren an</td></tr>
+<tr><td>Festplatte</td><td>grafische Karte mit Controllern, Platten und USB-Geräten, mit Datenverkehr in Blau (Lesen) und Orange (Schreiben); das Startmedium ist gesperrt</td></tr>
+<tr><td>Benutzer</td><td>Name, Kennwort (bewusst ohne Mindestlänge: der Besitzer entscheidet), Rechnername</td></tr>
+<tr><td>Software</td><td>Heim-Lab, Entwicklung, Gaming, Office frei kombinierbar, alles mit Schaltern; Visual Death SysUpdate, DB Studio und Art sind immer dabei</td></tr>
+<tr><td>Überblick</td><td>zeigt vor dem Start alles, was passiert; bei Umbau und Reparatur steht dort ausdrücklich, dass nichts gelöscht wird</td></tr>
+<tr><td>Installation</td><td>Fortschritt mit Wiederholung bei Netzproblemen (bis zu 8 Versuche); am Ende „Jetzt neu starten“</td></tr>
+</tbody></table>
+<figure><img src="bilder/25-plattenkarte-echte-hardware.png" alt="">
+<figcaption>Die Plattenkarte mit Controllern, Platten und USB-Geräten. Das Startmedium ist gesperrt, damit niemand den Stick löscht, von dem er installiert.</figcaption></figure>
+
+<h2>Vorhandene Systeme erkennen und übernehmen</h2>
+<p>Der Installer erkennt, was schon auf dem Rechner ist: Windows, Arch-, Debian- und andere Linux-Systeme. Er hängt sie nur lesend ein, liest die Paketlisten (pacman, dpkg), Dienste, Benutzer, Docker-Volumes, VM-Konfigurationen und WLAN-Zugänge und zeigt eine Vorschau mit Größen. Jede Kategorie persönlicher Daten lässt sich einzeln abwählen.</p>
+<table>
+<thead><tr><th style="width:24%">Stufe</th><th>Was passiert</th><th style="width:30%">Schutz</th></tr></thead><tbody>
+<tr><td><b>1 Erkennen</b></td><td>Betriebssystem, Platte, Dateisystem, Größe, Startprogramm, Benutzer werden angezeigt</td><td>nur lesend, nichts wird verändert</td></tr>
+<tr><td><b>2 Inventar und Vorschau</b></td><td>Pakete werden in „kommt mit“, „wird ersetzt“, „lässt das Lab aus“, „gibt es nicht“ und „ist ohnehin dabei“ sortiert</td><td>der Benutzer sieht und entscheidet</td></tr>
+<tr><td><b>3 Übernahme</b></td><td>frische Installation, danach Daten, Programme, Dienste und WLAN aus dem alten System</td><td>Liegt das alte System auf der Zielplatte, wird vorher auf eine andere Platte gesichert und mit <code>tar -t</code> geprüft, bevor etwas gelöscht wird</td></tr>
+<tr><td><b>4 Umbau</b></td><td>Lab-Oberfläche und Programme kommen auf das vorhandene Arch-System, ohne etwas zu löschen</td><td>btrfs-Schnappschuss vorher; Kernel, Startprogramm, Benutzer und Daten bleiben</td></tr>
+<tr><td><b>Reparatur</b></td><td>eine abgebrochene Installation wird erkannt; fehlende Schritte werden nachgeholt</td><td>Schnappschuss vorher; Daten und Benutzer bleiben</td></tr>
+</tbody></table>
+<figure><img src="bilder/uebernahme.png" alt="">
+<figcaption>Vorschau bei der Übernahme (Testlauf in der VM): persönliche Daten, Dienste, Docker-Volumes und WLAN-Zugänge lassen sich einzeln abwählen.</figcaption></figure>
+<figure><img src="bilder/umbau.png" alt="">
+<figcaption>Umbau auf ein vorhandenes System (Testlauf in der VM): „Umbauen: auf diesem System, ohne etwas zu löschen“.</figcaption></figure>
+
+<h2>Das fertige System</h2>
+<table>
+<thead><tr><th style="width:24%">Baustein</th><th>Umsetzung</th></tr></thead><tbody>
+<tr><td>Anmeldung und Desktop</td><td>cosmic-greeter über greetd mit eigenem Anmeldebild, danach KDE Plasma mit eigenem Farbschema; die Taskleiste startet mit Lab-Zentrale, Kate, Dolphin und Firefox</td></tr>
+<tr><td>Energiesparen</td><td>bei Netzbetrieb sind Bildschirmabschaltung, Ruhezustand und Sperrbildschirm aus (im Live- und im installierten System); wer will, schaltet sie selbst ein</td></tr>
+<tr><td>WLAN</td><td>die im Live-System eingerichtete Verbindung wird ins installierte System kopiert</td></tr>
+<tr><td>HomeLab 0.2</td><td>Netzplan, Übersicht, virtuelle Maschinen, Container und Docker, ein Dienst auf 127.0.0.1 mit Token</td></tr>
+<tr><td>Lab-Zentrale</td><td>Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort; liest die echten Werte des Rechners</td></tr>
+<tr><td>Visual Death SysUpdate</td><td>Arch-Pakete, jetzt mit eigenem Schritt für die Lab-Programme und, wenn gewünscht, AUR</td></tr>
+<tr><td>AdGuard Home</td><td>Standard-Container im HomeLab, wird beim ersten Start angelegt (Einrichtung unter http://localhost:3000); ist Port 53 belegt, startet er ohne DNS-Port</td></tr>
+<tr><td>Entwicklung</td><td>Visual Studio Code (Microsoft-Build aus dem AUR, nicht Code - OSS) mit der eigenen Erweiterung Coding Forever; base-devel, Node.js, Python, Rust, Go, Docker</td></tr>
+<tr><td>Visual Death-Familie</td><td>DB Studio (fertiges Paket mit geprüfter SHA-256-Summe) und Art sind immer dabei; Studio und Route sind wählbar</td></tr>
+<tr><td>paru</td><td>AUR-Helfer, gebaut als unprivilegierter Benutzer und als Paket installiert</td></tr>
+</tbody></table>
+
+<h2>HomeLab</h2>
+<p>Das HomeLab ist eine eigene Anwendung mit Netzplan, Übersicht und Gästen. Neu seit Version 0.2: VMs und Container lassen sich mit einem Klick anlegen. Vorher prüft das HomeLab, ob der Rechner das kann, und sperrt „Anlegen“, solange ein Punkt rot ist.</p>
+<table>
+<thead><tr><th style="width:24%">Prüfung (VM)</th><th>Was geprüft wird</th></tr></thead><tbody>
+<tr><td>Virtualisierung und KVM</td><td>VT-x oder AMD-V in der CPU, <code>/dev/kvm</code> vorhanden</td></tr>
+<tr><td>libvirt</td><td>der Verwaltungsdienst antwortet</td></tr>
+<tr><td>Prozessorkerne</td><td>nicht mehr als der Rechner hat; Warnung, wenn alle vergeben werden</td></tr>
+<tr><td>Arbeitsspeicher</td><td>so viel wie verlangt, ohne dass dem Rechner weniger als 1,5 GB oder ein Siebtel bleibt</td></tr>
+<tr><td>Festplattenplatz</td><td>virtuelle Platte plus 5 GB Reserve; ISO zusätzlich</td></tr>
+<tr><td>ISO, UEFI, Name, Netz</td><td>Abbild lesbar, UEFI-Firmware vorhanden, Name frei, Netz existiert</td></tr>
+</tbody></table>
+<p>Bei Containern (Docker) prüft das HomeLab Dienst, Name, Image, belegte Ports, Netz, Arbeitsspeicher und Platz. Vorlagen gibt es für Nginx, PostgreSQL, Redis und AdGuard Home. Die Docker-Seite zeigt alle laufenden Container mit Laufzeit, Ports, CPU und RAM. Ein Fehler beim Anlegen räumt alles Halbfertige wieder auf.</p>
+
+<h2>Updates übers Netz</h2>
+<p>Nach der Installation soll nichts mehr mit Stick oder Konsole nötig sein. Ein Zeitplan holt alles selbst.</p>
+<table>
+<thead><tr><th style="width:24%">Baustein</th><th>Umsetzung</th></tr></thead><tbody>
+<tr><td>Lab-Programme</td><td><code>itlab-aktualisieren</code> lädt den Stand aus dem öffentlichen GitHub-Repo und ersetzt nur HomeLab, Lab-Zentrale, Umzug, Starter, Menüeinträge, Erweiterungen und Zeitpläne; die ersetzten Dateien werden vorher gesichert (<code>/var/lib/itlab/sicherung</code>)</td></tr>
+<tr><td>Paketliste</td><td><code>pakete.txt</code> im Repo nennt Pakete aus den offiziellen Arch-Quellen, die nachinstalliert werden, mit Abschnitten wie „wenn libvirt“; höchstens 40 pro Lauf, geprüfte Namen, nur Pakete, die es gibt</td></tr>
+<tr><td>Zeitplan</td><td><code>itlab-aktualisieren.timer</code> läuft 4 Minuten nach jedem Start und danach täglich; SysUpdate aktualisiert die Arch-Pakete täglich um 4 Uhr, ohne einen Laptop aufzuwecken</td></tr>
+<tr><td>Einmal eingeschaltet</td><td>der Zeitplan wird bei Installation, Umbau und beim ersten Update gesetzt und danach nie wieder angefasst: Wer ihn abschaltet, behält das so</td></tr>
+<tr><td>AUR</td><td>VS Code und eigene Wünsche über paru; in SysUpdate ein Schalter, standardmäßig aus</td></tr>
+<tr><td>Coding Forever</td><td>die Erweiterung liegt als <code>.vsix</code> im System und wird beim Anmelden in VS Code eingerichtet, wenn sie fehlt oder älter ist</td></tr>
+</tbody></table>
+<div class="hinweis">Was weiter eine neue ISO braucht: Änderungen am Installer selbst (Plattenoptionen, Sprachauswahl, Installationsablauf) und Systemeinstellungen in <code>/etc</code>. Der Updater fasst diese Dateien absichtlich nicht an.</div>
+
+<h2>Bauen und testen</h2>
+<table>
+<thead><tr><th style="width:30%">Werkzeug</th><th>Wofür</th></tr></thead><tbody>
+<tr><td><b>archiso / mkarchiso</b></td><td>baut aus einem Profil (Ordner) die bootfähige ISO</td></tr>
+<tr><td><b>Arch-VM mit QEMU/KVM</b></td><td>Bau- und Test-Rechner, Zugang nur über 127.0.0.1, ohne root-Rechte auf dem Wirt (<code>build/vm.sh</code>)</td></tr>
+<tr><td><b>pacstrap, arch-chroot, genfstab</b></td><td>Grundsystem auf die Platte schreiben und darin arbeiten</td></tr>
+<tr><td><b>Limine</b></td><td>Bootloader des installierten Systems (UEFI und BIOS)</td></tr>
+<tr><td><b>PyQt6</b></td><td>grafischer Installer, dazu <code>build/test-vm.py</code>: die Test-VM wird über QMP ferngesteuert (Bildschirmfoto, Klicks, Tastatur)</td></tr>
+<tr><td><b>Ventoy</b></td><td>Test-Stick, auf den man ISO-Dateien einfach kopiert; jede ISO wird per SHA-256 geprüft, bevor sie auf den Stick geht</td></tr>
+</tbody></table>
+<p>Ein Bau kopiert die Quellen in die Bau-VM, setzt dort das Profil zusammen, ruft <code>mkarchiso</code> auf, holt die ISO zurück und vergleicht die Prüfsumme. In einer virtuellen Maschine wurden die Installation bis zum startenden System, das Live-System im BIOS-Modus, der Windows-Umzug mit echtem NTFS-Datenträger und das HomeLab gegen echtes Docker und libvirt getestet. Die letzten Schritte, die eine VM nicht zeigt, laufen auf echter Hardware.</p>
+
+<h2>Auf echter Hardware</h2>
+<p>Der erste Lauf auf dem Laptop am Morgen des 2.12. brach bei 91 % ab und zeigte Fehler, die keine VM gezeigt hatte. Daraus entstanden die Reparatur und der Umbau. Der Verlauf des Tages auf demselben Gerät:</p>
+<table>
+<thead><tr><th style="width:26%">Schritt</th><th>Ergebnis</th></tr></thead><tbody>
+<tr><td>Erste Installation</td><td>Download-Abbruch bei 23 % („Operation too slow“), dann bei 91 % Fehler beim Bootloader</td></tr>
+<tr><td>System erkannt</td><td>Der Installer erkannte das halbfertige Arch-System auf der NVMe samt 871 Paketen und dem Benutzer und bot „Reparieren“ an</td></tr>
+<tr><td>Reparatur</td><td>durchgelaufen bis „Fertig“, danach Neustart in Anmeldebild und Desktop</td></tr>
+<tr><td>Umbau</td><td>auf dem reparierten System ohne Löschen durchgelaufen (952 Pakete, davon 90 ausdrücklich installiert)</td></tr>
+<tr><td>HomeLab</td><td>alle Prüfpunkte für die VM-Anlage grün; AdGuard Home läuft als Standard-Container</td></tr>
+</tbody></table>
+
+<h2>Probleme und Lösungen</h2>
+<p>Jedes Problem wurde bis zur Ursache verfolgt und dauerhaft gelöst, nicht nur umgangen.</p>
+<table>
+<thead><tr><th style="width:24%">Problem</th><th style="width:36%">Ursache</th><th>Lösung</th></tr></thead><tbody>
+<tr><td>Download-Abbruch bei 23 %</td><td>ein einzelner Mirror-Download stockte 10 Sekunden („Operation too slow“); pacman bricht die ganze Transaktion ab</td><td>bis zu 8 Wiederholungen von pacstrap, geladene Pakete bleiben im Zwischenspeicher</td></tr>
+<tr><td>Fortschritt „2286 von 148 MB“ nach einem Neuversuch</td><td>die Messung begann nach der Wiederholung bei null</td><td>Ausgangsstand des Zwischenspeichers wird mitgerechnet</td></tr>
+<tr><td>Installation bricht bei 91 % ab</td><td><code>limine bios-install</code> scheiterte an einer alten Dateisystem-Signatur in der 1-MB-Partition</td><td>Partition wird vorher genullt; auf UEFI-Rechnern ist der Fehler nicht mehr tödlich</td></tr>
+<tr><td>Startmedium nicht gesperrt</td><td>die Erkennung lieferte <code>/dev/sda1</code> statt <code>/dev/sda</code></td><td>Elternplatte über PKNAME suchen, auch bei flacher Liste</td></tr>
+<tr><td>Systemplatte fälschlich gesperrt</td><td>die Boot-Partition der Installation heißt <code>ITLABBOOT</code> und passte auf das Muster „ITLAB“</td><td>Erkennung nur noch auf den ISO-Namen <code>ITLAB_</code></td></tr>
+<tr><td>Benutzerliste bei btrfs-Quellen leer</td><td>das Home liegt im Teilvolumen @home, nicht im Wurzelvolumen</td><td>Benutzer werden im Geschwister-Teilvolumen gesucht</td></tr>
+<tr><td>Überblick ohne Knöpfe</td><td>durch die neue Seite „System“ verschob sich die Seitenzählung um eins</td><td>Bedingung auf alle Seiten bis zur Installation angepasst</td></tr>
+<tr><td>HomeLab: „virtqemud-sock“ fehlt</td><td>aktuelles libvirt arbeitet modular; der Installer hatte nur <code>libvirtd.socket</code> aktiviert und dem Benutzer keine Gruppen gegeben</td><td>Dienste <code>virtqemud</code>, <code>virtnetworkd</code>, <code>virtstoraged</code>, <code>virtnodedevd</code>, <code>virtlogd</code> und die Gruppen docker und libvirt in Installation, Umbau und Reparatur</td></tr>
+<tr><td>Taskleiste zeigt Einstellungen statt Lab-Zentrale</td><td>das Plasma-Widget liest gespeicherte Starter erst nach einem Neustart der Shell</td><td>die Starter werden per D-Bus gesetzt und plasmashell wird neu gestartet</td></tr>
+<tr><td>Ventoy: „Syntax error in ventoy.json“</td><td>die Datei <code>/ventoy/ventoy.json</code> war leer (0 Byte)</td><td>gültiges JSON eingetragen</td></tr>
+<tr><td>AdGuard ohne DNS-Port</td><td>Port 53 war auf dem Laptop schon belegt</td><td>das HomeLab startet den Container ohne Port 53, die Weboberfläche bleibt</td></tr>
+<tr><td>Code - OSS statt Visual Studio Code</td><td>das Arch-Paket <code>code</code> ist Code - OSS</td><td>Microsofts Build aus dem AUR, gebaut als unprivilegierter Benutzer; Code - OSS wird entfernt</td></tr>
+<tr><td>HomeLab käme nach dem Bau nicht hoch</td><td>das Bauskript kopierte eine neue Quelldatei nicht ins System</td><td>vor dem ersten Einsatz gefunden und die Dateiliste ergänzt</td></tr>
+</tbody></table>
+
+<h2>Sicherheit und Sorgfalt</h2>
+<ul>
+<li>Der Installer löscht <b>nur ganze Platten</b> und verlangt dafür einen ausdrücklichen Schalter. Der Motor prüft alles noch einmal, die Oberfläche ist nur eine Bitte.</li>
+<li>Vorhandene Systeme werden <b>nur lesend</b> eingehängt; Umbau und Reparatur legen vorher einen Schnappschuss an.</li>
+<li>Der HomeLab-Dienst lauscht nur auf 127.0.0.1, verlangt ein Zufalls-Token im Header, prüft den Host-Namen und gibt nur geprüfte Namen an Befehle weiter. Container-Speicher sind nur benannte Volumes, nie Ordner des Rechners.</li>
+<li>Der Updater ersetzt nur Dateien aus einer festen Liste, sichert vorher und lädt <b>keinen</b> Code ohne Prüfung der Pfade; er lädt aber den <code>main</code>-Zweig des eigenen Repos und spielt ihn als root ein, es gibt noch keine Signatur.</li>
+<li>Kennwörter und Schlüssel gehören nie in Image, Repo oder Protokoll.</li>
+<li>Eigene Namen und Logos; Arch, KDE, COSMIC und CachyOS werden nicht als eigene Marken ausgegeben. Das System sagt „basiert auf Arch Linux“.</li>
+</ul>
+
+<h2 style="break-before: page">Einblicke in den laufenden Betrieb</h2>
+<p>Die Fotos stammen vom Laptop am 2.12.2026, die Bildschirmaufnahmen aus Testläufen in virtuellen Maschinen.</p>
+<h3>Start und Anmeldung</h3>
+<figure><img src="bilder/foto-limine.jpg" alt=""><figcaption>Das Startmenü von Limine auf dem Laptop: „Visual Death Lab OS“ und der Notfalleintrag mit Meldungen.</figcaption></figure>
+<figure><img src="bilder/foto-greeter.jpg" alt=""><figcaption>Der Anmeldebildschirm mit Uhr, WLAN-Anzeige und Benutzer.</figcaption></figure>
+<h3>Installer</h3>
+<figure><img src="bilder/foto-software.jpg" alt=""><figcaption>Die Software-Seite mit Schaltern und den Kombinationen „Nur Grundsystem“, „Büro“, „Entwickler“, „Entwickler + Heim-Lab“, „Spielerechner“ und „Alles“ (Foto vom ersten Reparaturlauf).</figcaption></figure>
+<figure><img src="bilder/foto-fertig.jpg" alt=""><figcaption>Fertigmeldung nach dem Umbau: „USB-Stick oder DVD entfernen und neu starten“.</figcaption></figure>
+<h3>HomeLab</h3>
+<figure><img src="bilder/foto-vm.jpg" alt=""><figcaption>Neue VM anlegen: Der Laptop besteht alle Prüfpunkte (Virtualisierung, KVM, libvirt, Kerne, Arbeitsspeicher, Platz, Name, Netz); der Hinweis zur fehlenden ISO ist gewollt.</figcaption></figure>
+<figure><img src="bilder/foto-docker.jpg" alt=""><figcaption>Docker-Übersicht: AdGuard Home läuft als Standard-Container, Port 3000, 23 MB Arbeitsspeicher.</figcaption></figure>
+<h3>Lab-Zentrale</h3>
+<figure><img src="bilder/19-lab-zentrale-echt.png" alt=""><figcaption>Die Lab-Zentrale mit den echten Werten des Arbeitsrechners: Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort.</figcaption></figure>
+
+<h2>Was noch offen ist</h2>
+<ul>
+<li>Eine <b>echte VM</b> mit ISO über das HomeLab auf dem Laptop anlegen (die Prüfung ist getestet, das Anlegen bisher nur in Tests).</li>
+<li>Start mit <b>Secure Boot</b>.</li>
+<li>Installation <b>neben Windows</b> und <b>verschlüsselte Platten</b>.</li>
+<li><b>Mehrere Sprachen</b> im Installer und übersetzbare eigene Programme.</li>
+<li>Die <b>NetMap</b> (Netzkarte) als Standard in jeder Installation, auch ohne HomeLab.</li>
+<li>HomeLab: Firewall, Speicher &amp; Sicherung, Einstellungen (sie kommen übers Update).</li>
+<li>Langzeittest: Aktualisierungen über Wochen und Monate.</li>
+</ul>
+
+<h2>Wichtige Dateien</h2>
+<table class="beisammen">
+<thead><tr><th style="width:42%">Datei</th><th>Inhalt</th></tr></thead><tbody>
+<tr><td><code>build/vm.sh</code>, <code>iso.sh</code>, <code>in-vm.sh</code></td><td>Bau-VM, Bau anstoßen, Profil zusammensetzen</td></tr>
+<tr><td><code>build/test-vm.py</code></td><td>Test-VM ferngesteuert über QMP</td></tr>
+<tr><td><code>installer/itlab/motor.py</code></td><td>Installationsmotor (root)</td></tr>
+<tr><td><code>installer/itlab/oberflaeche.py</code></td><td>Installer-Oberfläche (PyQt6)</td></tr>
+<tr><td><code>installer/itlab/katalog.py</code></td><td>Pakete je Bereich, feste Programme</td></tr>
+<tr><td><code>installer/itlab/uebernahme.py</code></td><td>Systemerkennung, Inventar, Vorschau</td></tr>
+<tr><td><code>homelab/dienst.py</code>, <code>anlegen.py</code></td><td>HomeLab-Dienst, VMs und Container anlegen</td></tr>
+<tr><td><code>overlay/usr/local/bin/itlab-aktualisieren</code></td><td>Updater über das Netz, <code>pakete.txt</code> im Repo</td></tr>
+<tr><td><code>docs/</code></td><td>Pflichtenheft, Testprotokoll, Anleitung „Betriebssystem selbst bauen“</td></tr>
+</tbody></table>
+
+</body>
+</html>
