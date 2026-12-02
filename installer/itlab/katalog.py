@@ -11,8 +11,8 @@ firefox fakeroot libkscreen kconfig udisks2 ntfs-3g xdg-user-dirs bash-completio
 BEREICHE = {
     "heimlab": ("Heim-Lab", "Virtuelle Maschinen, Container und Docker",
                 "qemu-desktop libvirt virt-viewer dnsmasq edk2-ovmf lxc docker docker-compose docker-buildx nftables openssh konsole".split()),
-    "entwicklung": ("Entwicklung", "Editor, Compiler, Sprachen und Werkzeuge",
-                    "base-devel code nodejs npm python-pip rust go docker docker-compose github-cli konsole".split()),
+    "entwicklung": ("Entwicklung", "Visual Studio Code, Compiler, Sprachen und Werkzeuge",
+                    "base-devel nodejs npm python-pip rust go docker docker-compose github-cli konsole".split()),
     "gaming": ("Gaming", "Steam, Lutris und Leistungswerkzeuge",
                "steam lutris wine gamemode mangohud lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel".split()),
     "office": ("Office", "LibreOffice, Mail, Drucken und Scannen",
@@ -25,6 +25,9 @@ EIGENE = {
     "art": ("Visual Death Art", "peter1965p/visual-death-art"),
     "route": ("Visual Death Route", "peter1965p/visual-death-route"),
 }
+
+# Fester Bestandteil der Death-Familie und der Entwicklung: immer dabei, ohne Schalter (Kürzel → Name, Repo, Ordner in ~/Programme)
+FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "VisualDeathDBStudio")}
 
 KOMBINATIONEN = {
     "Nur Grundsystem": ([], []),

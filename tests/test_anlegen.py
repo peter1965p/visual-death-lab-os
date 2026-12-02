@@ -186,3 +186,59 @@ def test_ohne_libvirt_kommt_eine_pruefliste_statt_eines_abbruchs(tmp_path):
         raise RuntimeError("error: failed to connect to the hypervisor\nerror: No such file or directory")
     erg = anlegen.VMs(kaputt, rechner(tmp_path), tmp_path).pruefen(ANFRAGE)
     assert not erg["moeglich"] and stufen(erg)["libvirt"] == "fehler" and stufen(erg)["Virtualisierung"] == "ok"
+
+
+def standard(tmp_path, d, port_frei=lambda p: True):
+    c = anlegen.Container(d, d, rechner(tmp_path), port_frei)
+    return c, tmp_path / "cfg" / "standard.json"
+
+
+def test_standard_adguard_wird_einmal_angelegt(tmp_path):
+    d = Docker()
+    c, datei = standard(tmp_path, d)
+    assert anlegen.standard_einrichten(c, datei) == ["adguard"]
+    lauf = [a for a in d.rufe if a[0] == "run"][0]
+    assert "adguard/adguardhome" in lauf and "-v" in lauf and "adguard-conf:/opt/adguardhome/conf" in lauf and "53:53/udp" in lauf
+    assert anlegen.standard_einrichten(c, datei) == [] and len([a for a in d.rufe if a[0] == "run"]) == 1
+
+
+def test_standard_wartet_wenn_docker_noch_nicht_laeuft(tmp_path):
+    def aus(*a):
+        raise RuntimeError("Cannot connect")
+    c, datei = standard(tmp_path, aus)
+    assert anlegen.standard_einrichten(c, datei) == [] and not datei.exists()
+
+
+def test_standard_ohne_dns_port_wenn_53_belegt(tmp_path):
+    d = Docker()
+    c, datei = standard(tmp_path, d, port_frei=lambda p: p != 53)
+    assert anlegen.standard_einrichten(c, datei) == ["adguard"]
+    lauf = [a for a in d.rufe if a[0] == "run"][0]
+    assert "3000:3000" in lauf and "53:53/tcp" not in lauf
+
+
+def test_standard_fasst_vorhandenen_container_nicht_an_und_versucht_nur_dreimal(tmp_path):
+    d = Docker(vorhanden="adguard\n")
+    c, datei = standard(tmp_path, d)
+    assert anlegen.standard_einrichten(c, datei) == [] and not [a for a in d.rufe if a[0] == "run"]
+    d2 = Docker()
+    d2.d_lang = None
+
+    def kaputt(*a):
+        if a[0] == "run":
+            raise RuntimeError("kaputt")
+        return Docker()(*a)
+    (tmp_path / "zwei").mkdir()
+    c2, datei2 = standard(tmp_path / "zwei", kaputt)
+    for _ in range(5):
+        anlegen.standard_einrichten(c2, datei2)
+    import json
+    assert json.loads(datei2.read_text())["adguard"]["versuche"] == 3
+
+
+def test_volumen_nur_benannte_volumes(tmp_path):
+    d = Docker()
+    c = anlegen.Container(d, d, rechner(tmp_path), lambda p: True)
+    for schlecht in ("/etc:/x", "../x:/y", "a b:/c", "vol:relativ", "vol:/a b"):
+        with pytest.raises(anlegen.Eingabefehler):
+            c.pruefen({**CONT, "volumen": [schlecht]})

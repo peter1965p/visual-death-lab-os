@@ -95,3 +95,14 @@ def test_dienste_und_gruppen():
     assert "virtqemud.socket" in motor.dienste_fuer(["heimlab"]) and "libvirtd.socket" not in motor.dienste_fuer(["heimlab"])
     assert motor.gruppen_fuer(["heimlab"]) == ["docker", "libvirt"] and motor.gruppen_fuer(["office"]) == []
     assert motor.dienste_fuer(["entwicklung"]) == ["docker.socket"]
+
+
+def test_dbstudio_ist_fester_bestandteil():
+    assert "dbstudio" not in katalog.EIGENE and "dbstudio" in katalog.FEST
+    assert motor.pruefen(dict(GUT))["programme"] == ["dbstudio"]
+    assert motor.pruefen({**GUT, "programme": ["vds"]})["programme"] == ["dbstudio", "vds"]
+    umbau = {"modus": "umbau", "bereiche": [], "programme": ["art"], "quelle": {"pfad": "/dev/sda2", "fs": "btrfs", "subvol": "@", "benutzer": "a"},
+             "uebernahme": {}}
+    assert motor.pruefen(umbau)["programme"] == ["dbstudio", "art"]
+    assert abgelehnt(programme=["dbstudio"])  # nur über FEST, nicht als frei wählbarer Schlüssel
+    assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio"

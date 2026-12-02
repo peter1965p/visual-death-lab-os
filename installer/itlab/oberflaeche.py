@@ -319,7 +319,7 @@ class Installer(QWidget):
         lay.addLayout(gitter, 1)
         karte = QFrame(objectName="karte")
         v = QVBoxLayout(karte)
-        v.addWidget(label("<b>Visual Death Programme</b> – SysUpdate für Updates und Installationen ist immer dabei."))
+        v.addWidget(label("<b>Visual Death Programme</b> – SysUpdate und Visual Death DB Studio sind immer dabei."))
         zeile = QHBoxLayout()
         self.programme = {}
         for schl, (name, _) in katalog.EIGENE.items():
@@ -432,7 +432,7 @@ class Installer(QWidget):
         if nr == UEBERBLICK:
             a = self.angaben()
             namen = [katalog.BEREICHE[b][0] for b in a["bereiche"]] or ["nur Grundsystem"]
-            eigene = ["Visual Death SysUpdate"] + [katalog.EIGENE[p][0] for p in a["programme"]]
+            eigene = ["Visual Death SysUpdate"] + [(katalog.FEST.get(p) or katalog.EIGENE[p])[0] for p in dict.fromkeys([*katalog.FEST, *a["programme"]])]
             zeilen = []
             if umbau:
                 zeilen.append(f"System:  {self.system.zusammenfassung()}")
