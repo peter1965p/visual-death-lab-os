@@ -89,3 +89,36 @@ def test_obergrenze_fuer_pakete(tmp_path):
     (tmp_path / "pakete.txt").write_text("[immer]\n" + "\n".join(f"p{i}" for i in range(100)))
     fehlt, _ = akt.fehlende_pakete(tmp_path, hat=lambda n: False, kennt=lambda n: True)
     assert len(fehlt) == akt.MAX_PAKETE
+
+
+class Lauf:
+    def __init__(self):
+        self.rufe = []
+
+    def __call__(self, befehl, **k):
+        self.rufe.append(befehl)
+
+        class R:
+            returncode = 0
+        return R()
+
+
+def test_automatik_wird_nur_beim_ersten_mal_eingeschaltet(tmp_path):
+    (tmp_path / "etc/systemd/system").mkdir(parents=True)
+    for u in ("auto-update.timer", "itlab-aktualisieren.timer"):
+        (tmp_path / "etc/systemd/system" / u).write_text("[Timer]")
+    lauf = Lauf()
+    assert akt.automatik_sicherstellen(tmp_path, lauf) == ["itlab-aktualisieren.timer", "auto-update.timer"]
+    conf = (tmp_path / "etc/auto-update.conf").read_text()
+    assert "ENABLED=1" in conf and "MODE=daily" in conf and "TIME=04:00" in conf
+    assert "WakeSystem" not in (tmp_path / "etc/systemd/system/auto-update.timer.d/schedule.conf").read_text()
+    assert all(b[:3] == ["systemctl", "--root", str(tmp_path)] for b in lauf.rufe)
+    assert akt.automatik_sicherstellen(tmp_path, lauf) == [] and len(lauf.rufe) == 2  # beim zweiten Mal nichts mehr
+
+
+def test_automatik_ueberschreibt_vorhandene_einstellung_nicht(tmp_path):
+    (tmp_path / "etc/systemd/system").mkdir(parents=True)
+    (tmp_path / "etc/systemd/system/auto-update.timer").write_text("[Timer]")
+    (tmp_path / "etc/auto-update.conf").write_text("ENABLED=0\n")
+    akt.automatik_sicherstellen(tmp_path, Lauf())
+    assert (tmp_path / "etc/auto-update.conf").read_text() == "ENABLED=0\n"

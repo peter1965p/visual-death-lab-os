@@ -1,0 +1,8 @@
+[Unit]
+Description=Lab-Programme und Pakete aus dem Netz aktualisieren
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:shutdown --who=itlab --why="Lab-Update läuft" /usr/local/bin/itlab-aktualisieren
