@@ -6,7 +6,9 @@ Benutzer und Einstellungen bleiben unberührt. Aufruf: sudo itlab-aktualisieren 
 import hashlib
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -28,6 +30,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("overlay/etc/xdg/autostart/itlab-erweiterungen.desktop", "etc/xdg/autostart/itlab-erweiterungen.desktop"),
 ]
 MAX_BYTES = 200 * 1024 * 1024
+MAX_PAKETE = 40  # so viele neue Pakete höchstens pro Lauf
+PAKETNAME = re.compile(r"[a-z0-9@_+][a-z0-9@._+-]{0,60}")
 
 
 def herunterladen(ziel: Path) -> tuple[Path, str]:
@@ -65,6 +69,40 @@ def aenderungen(quelle: Path, wurzel: Path = WURZEL) -> list[tuple[Path, Path]]:
     return [(f, n) for f, n in dateien(quelle) if pruefsumme(f) != pruefsumme(wurzel / n)]
 
 
+def paketliste(text: str, installiert) -> list[str]:
+    """Aus pakete.txt die Namen, die für dieses System gelten. `installiert(name)` sagt, ob ein Paket schon da ist."""
+    gilt, namen = True, []
+    for zeile in text.splitlines():
+        z = zeile.split("#", 1)[0].strip()
+        if not z:
+            continue
+        if z.startswith("["):
+            m = re.fullmatch(r"\[(immer|wenn ([a-z0-9@_+][a-z0-9@._+-]*))\]", z)
+            gilt = bool(m) and (m.group(1) == "immer" or installiert(m.group(2)))
+            continue
+        if gilt and PAKETNAME.fullmatch(z) and z not in namen:
+            namen.append(z)
+    return namen
+
+
+def pacman_hat(name: str) -> bool:
+    return subprocess.run(["pacman", "-Q", name], capture_output=True).returncode == 0
+
+
+def pacman_kennt(name: str) -> bool:
+    return subprocess.run(["pacman", "-Si", name], capture_output=True).returncode == 0
+
+
+def fehlende_pakete(quelle: Path, hat=pacman_hat, kennt=pacman_kennt) -> tuple[list[str], list[str]]:
+    """(einzuspielende, unbekannte) – schon installierte fallen heraus, Namen ohne Treffer in den Arch-Quellen werden gemeldet."""
+    datei = quelle / "pakete.txt"
+    if not datei.is_file():
+        return [], []
+    fehlend = [n for n in paketliste(datei.read_text(errors="replace"), hat) if not hat(n)]
+    gut = [n for n in fehlend if kennt(n)]
+    return gut[:MAX_PAKETE], [n for n in fehlend if n not in gut]
+
+
 def anwenden(quelle: Path, wurzel: Path, stand: str) -> int:
     neu = aenderungen(quelle, wurzel)
     if not neu:
@@ -98,15 +136,26 @@ def main():
         except OSError as e:
             raise SystemExit(f"Keine Verbindung zu GitHub: {e}")
         neu = aenderungen(quelle)
-        if not neu:
+        pakete, unbekannt = fehlende_pakete(quelle) if WURZEL == Path("/") else ([], [])
+        if not neu and not pakete:
             return print("Schon aktuell. Es gibt nichts zu tun.")
-        print(f"{len(neu)} Datei(en) haben sich geändert:")
-        for _, n in neu[:12]:
-            print("  ", n)
+        if neu:
+            print(f"{len(neu)} Datei(en) haben sich geändert:")
+            for _, n in neu[:12]:
+                print("  ", n)
+        if pakete:
+            print(f"{len(pakete)} Paket(e) fehlen und kommen aus den Arch-Quellen dazu: {', '.join(pakete)}")
+        for n in unbekannt:
+            print(f"Hinweis: „{n}“ gibt es in den Arch-Quellen nicht (übersprungen).")
         if nur_pruefen:
             return print("Mit „sudo itlab-aktualisieren“ einspielen.")
-        anzahl = anwenden(quelle, WURZEL, stand)
-        print(f"Fertig: {anzahl} Datei(en) erneuert (Stand {stand}). Die alten Dateien liegen in /var/lib/itlab/sicherung.")
+        if neu:
+            anzahl = anwenden(quelle, WURZEL, stand)
+            print(f"Fertig: {anzahl} Datei(en) erneuert (Stand {stand}). Die alten Dateien liegen in /var/lib/itlab/sicherung.")
+        if pakete:
+            r = subprocess.run(["pacman", "-S", "--needed", "--noconfirm", *pakete])
+            if r.returncode:
+                print("Die Pakete ließen sich nicht installieren. Meist hilft erst ein System-Update (SysUpdate), dann noch einmal.")
         print("Offene Fenster (HomeLab, Zentrale) einmal schließen und neu öffnen.")
 
 

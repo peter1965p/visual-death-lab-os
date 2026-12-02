@@ -1,0 +1,11 @@
+# Pakete, die das Lab-Update bei Bedarf nachinstalliert (nur offizielle Arch-Quellen, kein AUR).
+# Ein Paket pro Zeile, Kommentare mit #. Abschnitte:
+#   [immer]            auf jedem System
+#   [wenn PAKET]       nur, wenn PAKET schon installiert ist (z. B. [wenn libvirt] für Heim-Lab-Systeme)
+# Installiert wird mit „pacman -S --needed“; Vorhandenes bleibt unberührt, nichts wird entfernt.
+
+[immer]
+reflector
+
+[wenn libvirt]
+virt-viewer
