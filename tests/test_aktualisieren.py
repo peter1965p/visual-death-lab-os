@@ -55,3 +55,37 @@ def test_nur_geaenderte_dateien(tmp_path):
     (q2 / "homelab/dienst.py").write_text("# dienst v1\n")
     (q2 / "overlay/usr/local/bin/itlab-test").write_text("#!/bin/sh\n# v1\n")
     assert akt.aenderungen(q2, wurzel) == []
+
+
+def test_paketliste_abschnitte_und_pruefung():
+    text = """# Kommentar
+[immer]
+reflector   # mit Kommentar
+reflector
+-bose
+BIG
+
+[wenn libvirt]
+virt-viewer
+[wenn nichtda]
+geheim
+[kaputt]
+auchnicht
+"""
+    namen = akt.paketliste(text, lambda n: n == "libvirt")
+    assert namen == ["reflector", "virt-viewer"]
+    assert akt.paketliste("[wenn x]\na\n[immer]\nb\n", lambda n: False) == ["b"]
+    assert akt.paketliste("[immer]\nfoo; rm -rf /\n$(boese)\nok\n", lambda n: True) == ["ok"]
+
+
+def test_fehlende_pakete_und_unbekannte(tmp_path):
+    (tmp_path / "pakete.txt").write_text("[immer]\nda\nfehlt\nnirgends\n")
+    fehlt, unbekannt = akt.fehlende_pakete(tmp_path, hat=lambda n: n == "da", kennt=lambda n: n != "nirgends")
+    assert fehlt == ["fehlt"] and unbekannt == ["nirgends"]
+    assert akt.fehlende_pakete(tmp_path / "leer") == ([], [])
+
+
+def test_obergrenze_fuer_pakete(tmp_path):
+    (tmp_path / "pakete.txt").write_text("[immer]\n" + "\n".join(f"p{i}" for i in range(100)))
+    fehlt, _ = akt.fehlende_pakete(tmp_path, hat=lambda n: False, kennt=lambda n: True)
+    assert len(fehlt) == akt.MAX_PAKETE
