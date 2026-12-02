@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab-Zentrale</title>
+<style>
+:root{color-scheme:dark}
+:root.hell{color-scheme:light}:root.hell body{background:#f4f5f7;color:#1f2229}:root.hell aside{background:#ebedf1}:root.hell .k,:root.hell .stat,:root.hell dialog{background:#fff;color:#1f2229}:root.hell .stat b{color:#1f2229}
+:root.hell aside,:root.hell .k,:root.hell .stat,:root.hell button,:root.hell select,:root.hell input[type=search]{border-color:#d5d8df}:root.hell .stat{border-left-color:#b86e00}:root.hell button,:root.hell select,:root.hell input[type=search]{background-color:#f7f8fa;color:#1f2229}
+:root.hell aside a:hover,:root.hell aside a.an{background:#dcdfe6}:root.hell aside a.an,:root.hell .k h2{color:#b86e00}:root.hell button.o{color:#b86e00;border-color:#b86e00}:root.hell button.b{color:#1f5fa8;border-color:#1f5fa8}:root.hell .sch{background:#c3c7d0}:root.hell .sch.an{background:#b86e00}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1c22;color:#e7e8ec;font:13px "Noto Sans",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none}
+aside{width:230px;flex:none;overflow-x:hidden;background:#1c1e24;border-right:1px solid #383b47;padding:14px 11px;display:flex;flex-direction:column;overflow-y:auto}
+aside img{width:190px;margin:2px 4px 6px}h4{font-size:11px;color:#9a9eab;margin:12px 0 4px 14px;text-transform:uppercase}
+aside a{display:flex;justify-content:space-between;padding:7px 14px;border-radius:8px;cursor:pointer}aside a:hover,aside a.an{background:#2c303b}aside a.an{color:#f5a623}aside a i{color:#9a9eab;font-style:normal}
+.stat{margin-top:auto;background:#252833;border:1px solid #383b47;border-left:4px solid #f5a623;border-radius:12px;padding:10px 12px;color:#9a9eab;line-height:1.6}.stat b{color:#e7e8ec;display:block;font-size:14px}
+main{flex:1;padding:14px 22px;display:flex;flex-direction:column;overflow:auto}
+header{display:flex;gap:14px;align-items:flex-start}h1{font-size:22px}.u{color:#9a9eab;margin-top:3px}
+input[type=search]{margin-left:auto;background:#1d1f26;border:1px solid #383b47;border-radius:9px;padding:9px 14px;width:320px;color:#e7e8ec;font:inherit}
+input:focus,select:focus{outline:1px solid #f5a623}
+.gitter{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:16px}
+.gitter.einzeln{grid-template-columns:minmax(360px,760px)}
+.k{background:#252833;border:1px solid #383b47;border-radius:13px;padding:15px 18px;display:flex;flex-direction:column;gap:9px;min-height:260px}
+.k[hidden]{display:none}.k h2{font-size:15px;color:#f5a623;display:flex;justify-content:space-between}.k h2 small{color:#9a9eab;font-weight:400;font-size:11px}
+.z{display:flex;justify-content:space-between;align-items:center;gap:12px}.d{color:#9a9eab}.f{color:#f0716a}
+input[type=range]{flex:1;accent-color:#5aa0e6}select{background:#1d1f26;color:#e7e8ec;border:1px solid #383b47;border-radius:7px;padding:5px 8px;font:inherit;max-width:260px}
+.knoepfe{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}button{background:none;color:#e7e8ec;border:1px solid #383b47;border-radius:8px;padding:7px 13px;font:inherit;cursor:pointer}button:hover{background:#2c303b}
+button.o{border-color:#f5a623;color:#f5a623;font-weight:700}button.b{border-color:#5aa0e6;color:#5aa0e6}
+.sch{width:38px;height:20px;border-radius:12px;background:#383b47;position:relative;border:0;padding:0;flex:none}.sch:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}.sch.an{background:#f5a623}.sch.an:after{left:20px}.sch:hover{background:#4a4e5c}.sch.an:hover{background:#f5a623}
+.farbe{width:24px;height:24px;border-radius:50%;margin-left:8px;border:0}.farbe.an{outline:2px solid #e7e8ec;outline-offset:2px}.farbe:hover{filter:brightness(1.15)}
+.gross{font-size:30px;font-weight:700}.gross small{font-size:14px;font-weight:400;color:#9a9eab}
+.balken{height:6px;background:#1d1f26;border-radius:4px;flex:1;overflow:hidden}.balken i{display:block;height:100%;background:#5aa0e6}
+.punkt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f0716a;margin-right:7px}.punkt.an{background:#3ecf8e}
+.liste{max-height:150px;overflow:auto;font:12px "JetBrains Mono","DejaVu Sans Mono",monospace;color:#9a9eab;user-select:text}
+#meldung{background:#3f2a12;color:#f5a623;border-radius:8px;padding:8px 14px;margin-top:10px;display:none}
+dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;border-radius:14px;padding:22px;width:430px}dialog::backdrop{background:#0009}dialog .knoepfe{margin-top:16px;justify-content:flex-end}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#383b47;border-radius:5px}
+</style></head><body>
+<aside><img src="logo-hell.png" alt="Päffgen IT">
+<h4>Zentrale</h4><a class="an" data-seite="">Überblick</a>
+<h4>Gerät</h4><a data-seite="anzeige">Anzeige</a><a data-seite="klang">Klang</a><a data-seite="netzwerk">Netzwerk</a><a data-kde="bluetooth">Bluetooth <i>↗</i></a><a data-kde="drucker">Drucker <i>↗</i></a><a data-kde="tastatur">Tastatur <i>↗</i></a><a data-kde="maus">Maus <i>↗</i></a>
+<h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-kde="benutzer">Benutzer <i>↗</i></a>
+<h4>System</h4><a data-seite="updates">Updates und Programme</a><a data-kde="homelab">HomeLab <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Alle KDE-Einstellungen <i>↗</i></a>
+<div class="stat" id="system"></div></aside>
+<main><header><div><h1 id="titel">Lab-Zentrale</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
+<div id="meldung"></div><div class="gitter" id="gitter"></div></main>
+<dialog id="behalten"><b>Bildschirm so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
+<script>
+const TOKEN = location.hash.slice(1), $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GB = b => (b/1073741824).toFixed(1).replace('.',',')+' GB';
+async function api(weg, daten){ const r = await fetch('/api/'+weg,{method:daten?'POST':'GET',headers:{'X-Zentrale-Token':TOKEN,'Content-Type':'application/json'},body:daten?JSON.stringify(daten):undefined}); const a = await r.json(); if(!r.ok) throw new Error(a.fehler||r.status); return a; }
+function melde(t){ const m=$('#meldung'); m.textContent=t; m.style.display=t?'block':'none'; }
+const schalter = (was, an, ziel='') => `<button class="sch ${an?'an':''}" role="switch" aria-checked="${!!an}" data-was="${was}" data-wert="${an?0:1}" data-ziel="${esc(ziel)}"></button>`;
+const regler = (was, wert, ziel) => `<input type="range" min="${was==='helligkeit'?5:0}" max="100" value="${wert}" data-was="${was}" data-ziel="${esc(ziel)}"><span style="width:38px;text-align:right">${wert} %</span>`;
+const wahl = (was, werte, an, ziel='') => `<select data-was="${was}" data-ziel="${esc(ziel)}">${werte.map(([w,t])=>`<option value="${esc(w)}"${String(w)===String(an)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
+const kde = (was, text, kl='b') => `<button class="${kl}" data-kde="${was}">${text}</button>`;
+const KARTEN = {
+ anzeige:{titel:'Anzeige', worte:'bildschirm auflösung monitor helligkeit skalierung', bau:d=>[d.bildschirme.map(b=>b.name).join(', '),
+   d.bildschirme.map(b=>`<div class="z"><span class="d">${esc(b.name)}</span>${wahl('modus', b.modi.map(m=>[m.id,`${m.groesse} · ${m.hz} Hz`]), b.modus, b.name)}</div><div class="z"><span class="d">Skalierung</span>${wahl('skala',[1,1.25,1.5,1.75,2].map(s=>[s,Math.round(s*100)+' %']), b.skala, b.name)}</div>`).join('')
+   + d.helligkeit.map(h=>`<div class="z"><span class="d">${esc(h.name)}</span>${regler('helligkeit',h.wert,h.id)}</div>`).join('') + `<div class="knoepfe">${kde('anzeige','Mehr Anzeige ↗')}</div>`]},
+ klang:{titel:'Klang', worte:'ton lautstärke mikrofon lautsprecher headset', bau:d=>['PipeWire', ['ausgabe','eingabe'].map(a=>{ const l=d[a], g=l.find(x=>x.standard)||l[0]; if(!g) return `<div class="d">${a==='ausgabe'?'Keine Ausgabe':'Kein Mikrofon'} gefunden</div>`;
+   return `<div class="z"><span class="d">${a==='ausgabe'?'Ausgabe':'Mikrofon'}</span>${wahl('standard', l.map(x=>[x.id,x.name]), g.id)}</div><div class="z">${regler('lautstaerke',Math.min(100,g.laut),g.id)}<span class="d">Ton an</span>${schalter('stumm_um',!g.stumm,g.id)}</div>`; }).join('') + `<div class="knoepfe">${kde('klang','Geräte ↗')}</div>`]},
+ netzwerk:{titel:'Netzwerk', worte:'wlan lan internet router firewall', bau:d=>[d.karten.some(k=>k.verbunden)?'verbunden':'getrennt',
+   d.karten.map(k=>`<div><span class="punkt ${k.verbunden?'an':''}"></span>${k.art==='wifi'?'WLAN':k.art==='bridge'?'Brücke':'Kabel'} · ${esc(k.karte)} <span class="d">${esc(k.name)}</span></div>`).join('')
+   + `<div class="d" id="router">Router wird gesucht …</div>` + (d.wlan===null?'':`<div class="z"><span class="d">WLAN</span>${schalter('wlan',d.wlan)}</div>`) + `<div class="knoepfe">${kde('homelab','Netzplan öffnen','o')}${kde('netzwerk','Verbindungen ↗')}</div>`]},
+ aussehen:{titel:'Aussehen', worte:'farbe design dunkel hell hintergrund nacht schrift', bau:d=>[d.schema,
+   `<div class="z"><span class="d">Dunkles Design</span>${schalter('dunkel',d.dunkel)}</div><div class="z"><span class="d">Akzentfarbe</span><span>${d.akzente.map(f=>`<button class="farbe ${f===d.akzent?'an':''}" style="background:${f}" title="${f}" data-was="akzent" data-wert="${f}"></button>`).join('')}</span></div>`
+   + (d.bilder.length?`<div class="z"><span class="d">Hintergrundbild</span>${wahl('hintergrund',[['','wählen …'],...d.bilder.map(b=>[b,b.replace(/\.\w+$/,'')])],'')}</div>`:'') + `<div class="z"><span class="d">Nachtfarben</span>${schalter('nacht',d.nacht)}</div><div class="knoepfe">${kde('schriften','Schriften ↗')}</div>`]},
+ updates:{titel:'Updates', worte:'aktualisieren programme installieren pakete', bau:d=>['Visual Death SysUpdate',
+   `<div class="gross">${d.anzahl} <small>${d.anzahl===1?'Aktualisierung bereit':'Aktualisierungen bereit'}</small></div><div class="d">Automatisch jede Nacht: ${d.automatisch?'an':'aus'}</div><div class="liste">${d.pakete.map(esc).join('<br>')}</div><div class="knoepfe">${kde('sysupdate','Aktualisieren und installieren','o')}</div>`]}
+};
+async function karte(id){
+  const e = document.querySelector(`.k[data-id="${id}"]`), k = KARTEN[id];
+  try{ const [neben, inhalt] = k.bau(await api(id)); e.innerHTML = `<h2>${k.titel}<small>${esc(neben)}</small></h2>${inhalt}`;
+    if(id==='aussehen') document.documentElement.classList.toggle('hell', /data-was="dunkel" data-wert="1"/.test(inhalt));
+    if(id==='netzwerk') api('router').then(r=>{ const z=e.querySelector('#router'); if(z) z.textContent = `Router: ${r.modell||r.gateway||'unbekannt'} · Anschluss ${r.art}${r.sicher?'':' ?'}`; }).catch(()=>{});
+  }catch(f){ e.innerHTML = `<h2>${k.titel}</h2><div class="f">${esc(f.message)}</div><div class="knoepfe">${kde(id==='updates'?'sysupdate':id,'Fenster öffnen ↗')}</div>`; }
+}
+async function system(){ try{ const s = await api('system'); $('#system').innerHTML = `<b>${esc(s.name)}</b>${esc(s.os)}<br>CPU ${Math.min(100,s.last)} % · RAM ${GB(s.ram)} / ${GB(s.ram_max)}<div class="balken"><i style="width:${s.ram/s.ram_max*100}%"></i></div>Platte ${GB(s.platte)} / ${GB(s.platte_max)}<div class="balken"><i style="width:${s.platte/s.platte_max*100}%"></i></div>`; }catch(f){} }
+let seite = '';
+function filtern(){ const q = $('#suche').value.trim().toLowerCase();
+  document.querySelectorAll('.k').forEach(e=>{ const id=e.dataset.id, k=KARTEN[id]; e.hidden = q ? !(k.titel+' '+k.worte).toLowerCase().includes(q) : !!seite && seite!==id; });
+  $('#gitter').classList.toggle('einzeln', !q && !!seite); }
+async function aendern(was, wert, ziel){
+  if(was==='stumm_um'){ was='stumm'; wert=!wert; }
+  try{ melde(''); const a = await api('setzen',{was, wert, ziel}); if(a.bedenkzeit) bedenken(a.bedenkzeit); }
+  catch(f){ melde('⛔ '+f.message); }
+  const id = {modus:'anzeige',skala:'anzeige',helligkeit:'anzeige',lautstaerke:'klang',stumm:'klang',standard:'klang',wlan:'netzwerk'}[was] || 'aussehen';
+  setTimeout(()=>karte(id), 400);
+}
+let uhr = null;
+function bedenken(s){ const d=$('#behalten'); let r=s; $('#rest').textContent=r; d.showModal(); clearInterval(uhr);
+  uhr=setInterval(()=>{ $('#rest').textContent=--r; if(r<=0){ clearInterval(uhr); d.close(); setTimeout(()=>karte('anzeige'),1200); } },1000); }
+async function antworten(ja){ clearInterval(uhr); $('#behalten').close(); try{ await api('setzen',{was:'behalten',wert:ja}); }catch(f){ melde('⛔ '+f.message); } setTimeout(()=>karte('anzeige'),800); }
+$('#ja').onclick = ()=>antworten(true); $('#verwerfen').onclick = ()=>antworten(false);
+$('#behalten').addEventListener('cancel', e=>{ e.preventDefault(); antworten(false); });
+document.addEventListener('click', async e=>{
+  const k = e.target.closest('[data-kde]'); if(k){ try{ melde(''); await api('oeffnen',{was:k.dataset.kde}); }catch(f){ melde('⛔ '+f.message); } return; }
+  const b = e.target.closest('button[data-was]'); if(b){ const w=b.dataset.wert; return aendern(b.dataset.was, b.dataset.was==='akzent'?w:w==='1', b.dataset.ziel); }
+  const a = e.target.closest('aside a[data-seite]'); if(a){ seite=a.dataset.seite; $('#suche').value=''; document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an',x===a)); $('#titel').textContent = seite?KARTEN[seite].titel:'Lab-Zentrale'; filtern(); }
+});
+document.addEventListener('change', e=>{ const t=e.target, was=t.dataset.was; if(!was) return;
+  if(t.type==='range') return aendern(was, Number(t.value), t.dataset.ziel);
+  if(was==='skala') return aendern(was, Number(t.value), t.dataset.ziel);
+  if(was==='standard') return aendern(was, null, t.value);
+  if(t.value!=='') aendern(was, t.value, t.dataset.ziel); });
+document.addEventListener('input', e=>{ if(e.target.type==='range') e.target.nextElementSibling.textContent = e.target.value+' %'; });
+$('#suche').oninput = filtern;
+$('#gitter').innerHTML = Object.keys(KARTEN).map(id=>`<div class="k" data-id="${id}"><h2>${KARTEN[id].titel}</h2><div class="d">wird gelesen …</div></div>`).join('');
+Object.keys(KARTEN).forEach(karte); system(); setInterval(system, 5000);
+</script></body></html>

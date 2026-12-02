@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Umzug von Windows
+Comment=Eigene Dateien, Mails und Lesezeichen mitnehmen
+Exec=/usr/bin/python3 /usr/share/itlab/umzug/fenster.py
+Icon=/usr/share/itlab/icon.png
+Categories=System;Utility;
+StartupWMClass=itlab-umzug

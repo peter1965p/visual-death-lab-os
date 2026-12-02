@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lab-Zentrale
+Comment=Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort
+Exec=/usr/bin/python3 /usr/share/itlab/zentrale/desktop.py
+Icon=/usr/share/itlab/icon.png
+Categories=Settings;System;
+Keywords=einstellungen;bildschirm;ton;wlan;
+StartupWMClass=itlab-zentrale

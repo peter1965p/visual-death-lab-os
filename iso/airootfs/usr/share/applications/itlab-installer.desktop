@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death Lab OS installieren
+Comment=Grundsystem und Software auf die Festplatte installieren
+Exec=/usr/local/bin/itlab-installer
+Icon=/usr/share/itlab/icon.png
+Categories=System;
+StartupWMClass=itlab-installer

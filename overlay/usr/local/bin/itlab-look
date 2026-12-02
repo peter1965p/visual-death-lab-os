@@ -1,0 +1,27 @@
+#!/bin/sh
+# Einmal je Benutzer: IT-Lab-Farben und Hintergrund setzen, sobald Plasma bereit ist.
+MARKE="${XDG_CONFIG_HOME:-$HOME/.config}/itlab-look-gesetzt"
+[ -e "$MARKE" ] && exit 0
+plasma-apply-colorscheme ITLabDunkel >/dev/null 2>&1
+for _ in $(seq 20); do
+    sleep 2
+    if plasma-apply-wallpaperimage /usr/share/wallpapers/ITLab.png >/dev/null 2>&1; then
+        # Taskleiste: die Lab-Zentrale steht dort statt der KDE-Systemeinstellungen (die bleiben über „Alle KDE-Einstellungen“ erreichbar)
+        SKRIPT='
+var neu = ["applications:itlab-zentrale.desktop", "applications:org.kde.kate.desktop", "applications:org.kde.dolphin.desktop", "applications:firefox.desktop"];
+panels().forEach(function (p) {
+  p.widgets().forEach(function (w) {
+    if (w.type == "org.kde.plasma.icontasks" || w.type == "org.kde.plasma.taskmanager") {
+      w.currentConfigGroup = ["General"];
+      w.writeConfig("launchers", neu.join(","));
+      w.reloadConfig();
+    }
+  });
+});'
+        busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$SKRIPT" >/dev/null 2>&1
+        # die laufende Leiste liest die neue Liste nicht von selbst: Oberfläche einmal neu starten (nur beim ersten Anmelden)
+        systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || { nohup plasmashell --replace >/dev/null 2>&1 & }
+        mkdir -p "$(dirname "$MARKE")" && touch "$MARKE"
+        exit 0
+    fi
+done

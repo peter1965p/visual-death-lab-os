@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death Lab OS installieren
+Exec=sh -c 'sleep 8; exec /usr/local/bin/itlab-installer'
+OnlyShowIn=KDE;
+NoDisplay=true

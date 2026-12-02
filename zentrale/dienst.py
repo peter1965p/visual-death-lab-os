@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Lab-Zentrale: die wichtigsten Einstellungen in unserem Look. Ändert nur über die Werkzeuge von KDE und PipeWire,
+Seltenes öffnet das passende KDE-Fenster. Lauscht nur auf 127.0.0.1, jeder Aufruf braucht das Token dieses Starts."""
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+sys.path.insert(0, str(HIER.parent / "homelab"))
+import router  # noqa: E402
+
+WEB = HIER / "web"
+PROGRAMME = HIER.parent
+AKZENTE = ["#f5a623", "#5aa0e6", "#3ecf8e", "#f0716a"]
+BILDER = Path("/usr/share/wallpapers")
+KDE = {"anzeige": "kcm_kscreen", "klang": "kcm_pulseaudio", "netzwerk": "kcm_networkmanagement", "bluetooth": "kcm_bluetooth",
+       "drucker": "kcm_printer_manager", "tastatur": "kcm_keyboard", "maus": "kcm_mouse", "benutzer": "kcm_users",
+       "schriften": "kcm_fonts", "alle": ""}
+BEDENKZEIT = 15
+
+
+class Fehler(Exception):
+    pass
+
+
+def lauf(*befehl, gut=(0,)) -> str:
+    try:
+        r = subprocess.run(befehl, capture_output=True, text=True, errors="replace", timeout=90,
+                           env={**os.environ, "LC_ALL": "C.UTF-8"})
+    except FileNotFoundError as e:
+        raise Fehler(f"{befehl[0]} ist nicht installiert.") from e
+    except subprocess.TimeoutExpired as e:
+        raise Fehler(f"{befehl[0]} antwortet nicht.") from e
+    if r.returncode not in gut:
+        raise Fehler((r.stderr or r.stdout).strip()[:200] or f"{befehl[0]} meldet Fehler {r.returncode}")
+    return r.stdout
+
+
+def starten_losgeloest(befehl):
+    if not shutil.which(befehl[0]):
+        raise Fehler(f"{befehl[0]} ist nicht installiert.")
+    subprocess.Popen(befehl, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
+class Zentrale:
+    def __init__(self, run=lauf, oeffnen=starten_losgeloest, zeitgeber=threading.Timer):
+        self.run, self.oeffnen_mit, self.zeitgeber = run, oeffnen, zeitgeber
+        self.offen = None  # Bildschirmänderung, die noch bestätigt werden muss
+        self.schloss = threading.Lock()
+
+    # ---- Lesen
+    def anzeige(self):
+        liste = []
+        for o in json.loads(self.run("kscreen-doctor", "-j"))["outputs"]:
+            if not o.get("connected") or not o.get("enabled"):
+                continue
+            modi = [{"id": str(m["id"]), "groesse": f"{m['size']['width']} × {m['size']['height']}",
+                     "hz": round(m["refreshRate"])} for m in o["modes"]]
+            liste.append({"name": o["name"], "modus": str(o["currentModeId"]), "skala": o.get("scale", 1), "modi": modi})
+        try:
+            helligkeit = []
+            for d in re.findall(r'"(\w+)"', self._eigenschaft("/org/kde/ScreenBrightness", "org.kde.ScreenBrightness", "DisplaysDBusNames")):
+                weg = f"/org/kde/ScreenBrightness/{d}"
+                zahl = lambda n: int(self._eigenschaft(weg, "org.kde.ScreenBrightness.Display", n).split()[-1])
+                name = self._eigenschaft(weg, "org.kde.ScreenBrightness.Display", "Label").split('"')
+                helligkeit.append({"id": d, "name": name[1] if len(name) > 1 else d,
+                                   "wert": round(100 * zahl("Brightness") / max(1, zahl("MaxBrightness")))})
+        except (Fehler, ValueError, IndexError):
+            helligkeit = []
+        return {"bildschirme": liste, "helligkeit": helligkeit, "offen": self.offen is not None}
+
+    def _eigenschaft(self, weg, schnittstelle, name):
+        return self.run("busctl", "--user", "get-property", "org.kde.ScreenBrightness", weg, schnittstelle, name)
+
+    def klang(self):
+        geraete, bereich, in_audio = {"ausgabe": [], "eingabe": []}, None, False
+        for z in self.run("wpctl", "status").split("\n"):
+            if z and not z.startswith((" ", "│", "├", "└")):
+                in_audio = z.strip() == "Audio"
+                continue
+            if not in_audio:
+                continue
+            kopf = re.search(r"[├└]─ (.+?):\s*$", z)
+            if kopf:
+                bereich = {"Sinks": "ausgabe", "Sources": "eingabe"}.get(kopf.group(1))
+                continue
+            m = re.search(r"(\*)?\s+(\d+)\.\s+(.+?)\s+\[vol: ([\d.]+)( MUTED)?\]", z)
+            if bereich and m:
+                geraete[bereich].append({"id": m.group(2), "name": m.group(3), "laut": round(float(m.group(4)) * 100),
+                                         "stumm": bool(m.group(5)), "standard": bool(m.group(1))})
+        return geraete
+
+    def netzwerk(self):
+        karten = []
+        for z in self.run("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device").split("\n"):
+            f = z.replace("\\:", "\x00").split(":")
+            if len(f) == 4 and f[1] in ("ethernet", "wifi", "wwan", "bridge", "gsm"):
+                karten.append({"karte": f[0], "art": f[1], "verbunden": f[2].startswith("connected"), "name": f[3].replace("\x00", ":")})
+        try:
+            wlan = self.run("nmcli", "radio", "wifi").strip() == "enabled" if any(k["art"] == "wifi" for k in karten) else None
+        except Fehler:
+            wlan = None
+        return {"karten": karten, "wlan": wlan}
+
+    def updates(self):
+        pakete = [z for z in self.run("checkupdates", gut=(0, 2)).split("\n") if z.strip()]
+        try:
+            auto = self.run("systemctl", "is-enabled", "auto-update.timer", gut=(0, 1, 4)).strip() == "enabled"
+        except Fehler:
+            auto = False
+        return {"anzahl": len(pakete), "pakete": pakete[:200], "automatisch": auto}
+
+    def aussehen(self):
+        schema = self.run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme").strip()
+        nacht = self.run("kreadconfig6", "--file", "kwinrc", "--group", "NightColor", "--key", "Active").strip() == "true"
+        akzent = self.run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor").strip()
+        if re.fullmatch(r"\d+,\d+,\d+", akzent):
+            akzent = "#%02x%02x%02x" % tuple(map(int, akzent.split(",")))
+        return {"dunkel": "hell" not in schema.lower() and "light" not in schema.lower(), "schema": schema, "nacht": nacht,
+                "akzent": akzent.lower(), "akzente": AKZENTE, "bilder": [b.name for b in self._bilder()]}
+
+    def _bilder(self):
+        return sorted(p for p in BILDER.glob("*") if p.suffix.lower() in (".png", ".jpg")) if BILDER.is_dir() else []
+
+    def system(self, wurzel="/"):
+        mem = {z.split(":")[0]: int(z.split()[1]) * 1024 for z in Path("/proc/meminfo").read_text().split("\n") if z}
+        platte = shutil.disk_usage(wurzel)
+        eigen = Path("/etc/vdlab-release")
+        osname = eigen.read_text().strip() if eigen.is_file() else dict(
+            z.split("=", 1) for z in Path("/etc/os-release").read_text().split("\n") if "=" in z).get("PRETTY_NAME", "Linux")
+        return {"name": os.uname().nodename, "os": osname.strip('"'), "ram": mem["MemTotal"] - mem["MemAvailable"],
+                "ram_max": mem["MemTotal"], "last": round(100 * os.getloadavg()[0] / (os.cpu_count() or 1)),
+                "platte": platte.used, "platte_max": platte.total, "benutzer": os.environ.get("USER", "")}
+
+    def lesen(self, bereich):
+        wege = {"anzeige": self.anzeige, "klang": self.klang, "netzwerk": self.netzwerk, "updates": self.updates,
+                "aussehen": self.aussehen, "system": self.system, "router": router.erkennen}
+        if bereich not in wege:
+            raise Fehler("Unbekannter Bereich.")
+        try:
+            return wege[bereich]()
+        except (ValueError, KeyError, OSError) as e:
+            raise Fehler(f"Antwort nicht verstanden ({type(e).__name__}).") from e
+
+    # ---- Ändern
+    def setzen(self, was, wert=None, ziel=None):
+        with self.schloss:
+            f = getattr(self, f"_setze_{was}", None) if re.fullmatch(r"[a-z]+", str(was)) else None
+            if f is None:
+                raise Fehler("Unbekannte Einstellung.")
+            return f(wert, ziel)
+
+    def _bildschirm(self, name):
+        b = next((b for b in self.anzeige()["bildschirme"] if b["name"] == name), None)
+        if b is None:
+            raise Fehler("Diesen Bildschirm gibt es nicht.")
+        return b
+
+    def _mit_bedenkzeit(self, neu, alt):
+        if self.offen:
+            raise Fehler("Bitte erst die letzte Bildschirmänderung bestätigen oder verwerfen.")
+        self.run("kscreen-doctor", neu)
+        uhr = self.zeitgeber(BEDENKZEIT, self._zurueckstellen)
+        uhr.daemon = True
+        self.offen = (uhr, alt)
+        uhr.start()
+        return {"bedenkzeit": BEDENKZEIT}
+
+    def _zurueckstellen(self):
+        offen, self.offen = self.offen, None
+        if offen:
+            self.run("kscreen-doctor", offen[1])
+
+    def _setze_modus(self, wert, ziel):
+        b = self._bildschirm(ziel)
+        if wert not in [m["id"] for m in b["modi"]]:
+            raise Fehler("Diese Auflösung gibt es nicht.")
+        return self._mit_bedenkzeit(f"output.{ziel}.mode.{wert}", f"output.{ziel}.mode.{b['modus']}")
+
+    def _setze_skala(self, wert, ziel):
+        b = self._bildschirm(ziel)
+        if wert not in (1, 1.25, 1.5, 1.75, 2):
+            raise Fehler("Diese Skalierung wird nicht angeboten.")
+        return self._mit_bedenkzeit(f"output.{ziel}.scale.{wert}", f"output.{ziel}.scale.{b['skala']}")
+
+    def _setze_behalten(self, wert, ziel):
+        if not self.offen:
+            return {}
+        if wert:
+            self.offen[0].cancel()
+            self.offen = None
+        else:
+            self.offen[0].cancel()
+            self._zurueckstellen()
+        return {}
+
+    def _prozent(self, wert, mindestens=0):
+        if not isinstance(wert, int) or isinstance(wert, bool) or not mindestens <= wert <= 100:
+            raise Fehler("Wert außerhalb des Bereichs.")
+        return wert
+
+    def _setze_helligkeit(self, wert, ziel):
+        wert = self._prozent(wert, 5)  # nie ganz dunkel
+        if ziel not in [h["id"] for h in self.anzeige()["helligkeit"]]:
+            raise Fehler("Hier lässt sich die Helligkeit nicht stellen.")
+        weg = f"/org/kde/ScreenBrightness/{ziel}"
+        hoechst = int(self._eigenschaft(weg, "org.kde.ScreenBrightness.Display", "MaxBrightness").split()[-1])
+        self.run("busctl", "--user", "call", "org.kde.ScreenBrightness", weg, "org.kde.ScreenBrightness.Display",
+                 "SetBrightness", "iu", str(round(hoechst * wert / 100)), "0")
+        return {}
+
+    def _tongeraet(self, ziel):
+        if not any(g["id"] == ziel for liste in self.klang().values() for g in liste):
+            raise Fehler("Dieses Tongerät gibt es nicht.")
+        return ziel
+
+    def _setze_lautstaerke(self, wert, ziel):
+        self.run("wpctl", "set-volume", self._tongeraet(ziel), f"{self._prozent(wert)}%")
+        return {}
+
+    def _setze_stumm(self, wert, ziel):
+        self.run("wpctl", "set-mute", self._tongeraet(ziel), "1" if wert else "0")
+        return {}
+
+    def _setze_standard(self, wert, ziel):
+        self.run("wpctl", "set-default", self._tongeraet(ziel))
+        return {}
+
+    def _setze_wlan(self, wert, ziel):
+        self.run("nmcli", "radio", "wifi", "on" if wert else "off")
+        return {}
+
+    def _setze_dunkel(self, wert, ziel):
+        self.run("plasma-apply-colorscheme", "ITLabDunkel" if wert else "ITLabHell")
+        return {}
+
+    def _setze_akzent(self, wert, ziel):
+        if wert not in AKZENTE:
+            raise Fehler("Diese Farbe wird nicht angeboten.")
+        self.run("plasma-apply-colorscheme", "--accent-color", wert)
+        # KDE merkt sich die Farbe dabei nicht immer: selbst festhalten, damit sie bleibt und angezeigt wird
+        self.run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor",
+                 ",".join(str(int(wert[i:i + 2], 16)) for i in (1, 3, 5)))
+        return {}
+
+    def _setze_hintergrund(self, wert, ziel):
+        bild = next((b for b in self._bilder() if b.name == wert), None)
+        if bild is None:
+            raise Fehler("Dieses Bild gibt es nicht.")
+        self.run("plasma-apply-wallpaperimage", str(bild))
+        return {}
+
+    def _setze_nacht(self, wert, ziel):
+        self.run("kwriteconfig6", "--file", "kwinrc", "--group", "NightColor", "--key", "Active", "true" if wert else "false")
+        self.run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
+        return {}
+
+    def oeffnen(self, was):
+        if was in KDE:
+            befehl = ["systemsettings", KDE[was]] if KDE[was] else ["systemsettings"]
+        elif was == "sysupdate":
+            befehl = ["auto-update-gui"]
+        elif was == "homelab":
+            befehl = [sys.executable, str(PROGRAMME / "homelab" / "desktop.py")]
+        elif was == "umzug":
+            befehl = [sys.executable, str(PROGRAMME / "umzug" / "fenster.py")]
+        else:
+            raise Fehler("Unbekanntes Programm.")
+        self.oeffnen_mit(befehl)
+
+
+def handler(z: Zentrale, token: str):
+    class H(SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k):
+            super().__init__(*a, directory=str(WEB), **k)
+
+        def log_message(self, *a):
+            pass
+
+        def _antwort(self, code, daten):
+            roh = json.dumps(daten).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(roh)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(roh)
+
+        def _erlaubt(self):
+            gast = self.headers.get("Host", "").rsplit(":", 1)[0]
+            return gast in ("127.0.0.1", "localhost") and secrets.compare_digest(
+                self.headers.get("X-Zentrale-Token", "").encode(), token.encode())
+
+        def do_GET(self):
+            if not self.path.startswith("/api/"):
+                return super().do_GET()
+            if not self._erlaubt():
+                return self._antwort(403, {"fehler": "Nicht erlaubt."})
+            try:
+                self._antwort(200, z.lesen(self.path[5:]))
+            except Fehler as e:
+                self._antwort(400, {"fehler": str(e)})
+
+        def do_POST(self):
+            if not self._erlaubt():
+                return self._antwort(403, {"fehler": "Nicht erlaubt."})
+            try:
+                d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)) or "{}")
+                if self.path == "/api/setzen":
+                    return self._antwort(200, z.setzen(d.get("was"), d.get("wert"), d.get("ziel")))
+                if self.path == "/api/oeffnen":
+                    z.oeffnen(str(d.get("was")))
+                    return self._antwort(200, {})
+                self._antwort(404, {"fehler": "Unbekannt."})
+            except (Fehler, ValueError, AttributeError, TypeError) as e:
+                self._antwort(400, {"fehler": str(e)})
+
+    return H
+
+
+def starten(port: int = 0, zentrale: Zentrale | None = None):
+    token = secrets.token_urlsafe(32)
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler(zentrale or Zentrale(), token))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/index.html#{token}"

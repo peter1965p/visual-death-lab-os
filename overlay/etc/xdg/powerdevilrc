@@ -1,0 +1,7 @@
+# Netzbetrieb: Dimmen, Bildschirm aus und Standby sind aus. Wer will, schaltet es in den Energie-Einstellungen selbst ein.
+[AC][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0

@@ -1,0 +1,1 @@
+theme/vorlagen/cosmic-dark: Dunkel-Thema aus dem Arch-Paket cosmic-settings (GPL-3.0, System76), Vorlage für unsere Farben.

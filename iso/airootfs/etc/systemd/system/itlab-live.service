@@ -1,0 +1,12 @@
+[Unit]
+Description=Live-Benutzer anlegen
+Before=greetd.service
+After=systemd-sysusers.service systemd-tmpfiles-setup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'id itlab >/dev/null 2>&1 || useradd -m -G wheel -c "Lab Live" itlab; passwd -d itlab; install -d -o itlab -g itlab /home/itlab/Desktop; install -o itlab -g itlab -m 755 /usr/share/applications/itlab-installer.desktop /usr/share/applications/itlab-umzug.desktop /home/itlab/Desktop/'
+
+[Install]
+WantedBy=multi-user.target

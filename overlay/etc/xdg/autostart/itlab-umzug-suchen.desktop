@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Umzug: Sicherung suchen
+Exec=sh -c 'sleep 15; exec /usr/bin/python3 /usr/share/itlab/umzug/fenster.py --erster-start'
+OnlyShowIn=KDE;
+NoDisplay=true
