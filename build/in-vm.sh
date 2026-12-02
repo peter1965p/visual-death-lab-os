@@ -24,7 +24,7 @@ install -Dm644 "$S/auto-update.service" "$S/auto-update.timer" -t "$Z/etc/system
 install -Dm644 "$S/auto-update-gui.desktop" -t "$Z/usr/share/applications/"
 install -Dm644 "$S/auto-update-gui-autostart.desktop" "$Z/etc/xdg/autostart/auto-update-gui.desktop"
 install -Dm644 "$S/visual-death-sysupdate.png" -t "$Z/usr/share/icons/hicolor/256x256/apps/"
-mkdir -p "$Z/usr/share/itlab/homelab" && cp -r "$Q/homelab/web" "$Q/homelab/desktop.py" "$Q/homelab/dienst.py" "$Q/homelab/router.py" "$Z/usr/share/itlab/homelab/"
+mkdir -p "$Z/usr/share/itlab/homelab" && cp -r "$Q/homelab/web" "$Q/homelab/desktop.py" "$Q/homelab/dienst.py" "$Q/homelab/anlegen.py" "$Q/homelab/router.py" "$Z/usr/share/itlab/homelab/"
 mkdir -p "$Z/usr/share/itlab/zentrale" && cp -r "$Q/zentrale/web" "$Q/zentrale/dienst.py" "$Q/zentrale/desktop.py" "$Z/usr/share/itlab/zentrale/"
 mkdir -p "$Z/usr/share/itlab/umzug" && cp "$Q/umzug/kern.py" "$Q/umzug/fenster.py" "$Z/usr/share/itlab/umzug/"
 python3 - "$Q/installer/itlab/oberflaeche.py" > "$Z/usr/share/itlab/umzug/stil.py" <<'PY'

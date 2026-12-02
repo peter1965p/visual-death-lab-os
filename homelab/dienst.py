@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -17,6 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import anlegen  # noqa: E402
 import router  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -51,9 +53,9 @@ def rechner(proc=Path("/proc")) -> dict:
             "ram_max": werte["MemTotal"], "cpu_ticks": [sum(zeiten), zeiten[3] + zeiten[4]]}
 
 
-def lauf(*befehl) -> str:
+def lauf(*befehl, zeit: int = 60) -> str:
     try:
-        r = subprocess.run(befehl, capture_output=True, text=True, errors="replace", timeout=60,
+        r = subprocess.run(befehl, capture_output=True, text=True, errors="replace", timeout=zeit,
                            env={**os.environ, "LC_ALL": "C.UTF-8"})
     except FileNotFoundError as e:
         raise Fehler(f"{befehl[0]} ist nicht installiert.") from e
@@ -134,7 +136,11 @@ class Docker:
             liste.append({"id": f"docker:{name}", "name": name, "art": "Docker", "laeuft": c["State"]["Running"],
                           "cpu": prozent(s.get("CPUPerc")), "ram": groesse(belegt), "ram_max": groesse(gesamt),
                           "ip": next((n.get("IPAddress") for n in netze.values() if n.get("IPAddress")), ""),
-                          "netze": sorted(netze), "info": c.get("Config", {}).get("Image", "")})
+                          "netze": sorted(netze), "info": c.get("Config", {}).get("Image", ""),
+                          "ports": sorted({f"{b['HostPort']}→{k}" for k, v in ((c.get("NetworkSettings") or {}).get("Ports") or {}).items()
+                                           for b in (v or []) if b.get("HostPort")}),
+                          "gestartet": c["State"].get("StartedAt", "") if c["State"]["Running"] else "",
+                          "neustarts": c.get("RestartCount", 0)})
         return liste
 
     def aktion(self, name, aktion):
@@ -265,8 +271,11 @@ class Libvirt:
 
 
 class Lab:
-    def __init__(self, motoren=None):
+    def __init__(self, motoren=None, vms=None, container=None):
         self.motoren = motoren or {"docker": Docker(), "virt": Libvirt()}
+        self.vms = vms or anlegen.VMs(lambda *a: lauf(*VIRSH, *a, zeit=3600))
+        self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
+        self.auftraege = anlegen.Auftraege()
         self.verlauf: list[list[dict]] = []
         self.schloss = threading.Lock()
         self._vorher: dict = {}
@@ -380,6 +389,32 @@ class Lab:
                 gruppe.pop()
             self.verlauf.pop()
 
+    # ---------- neue VMs und Container ----------
+    def eignung_vm(self, a):
+        return {**self.vms.pruefen(a), "isos": self.vms.isos(), "netze": self.vms.netze()}
+
+    def eignung_container(self, a):
+        return self.container.pruefen(a)
+
+    def neu(self, art, a):
+        """Prüft sofort (Fehler kommen direkt zurück) und legt dann im Hintergrund an."""
+        z = self.vms if art == "vm" else self.container
+        z.lesen(a)
+        pruef = z.pruefen(a)
+        if not pruef["moeglich"]:
+            raise Fehler("Das geht so nicht: " + "; ".join(p["text"] for p in pruef["punkte"] if p["stufe"] == "fehler"))
+        return self.auftraege.starten(lambda melden: z.anlegen(a, melden))
+
+    def anzeige(self, kennung):
+        """Öffnet den Bildschirm einer laufenden VM mit virt-viewer."""
+        art, name = kennung.split(":", 1)
+        if art != "virt" or not any(k["id"] == kennung and k["laeuft"] for k in self.stand()["knoten"]):
+            raise Fehler("Nur bei einer laufenden VM.")
+        if not shutil.which("virt-viewer"):
+            raise Fehler("virt-viewer ist nicht installiert (sudo pacman -S virt-viewer); das kommt mit dem nächsten Update.")
+        subprocess.Popen(["virt-viewer", "-c", VIRSH[2], "--", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+
 
 def handler(lab: Lab, token: str):
     class H(SimpleHTTPRequestHandler):
@@ -418,6 +453,11 @@ def handler(lab: Lab, token: str):
             if self.path == "/api/uebersicht":
                 return self._antwort(200, lab.uebersicht())
             weg = urlsplit(self.path)
+            if weg.path == "/api/auftrag":
+                try:
+                    return self._antwort(200, lab.auftraege.stand(parse_qs(weg.query).get("id", [""])[0]))
+                except ValueError as e:
+                    return self._antwort(400, {"fehler": str(e)})
             if weg.path == "/api/protokoll":
                 try:
                     return self._antwort(200, {"text": lab.protokoll(parse_qs(weg.query).get("id", [""])[0])})
@@ -438,6 +478,15 @@ def handler(lab: Lab, token: str):
                     return self._antwort(200, {})
                 if self.path == "/api/aktion":
                     lab.aktion(daten.get("id"), daten.get("aktion"))
+                    return self._antwort(200, {})
+                if self.path == "/api/vm/pruefen":
+                    return self._antwort(200, lab.eignung_vm(daten))
+                if self.path == "/api/container/pruefen":
+                    return self._antwort(200, lab.eignung_container(daten))
+                if self.path in ("/api/vm/anlegen", "/api/container/anlegen"):
+                    return self._antwort(200, {"auftrag": lab.neu(self.path.split("/")[2], daten)})
+                if self.path == "/api/anzeige":
+                    lab.anzeige(str(daten.get("id", "")))
                     return self._antwort(200, {})
                 if self.path == "/api/zurueck":
                     lab.zurueck()

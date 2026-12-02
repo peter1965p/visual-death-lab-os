@@ -10,7 +10,7 @@ firefox fakeroot libkscreen kconfig udisks2 ntfs-3g xdg-user-dirs bash-completio
 
 BEREICHE = {
     "heimlab": ("Heim-Lab", "Virtuelle Maschinen, Container und Docker",
-                "qemu-desktop libvirt dnsmasq edk2-ovmf lxc docker docker-compose docker-buildx nftables openssh konsole".split()),
+                "qemu-desktop libvirt virt-viewer dnsmasq edk2-ovmf lxc docker docker-compose docker-buildx nftables openssh konsole".split()),
     "entwicklung": ("Entwicklung", "Editor, Compiler, Sprachen und Werkzeuge",
                     "base-devel code nodejs npm python-pip rust go docker docker-compose github-cli konsole".split()),
     "gaming": ("Gaming", "Steam, Lutris und Leistungswerkzeuge",
