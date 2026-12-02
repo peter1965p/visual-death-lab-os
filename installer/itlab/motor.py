@@ -363,7 +363,21 @@ def umbauen(e: dict):
     for dm in ANMELDUNGEN:
         subprocess.run(["arch-chroot", str(ZIEL), "systemctl", "disable", dm], capture_output=True)
     (ZIEL / "etc/systemd/system/display-manager.service").unlink(missing_ok=True)
-    chroot("systemctl", "enable", "cosmic-greeter", "NetworkManager", "bluetooth")
+    chroot("systemctl", "enable", "cosmic-greeter", "NetworkManager", "bluetooth", *dienste_fuer(e["bereiche"]))
+    benutzer = q.get("benutzer", "")
+    if benutzer:
+        for g in gruppen_fuer(e["bereiche"]):
+            try:
+                lauf("arch-chroot", ZIEL, "usermod", "-aG", g, benutzer)
+            except Abbruch:
+                log(f"Gruppe {g} konnte {benutzer} nicht hinzugefügt werden")
+        offen = [k for k in e.get("programme", [])
+                 if not (ZIEL / "home" / benutzer / "Programme" / katalog.EIGENE[k][1].split("/")[1]).exists()]
+        if offen:
+            melden(93, "Eigene Programme werden eingerichtet")
+            nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer})
+            if nicht:
+                log(f"Nicht eingerichtet: {', '.join(nicht)}")
     schreiben("/etc/vdlab-umbau.txt", f"Umbau am {datum}. Schnappschüsse: *_vor_visual-death-lab_{datum} (btrfs).\n"
                                       "Rückweg: Schnappschuss als Teilvolumen zurückbenennen, Anmeldebild mit systemctl enable <altes> wählen.\n")
     markieren("umbau")
