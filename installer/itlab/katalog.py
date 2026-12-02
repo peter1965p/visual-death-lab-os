@@ -22,12 +22,12 @@ BEREICHE = {
 # Eigene Programme: SysUpdate ist immer dabei, der Rest kommt beim Installieren aus den öffentlichen GitHub-Releases
 EIGENE = {
     "vds": ("Visual Death Studio", "peter1965p/visual-death-studio"),
-    "art": ("Visual Death Art", "peter1965p/visual-death-art"),
     "route": ("Visual Death Route", "peter1965p/visual-death-route"),
 }
 
 # Fester Bestandteil der Death-Familie und der Entwicklung: immer dabei, ohne Schalter (Kürzel → Name, Repo, Ordner in ~/Programme)
-FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "VisualDeathDBStudio")}
+FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "VisualDeathDBStudio"),
+        "art": ("Visual Death Art", "peter1965p/visual-death-art", "visual-death-art")}
 
 KOMBINATIONEN = {
     "Nur Grundsystem": ([], []),

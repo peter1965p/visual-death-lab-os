@@ -24,6 +24,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     *[(f"umzug/{d}", f"usr/share/itlab/umzug/{d}") for d in ("kern.py", "fenster.py")],
     ("overlay/usr/local/bin", "usr/local/bin"),
     ("overlay/usr/share/applications", "usr/share/applications"),
+    ("overlay/usr/share/itlab/erweiterungen", "usr/share/itlab/erweiterungen"),
+    ("overlay/etc/xdg/autostart/itlab-erweiterungen.desktop", "etc/xdg/autostart/itlab-erweiterungen.desktop"),
 ]
 MAX_BYTES = 200 * 1024 * 1024
 

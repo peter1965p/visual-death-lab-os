@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=VS-Code-Erweiterungen einrichten
+Exec=/usr/local/bin/itlab-vscode-erweiterungen
+NoDisplay=true
+X-KDE-autostart-after=panel

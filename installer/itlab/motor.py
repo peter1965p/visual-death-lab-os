@@ -693,10 +693,10 @@ def eigene_programme(e: dict) -> list[str]:
         name = (katalog.FEST.get(kuerzel) or katalog.EIGENE[kuerzel])[0]
         melden(min(95, 93 + i), f"{name} wird eingerichtet")
         try:
-            if kuerzel in katalog.FEST:  # fertiges Paket aus dem Release, mit Prüfsumme
+            if kuerzel == "dbstudio":  # fertiges Paket aus dem Release, mit Prüfsumme
                 chroot("timeout", "1200", *als, "/usr/local/bin/itlab-dbstudio-einrichten")
                 continue
-            repo = katalog.EIGENE[kuerzel][1]
+            repo = (katalog.FEST.get(kuerzel) or katalog.EIGENE[kuerzel])[1]
             with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30) as a:
                 tag = json.load(a)["tag_name"]
             if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):

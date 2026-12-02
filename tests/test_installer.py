@@ -98,11 +98,11 @@ def test_dienste_und_gruppen():
 
 
 def test_dbstudio_ist_fester_bestandteil():
-    assert "dbstudio" not in katalog.EIGENE and "dbstudio" in katalog.FEST
-    assert motor.pruefen(dict(GUT))["programme"] == ["dbstudio"]
-    assert motor.pruefen({**GUT, "programme": ["vds"]})["programme"] == ["dbstudio", "vds"]
-    umbau = {"modus": "umbau", "bereiche": [], "programme": ["art"], "quelle": {"pfad": "/dev/sda2", "fs": "btrfs", "subvol": "@", "benutzer": "a"},
+    assert not {"dbstudio", "art"} & set(katalog.EIGENE) and {"dbstudio", "art"} <= set(katalog.FEST)
+    assert motor.pruefen(dict(GUT))["programme"] == ["dbstudio", "art"]
+    assert motor.pruefen({**GUT, "programme": ["vds"]})["programme"] == ["dbstudio", "art", "vds"]
+    umbau = {"modus": "umbau", "bereiche": [], "programme": ["route"], "quelle": {"pfad": "/dev/sda2", "fs": "btrfs", "subvol": "@", "benutzer": "a"},
              "uebernahme": {}}
-    assert motor.pruefen(umbau)["programme"] == ["dbstudio", "art"]
-    assert abgelehnt(programme=["dbstudio"])  # nur über FEST, nicht als frei wählbarer Schlüssel
-    assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio"
+    assert motor.pruefen(umbau)["programme"] == ["dbstudio", "art", "route"]
+    assert abgelehnt(programme=["dbstudio"]) and abgelehnt(programme=["art"])  # nur über FEST, nicht als frei wählbarer Schlüssel
+    assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio" and motor.programm_ordner("art") == "visual-death-art"
