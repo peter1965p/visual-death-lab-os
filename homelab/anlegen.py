@@ -2,6 +2,7 @@
 
 Alle Befehle laufen als Liste (nie über eine Shell). Eingaben werden streng geprüft, bevor etwas angefasst wird."""
 import glob
+import json
 import os
 import re
 import shutil
@@ -17,6 +18,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
 ISO_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,120}\.iso", re.IGNORECASE)
 IMAGE = re.compile(r"[a-z0-9][a-z0-9._:/-]{0,199}")
 UMGEBUNG = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}=[^\x00\n\r]{0,500}")
+VOLUMEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,60}:/[A-Za-z0-9/_.-]{1,100}")  # nur benannte Docker-Volumes, keine Ordner des Rechners
 PORT = re.compile(r"(\d{1,5}):(\d{1,5})(/tcp|/udp)?")
 POOL = "default"
 POOL_ORDNER = "/var/lib/libvirt/images"
@@ -348,11 +350,16 @@ class Container:
             if not UMGEBUNG.fullmatch(str(z)):
                 raise Eingabefehler("Umgebung: Form NAME=Wert, Name aus Buchstaben, Ziffern und _.")
             umgebung.append(str(z))
+        volumen = []
+        for z in a.get("volumen") or []:
+            if not VOLUMEN.fullmatch(str(z)):
+                raise Eingabefehler("Speicher: Form name:/pfad im Container (benanntes Volume).")
+            volumen.append(str(z))
         netz = str(a.get("netz") or "")
         if netz and not NAME.fullmatch(netz):
             raise Eingabefehler("Netz: ungültiger Name.")
         ram = ganz(a["ram_mb"], "Arbeitsspeicher (MB)", 6, 1048576) if a.get("ram_mb") not in (None, "", 0, "0") else 0
-        return {"name": name, "image": image, "ports": ports, "umgebung": umgebung, "netz": netz, "ram_mb": ram,
+        return {"name": name, "image": image, "ports": ports, "umgebung": umgebung, "volumen": volumen, "netz": netz, "ram_mb": ram,
                 "neustart": bool(a.get("neustart", True))}
 
     def pruefen(self, a: dict) -> dict:
@@ -409,6 +416,8 @@ class Container:
             b += ["-p", z]
         for z in e["umgebung"]:
             b += ["-e", z]
+        for z in e["volumen"]:
+            b += ["-v", z]
         if e["ram_mb"]:
             b += ["--memory", f"{e['ram_mb']}m"]
         if e["netz"]:
@@ -428,3 +437,47 @@ class Container:
         melden("Container wird gestartet")
         self.d(*self.befehl(e))
         return f"{e['name']} läuft."
+
+
+STANDARD = {
+    "adguard": {"name": "adguard", "image": "adguard/adguardhome", "ports": ["3000:3000", "53:53/tcp", "53:53/udp"],
+                "volumen": ["adguard-work:/opt/adguardhome/work", "adguard-conf:/opt/adguardhome/conf"], "neustart": True},
+}
+
+
+def standard_einrichten(container: Container, datei: Path, melden=lambda t: None) -> list[str]:
+    """Legt beim ersten Start die Standard-Container an (AdGuard Home). Wer sie löscht, bekommt sie nicht zurück;
+    scheitert es aus anderen Gründen als „Docker läuft noch nicht“, wird es höchstens dreimal versucht."""
+    try:
+        stand = json.loads(datei.read_text())
+    except (OSError, ValueError):
+        stand = {}
+    neu, geaendert = [], False
+    for k, vorlage in STANDARD.items():
+        z = stand.setdefault(k, {})
+        if z.get("fertig") or z.get("versuche", 0) >= 3:
+            continue
+        pruef = container.pruefen(vorlage)
+        if pruef["punkte"][0]["titel"] == "Docker" and pruef["punkte"][0]["stufe"] == "fehler":
+            continue  # Docker läuft noch nicht: beim nächsten Start noch einmal, ohne den Versuch zu zählen
+        geaendert = True
+        try:
+            if not pruef["moeglich"]:  # meist ist Port 53 belegt (z. B. systemd-resolved): ohne DNS-Port, die Oberfläche bleibt
+                vorlage = {**vorlage, "ports": [p for p in vorlage["ports"] if not p.startswith("53:")]}
+                if any(p["stufe"] == "fehler" and p["titel"] == "Name" for p in pruef["punkte"]):
+                    z["fertig"] = True  # gibt es schon: nichts anfassen
+                    continue
+            container.anlegen(vorlage, melden)
+            z["fertig"] = True
+            z["ohne_dns"] = not any(p.startswith("53:") for p in vorlage["ports"])
+            neu.append(k)
+        except Exception as ex:  # noqa: BLE001 – ein Standard-Container darf das HomeLab nie stören
+            z["versuche"] = z.get("versuche", 0) + 1
+            z["fehler"] = str(ex)[:200]
+    if geaendert:
+        try:
+            datei.parent.mkdir(parents=True, exist_ok=True)
+            datei.write_text(json.dumps(stand))
+        except OSError:
+            pass
+    return neu

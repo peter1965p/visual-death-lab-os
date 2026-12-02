@@ -1,0 +1,6 @@
+#!/bin/bash
+# Richtet paru (AUR-Helfer) ein. Schon vorhanden → nichts zu tun. Aufruf (root): itlab-paru-einrichten
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Bitte als root starten (sudo itlab-paru-einrichten)." >&2; exit 2; }
+command -v paru >/dev/null && { echo "paru ist schon da."; exit 0; }
+exec /usr/local/bin/itlab-aur-bauen paru-bin

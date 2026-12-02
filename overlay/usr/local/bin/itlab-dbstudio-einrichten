@@ -1,0 +1,35 @@
+#!/bin/bash
+# Richtet Visual Death DB Studio für den aktuellen Benutzer ein (fester Bestandteil der Death-Familie).
+# Lädt das fertige Linux-Paket aus dem neuesten GitHub-Release, prüft die SHA256-Summe und legt einen Menüeintrag an.
+# Aufruf: itlab-dbstudio-einrichten [--neu]   (--neu: auch dann neu laden, wenn schon eingerichtet)
+set -eu
+REPO=peter1965p/pi-db-studio
+ZIEL="$HOME/Programme/VisualDeathDBStudio"
+DATEI=VisualDeathDBStudio-Linux-x86_64.tar.gz
+[ "$(id -u)" != 0 ] || { echo "Bitte als normaler Benutzer starten, nicht als root." >&2; exit 2; }
+if [ -x "$ZIEL/VisualDeathDBStudio" ] && [ "${1:-}" != "--neu" ]; then echo "Visual Death DB Studio ist schon da."; exit 0; fi
+D=$(mktemp -d "${TMPDIR:-/var/tmp}/dbstudio.XXXXXX"); trap 'rm -rf "$D"' EXIT
+URL="https://github.com/$REPO/releases/latest/download"
+curl -fL --retry 3 --retry-delay 3 -m 1200 -o "$D/$DATEI" "$URL/$DATEI"
+curl -fL --retry 3 -m 60 -o "$D/summen.txt" "$URL/SHA256SUMS-Linux.txt"
+SOLL=$(grep -F "$DATEI" "$D/summen.txt" | awk '{print $1}' | head -1)
+IST=$(sha256sum "$D/$DATEI" | awk '{print $1}')
+[ -n "$SOLL" ] && [ "$SOLL" = "$IST" ] || { echo "Prüfsumme stimmt nicht – nichts installiert." >&2; exit 1; }
+mkdir -p "$D/entpackt" "$HOME/Programme"
+tar xzf "$D/$DATEI" -C "$D/entpackt"
+[ -x "$D/entpackt/VisualDeathDBStudio/VisualDeathDBStudio" ] || { echo "Das Paket sieht anders aus als erwartet." >&2; exit 1; }
+rm -rf "$ZIEL.alt"; [ ! -d "$ZIEL" ] || mv "$ZIEL" "$ZIEL.alt"
+mv "$D/entpackt/VisualDeathDBStudio" "$ZIEL"; rm -rf "$ZIEL.alt"
+mkdir -p "$HOME/.local/share/applications" "$HOME/.local/bin"
+ln -sf "$ZIEL/VisualDeathDBStudio" "$HOME/.local/bin/visual-death-db-studio"
+cat > "$HOME/.local/share/applications/visual-death-db-studio.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=Visual Death DB Studio
+Comment=Datenbanken verwalten – PostgreSQL, MySQL, SQLite und mehr
+Exec=$ZIEL/VisualDeathDBStudio
+Icon=accessories-database
+Terminal=false
+Categories=Development;Database;
+DESK
+echo "Visual Death DB Studio ist eingerichtet."

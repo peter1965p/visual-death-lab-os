@@ -1,0 +1,10 @@
+#!/bin/bash
+# Richtet Visual Studio Code (Microsoft-Build, AUR: visual-studio-code-bin) ein und nimmt dafür Code - OSS heraus.
+# Persönliche Einstellungen und Erweiterungen im Benutzerordner bleiben. Aufruf (root): itlab-vscode-einrichten
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Bitte als root starten (sudo itlab-vscode-einrichten)." >&2; exit 2; }
+pacman -Q visual-studio-code-bin >/dev/null 2>&1 && { echo "Visual Studio Code ist schon da."; exit 0; }
+if pacman -Q code >/dev/null 2>&1; then
+    pacman -Rns --noconfirm code || echo "Code - OSS ließ sich nicht entfernen (wird noch gebraucht); VS Code wird trotzdem versucht." >&2
+fi
+exec /usr/local/bin/itlab-aur-bauen visual-studio-code-bin

@@ -35,6 +35,7 @@ def pruefen(e: dict) -> dict:
     if e["modus"] in ("umbau", "reparatur"):
         if set(e.get("bereiche", [])) - set(katalog.BEREICHE) or set(e.get("programme", [])) - set(katalog.EIGENE):
             raise Abbruch("Unbekannte Softwareauswahl.")
+        e["programme"] = list(dict.fromkeys([*katalog.FEST, *e.get("programme", [])]))
         return e
     muster = {"platte": r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)", "benutzer": r"[a-z_][a-z0-9_-]{0,30}",
               "rechner": r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", "sprache": r"[a-z]{2}_[A-Z]{2}",
@@ -52,6 +53,7 @@ def pruefen(e: dict) -> dict:
         raise Abbruch("Bitte ein Kennwort eingeben.")
     if set(e.get("bereiche", [])) - set(katalog.BEREICHE) or set(e.get("programme", [])) - set(katalog.EIGENE):
         raise Abbruch("Unbekannte Softwareauswahl.")
+    e["programme"] = list(dict.fromkeys([*katalog.FEST, *e.get("programme", [])]))
     return e
 
 
@@ -242,6 +244,26 @@ def dienste_fuer(bereiche) -> list[str]:
     return d
 
 
+def programm_ordner(k: str) -> str:
+    return katalog.FEST[k][2] if k in katalog.FEST else katalog.EIGENE[k][1].split("/")[1]
+
+
+def paru_einrichten(bereiche=()):
+    """AUR-Helfer paru und bei „Entwicklung“ Visual Studio Code (statt Code - OSS). Ein Fehler, etwa wenn das AUR
+    nicht erreichbar ist, bricht nichts ab."""
+    try:
+        melden(96, "paru (AUR) wird eingerichtet")
+        chroot("timeout", "900", "/usr/local/bin/itlab-paru-einrichten")
+    except Abbruch as f:
+        log(f"paru wurde nicht eingerichtet ({f}); später: sudo itlab-paru-einrichten")
+    if "entwicklung" in bereiche:
+        try:
+            melden(97, "Visual Studio Code wird eingerichtet")
+            chroot("timeout", "1200", "/usr/local/bin/itlab-vscode-einrichten")
+        except Abbruch as f:
+            log(f"Visual Studio Code wurde nicht eingerichtet ({f}); später: sudo itlab-vscode-einrichten")
+
+
 def reparieren(e: dict):
     """Holt die Schritte nach, die bei einer abgebrochenen Installation fehlen: Pakete, Startdateien samt Hook, eigene Programme.
     Daten, Benutzer und Einstellungen bleiben unberührt; bei btrfs gibt es vorher einen Schnappschuss."""
@@ -278,10 +300,10 @@ def reparieren(e: dict):
                 log(f"Gruppe {g} konnte {benutzer} nicht hinzugefügt werden")
     offen = []
     for k in e.get("programme", []):
-        name, repo = katalog.EIGENE[k]
-        if not (ZIEL / "home" / benutzer / "Programme" / repo.split("/")[1]).exists():
+        if not (ZIEL / "home" / benutzer / "Programme" / programm_ordner(k)).exists():
             offen.append(k)
     nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer}) if offen and benutzer else []
+    paru_einrichten(e["bereiche"])
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
     melden(99, "Wird abgeschlossen")
@@ -372,12 +394,13 @@ def umbauen(e: dict):
             except Abbruch:
                 log(f"Gruppe {g} konnte {benutzer} nicht hinzugefügt werden")
         offen = [k for k in e.get("programme", [])
-                 if not (ZIEL / "home" / benutzer / "Programme" / katalog.EIGENE[k][1].split("/")[1]).exists()]
+                 if not (ZIEL / "home" / benutzer / "Programme" / programm_ordner(k)).exists()]
         if offen:
             melden(93, "Eigene Programme werden eingerichtet")
             nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer})
             if nicht:
                 log(f"Nicht eingerichtet: {', '.join(nicht)}")
+    paru_einrichten(e["bereiche"])
     schreiben("/etc/vdlab-umbau.txt", f"Umbau am {datum}. Schnappschüsse: *_vor_visual-death-lab_{datum} (btrfs).\n"
                                       "Rückweg: Schnappschuss als Teilvolumen zurückbenennen, Anmeldebild mit systemctl enable <altes> wählen.\n")
     markieren("umbau")
@@ -665,16 +688,20 @@ Exec = /bin/sh -c 'cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/ && cp /usr/s
 def eigene_programme(e: dict) -> list[str]:
     """Eigene Programme in den Benutzerordner (dort aktualisieren sie sich selbst). Fehler brechen nichts ab."""
     fehlt = []
+    als = ["runuser", "-u", e["benutzer"], "--", "env", f"HOME=/home/{e['benutzer']}"]
     for i, kuerzel in enumerate(e["programme"]):
-        name, repo = katalog.EIGENE[kuerzel]
-        melden(93 + i, f"{name} wird eingerichtet")
+        name = (katalog.FEST.get(kuerzel) or katalog.EIGENE[kuerzel])[0]
+        melden(min(95, 93 + i), f"{name} wird eingerichtet")
         try:
+            if kuerzel in katalog.FEST:  # fertiges Paket aus dem Release, mit Prüfsumme
+                chroot("timeout", "1200", *als, "/usr/local/bin/itlab-dbstudio-einrichten")
+                continue
+            repo = katalog.EIGENE[kuerzel][1]
             with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30) as a:
                 tag = json.load(a)["tag_name"]
             if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
                 raise Abbruch("unerwartete Versionsbezeichnung")
             ordner = f"/home/{e['benutzer']}/Programme/{repo.split('/')[1]}"
-            als = ["runuser", "-u", e["benutzer"], "--", "env", f"HOME=/home/{e['benutzer']}"]
             chroot("timeout", "600", *als, "git", "clone", "--depth", "1", "--branch", tag, f"https://github.com/{repo}.git", ordner)
             chroot("timeout", "900", *als, f"{ordner}/install.sh")
         except Exception as f:  # noqa: BLE001 – ein fehlendes Zusatzprogramm darf die Installation nicht kippen
@@ -705,6 +732,7 @@ def installieren(e: dict):
     if e["modus"] == "uebernahme":
         daten_einspielen(e, pakete, sicherung)
     fehlt = eigene_programme(e)
+    paru_einrichten(e["bereiche"])
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
     melden(99, "Wird abgeschlossen")

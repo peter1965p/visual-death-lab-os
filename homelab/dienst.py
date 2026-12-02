@@ -276,6 +276,7 @@ class Lab:
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*VIRSH, *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
+        self.standard_hinweis = ""
         self.verlauf: list[list[dict]] = []
         self.schloss = threading.Lock()
         self._vorher: dict = {}
@@ -298,7 +299,8 @@ class Lab:
                 gaeste += m.gaeste()
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
                 hinweise.append(f"{'Docker' if art == 'docker' else 'Virtuelle Maschinen'}: {e}")
-        return {"gaeste": sorted(gaeste, key=lambda g: (not g["laeuft"], g["name"].lower())), "hinweise": hinweise,
+        return {"gaeste": sorted(gaeste, key=lambda g: (not g["laeuft"], g["name"].lower())),
+                "hinweise": hinweise + ([self.standard_hinweis] if self.standard_hinweis else []),
                 "rechner": rechner()}
 
     def _gast(self, kennung):
@@ -388,6 +390,15 @@ class Lab:
                 self._ausfuehren({"id": s["id"], "von": s["nach"], "nach": s["von"]})
                 gruppe.pop()
             self.verlauf.pop()
+
+    def standard(self):
+        """Beim ersten Start die Standard-Container (AdGuard Home) anlegen; im Hintergrund, Fehler stören nie."""
+        try:
+            neu = anlegen.standard_einrichten(self.container, Path.home() / ".config/itlab/standard.json")
+        except Exception:  # noqa: BLE001
+            return
+        if "adguard" in neu:
+            self.standard_hinweis = "AdGuard Home wurde als Standard angelegt: Einrichtung unter http://localhost:3000 (dort ein eigenes Kennwort wählen)."
 
     # ---------- neue VMs und Container ----------
     def eignung_vm(self, a):
@@ -501,7 +512,9 @@ def handler(lab: Lab, token: str):
 def starten(port: int = 0):
     """Startet den Dienst im Hintergrund und gibt (Server, Adresse mit Token) zurück."""
     token = secrets.token_urlsafe(32)
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler(Lab(), token))
+    lab = Lab()
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler(lab, token))
+    threading.Thread(target=lab.standard, daemon=True).start()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/index.html#{token}"
 

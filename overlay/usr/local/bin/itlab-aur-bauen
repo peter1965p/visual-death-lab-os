@@ -1,0 +1,15 @@
+#!/bin/bash
+# Baut ein AUR-Paket als unprivilegierter Benutzer (nobody) und installiert es als root mit pacman -U.
+# Aufruf (root): itlab-aur-bauen PAKET   – z. B. paru-bin, visual-studio-code-bin
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Bitte als root starten (sudo itlab-aur-bauen PAKET)." >&2; exit 2; }
+P=${1:-}
+[[ $P =~ ^[a-z0-9][a-z0-9@._+-]{0,60}$ ]] || { echo "Ungültiger Paketname." >&2; exit 2; }
+pacman -S --needed --noconfirm base-devel git
+D=$(mktemp -d /var/tmp/itlab-aur.XXXXXX)
+trap 'rm -rf "$D"' EXIT
+chown nobody:nobody "$D"
+runuser -u nobody -- env HOME="$D" git clone --depth 1 "https://aur.archlinux.org/$P.git" "$D/$P"
+(cd "$D/$P" && runuser -u nobody -- env HOME="$D" makepkg --noconfirm --nodeps)
+pacman -U --noconfirm "$D/$P"/*.pkg.tar.*
+echo "$P ist eingerichtet."
