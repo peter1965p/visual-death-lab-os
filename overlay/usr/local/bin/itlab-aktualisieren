@@ -28,6 +28,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("overlay/usr/share/applications", "usr/share/applications"),
     ("overlay/usr/share/itlab/erweiterungen", "usr/share/itlab/erweiterungen"),
     ("overlay/etc/xdg/autostart/itlab-erweiterungen.desktop", "etc/xdg/autostart/itlab-erweiterungen.desktop"),
+    ("overlay/etc/systemd/system/itlab-aktualisieren.service", "etc/systemd/system/itlab-aktualisieren.service"),
+    ("overlay/etc/systemd/system/itlab-aktualisieren.timer", "etc/systemd/system/itlab-aktualisieren.timer"),
 ]
 MAX_BYTES = 200 * 1024 * 1024
 MAX_PAKETE = 40  # so viele neue Pakete höchstens pro Lauf
@@ -103,6 +105,31 @@ def fehlende_pakete(quelle: Path, hat=pacman_hat, kennt=pacman_kennt) -> tuple[l
     return gut[:MAX_PAKETE], [n for n in fehlend if n not in gut]
 
 
+def automatik_sicherstellen(wurzel: Path = WURZEL, run=subprocess.run) -> list[str]:
+    """Schaltet die automatischen Updates beim allerersten Mal ein: SysUpdate (Arch-Pakete, täglich um 4 Uhr) und diese
+    Lab-Aktualisierung. Danach nie wieder – wer sie abschaltet, behält das so."""
+    merker = wurzel / "var/lib/itlab/automatik.json"
+    if merker.exists():
+        return []
+    etc, eingeschaltet = wurzel / "etc", []
+    einheiten = ["itlab-aktualisieren.timer"]
+    if (etc / "systemd/system/auto-update.timer").exists() and not (etc / "auto-update.conf").exists():
+        (etc / "auto-update.conf").write_text("ENABLED=1\nMODE=daily\nDAY=Mon\nTIME=04:00\nSNAPSHOT=1\nAUR=0\nAUR_USER=\nIGNORE=\n")
+        d = etc / "systemd/system/auto-update.timer.d"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "schedule.conf").write_text("[Timer]\nOnCalendar=\nOnBootSec=\nOnCalendar=*-*-* 04:00:00\n")  # ohne Aufwecken: Laptops bleiben in Ruhe
+        einheiten.append("auto-update.timer")
+    laeuft = (wurzel / "run/systemd/system").exists()
+    for u in einheiten:
+        if (etc / "systemd/system" / u).exists():
+            wurzel_arg = ["--root", str(wurzel)] if wurzel != Path("/") else []
+            if run(["systemctl", *wurzel_arg, "enable", *(["--now"] if laeuft and not wurzel_arg else []), u], capture_output=True).returncode == 0:
+                eingeschaltet.append(u)
+    merker.parent.mkdir(parents=True, exist_ok=True)
+    merker.write_text(json.dumps({"datum": time.strftime("%Y-%m-%d %H:%M"), "eingeschaltet": eingeschaltet}))
+    return eingeschaltet
+
+
 def anwenden(quelle: Path, wurzel: Path, stand: str) -> int:
     neu = aenderungen(quelle, wurzel)
     if not neu:
@@ -126,6 +153,8 @@ def anwenden(quelle: Path, wurzel: Path, stand: str) -> int:
 
 
 def main():
+    if "--automatik" in sys.argv:  # vom Installer aufgerufen: nur den Zeitplan einrichten, kein Netz nötig
+        return print("Automatische Updates eingeschaltet:", ", ".join(automatik_sicherstellen()) or "nichts zu tun")
     nur_pruefen = "--pruefen" in sys.argv
     if os.geteuid() != 0 and not nur_pruefen and WURZEL == Path("/"):
         os.execvp("sudo", ["sudo", sys.executable, *sys.argv])
@@ -152,6 +181,11 @@ def main():
         if neu:
             anzahl = anwenden(quelle, WURZEL, stand)
             print(f"Fertig: {anzahl} Datei(en) erneuert (Stand {stand}). Die alten Dateien liegen in /var/lib/itlab/sicherung.")
+        if neu and WURZEL == Path("/"):
+            subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+            eingeschaltet = automatik_sicherstellen()
+            if eingeschaltet:
+                print("Automatische Updates eingeschaltet:", ", ".join(eingeschaltet))
         if pakete:
             r = subprocess.run(["pacman", "-S", "--needed", "--noconfirm", *pakete])
             if r.returncode:

@@ -210,7 +210,7 @@ def vorhandene_pakete(namen: list[str]) -> list[str]:
 
 UMBAU_NICHT = {"linux", "linux-firmware", "limine", "efibootmgr", "mkinitcpio", "plymouth", "base", "amd-ucode", "intel-ucode",
                "gptfdisk", "dosfstools", "btrfs-progs", "sudo"}
-UMBAU_ORDNER = ("usr/share/", "usr/local/", "etc/xdg/", "etc/vdlab-release")
+UMBAU_ORDNER = ("usr/share/", "usr/local/", "etc/xdg/", "etc/vdlab-release", "etc/systemd/system/itlab-", "etc/systemd/system/auto-update")
 ANMELDUNGEN = ("sddm.service", "gdm.service", "lightdm.service", "plasmalogin.service", "lxdm.service", "ly.service")
 
 
@@ -246,6 +246,14 @@ def dienste_fuer(bereiche) -> list[str]:
 
 def programm_ordner(k: str) -> str:
     return katalog.FEST[k][2] if k in katalog.FEST else katalog.EIGENE[k][1].split("/")[1]
+
+
+def automatik_einschalten():
+    """Automatische Updates (Arch-Pakete über SysUpdate, Lab-Programme über itlab-aktualisieren) von Anfang an einschalten."""
+    try:
+        chroot("/usr/local/bin/itlab-aktualisieren", "--automatik")
+    except Abbruch as f:
+        log(f"Automatische Updates ließen sich nicht einschalten ({f}); später: sudo itlab-aktualisieren")
 
 
 def paru_einrichten(bereiche=()):
@@ -304,6 +312,7 @@ def reparieren(e: dict):
             offen.append(k)
     nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer}) if offen and benutzer else []
     paru_einrichten(e["bereiche"])
+    automatik_einschalten()
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
     melden(99, "Wird abgeschlossen")
@@ -401,6 +410,7 @@ def umbauen(e: dict):
             if nicht:
                 log(f"Nicht eingerichtet: {', '.join(nicht)}")
     paru_einrichten(e["bereiche"])
+    automatik_einschalten()
     schreiben("/etc/vdlab-umbau.txt", f"Umbau am {datum}. Schnappschüsse: *_vor_visual-death-lab_{datum} (btrfs).\n"
                                       "Rückweg: Schnappschuss als Teilvolumen zurückbenennen, Anmeldebild mit systemctl enable <altes> wählen.\n")
     markieren("umbau")
@@ -733,6 +743,7 @@ def installieren(e: dict):
         daten_einspielen(e, pakete, sicherung)
     fehlt = eigene_programme(e)
     paru_einrichten(e["bereiche"])
+    automatik_einschalten()
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
     melden(99, "Wird abgeschlossen")
