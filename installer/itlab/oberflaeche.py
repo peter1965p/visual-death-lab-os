@@ -319,7 +319,7 @@ class Installer(QWidget):
         lay.addLayout(gitter, 1)
         karte = QFrame(objectName="karte")
         v = QVBoxLayout(karte)
-        v.addWidget(label("<b>Visual Death Programme</b> – SysUpdate und Visual Death DB Studio sind immer dabei."))
+        v.addWidget(label("<b>Visual Death Programme</b> – SysUpdate, Visual Death DB Studio und Visual Death Art sind immer dabei."))
         zeile = QHBoxLayout()
         self.programme = {}
         for schl, (name, _) in katalog.EIGENE.items():

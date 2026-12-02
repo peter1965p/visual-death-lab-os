@@ -1,0 +1,16 @@
+#!/bin/bash
+# Installiert die mitgelieferten VS-Code-Erweiterungen (z. B. Coding Forever) für den aktuellen Benutzer, wenn sie fehlen oder
+# älter sind. Läuft beim Anmelden still im Hintergrund; ohne VS Code passiert nichts.
+set -u
+command -v code >/dev/null 2>&1 || exit 0
+[ "$(id -u)" != 0 ] || exit 0
+vorhanden=$(code --list-extensions --show-versions 2>/dev/null) || exit 0
+for v in /usr/share/itlab/erweiterungen/*.vsix; do
+    [ -e "$v" ] || continue
+    n=$(basename "$v" .vsix); name=${n%-*}; ver=${n##*-}
+    jetzt=$(grep -i "\.${name}@" <<<"$vorhanden" | head -1 | sed 's/.*@//')
+    if [ -z "$jetzt" ] || [ "$(printf '%s\n%s\n' "$jetzt" "$ver" | sort -V | tail -1)" != "$jetzt" ]; then
+        code --install-extension "$v" --force >/dev/null 2>&1 && echo "Erweiterung $name $ver eingerichtet."
+    fi
+done
+exit 0
