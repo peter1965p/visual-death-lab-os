@@ -6,6 +6,7 @@
 
 [immer]
 reflector
+libsecret
 
 [wenn libvirt]
 virt-viewer
