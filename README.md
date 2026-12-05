@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/header.jpg" width="100%" alt="Ein Pinguin mit Brille und Kapuzenpulli bastelt in seiner Werkstatt, auf dem Monitor der Installer von Visual Death Lab OS"></p>
+<p align="center"><img src="docs/header-v2.jpg" width="100%" alt="Ein Pinguin mit Brille und Kapuzenpulli bastelt in seiner Werkstatt, auf dem Monitor der Installer von Visual Death Lab OS"></p>
 
 # Visual Death Lab OS
 
