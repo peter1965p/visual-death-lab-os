@@ -84,5 +84,9 @@ file_permissions=(
   ["/usr/local/bin/auto-update-gui"]="0:0:755"
 )
 E
+# mkarchiso setzt alle Rechte zurück: jedes Programm muss hier als ausführbar stehen, sonst fehlt es auch nach der Installation
+for f in "$A"/usr/local/bin/*; do
+  printf 'file_permissions["/usr/local/bin/%s"]="0:0:755"\n' "$(basename "$f")" >> "$P/profiledef.sh"
+done
 chown -R root:root "$P"
 mkarchiso -v -w /var/tmp/itlab-work -o /var/tmp/itlab-out "$P"
