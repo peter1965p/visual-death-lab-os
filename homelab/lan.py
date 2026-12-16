@@ -123,6 +123,38 @@ def eigene_adresse(text: str) -> str:
     return m.group(1) if m else ""
 
 
+def domaenen(liste: str, ifaces: dict) -> dict:
+    """`virsh list --name` + `domiflist` je Domäne → {mac: Domänenname}."""
+    macs = {}
+    for name in [z.strip() for z in liste.split("\n") if z.strip()]:
+        for z in ifaces.get(name, "").split("\n"):
+            for f in z.split():
+                if re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", f.lower()):
+                    macs[f.lower()] = name
+    return macs
+
+
+PROXMOX_GAST = "bc:24:11"  # Standard-MAC-Präfix von Proxmox für Gäste (CTs und VMs)
+
+
+def verknuepfen(karten: list[dict], vm_macs: dict) -> None:
+    """Setzt `host` (Karten-ID des Rechners, auf dem eine Karte läuft). `host_gewiss` ist nur bei echtem
+    libvirt-MAC-Treffer wahr; Proxmox-Gäste werden dem einzigen Proxmox-Host zugeordnet und bleiben „abgeleitet“."""
+    ich = next((k["id"] for k in karten if k.get("gruppe") == "Rechner" and k.get("_ich")), None)
+    proxmox = []
+    for k in karten:
+        dom = vm_macs.get((k.get("mac") or "").lower())
+        if dom and ich:
+            k["host"], k["host_gewiss"] = ich, True
+            k["name"] = f"{dom} · {k['ip'].rsplit('.', 1)[-1]}"
+            if "proxmox" in dom.lower():
+                proxmox.append(k["id"])
+    if len(proxmox) == 1:
+        for k in karten:
+            if (k.get("mac") or "").lower().startswith(PROXMOX_GAST) and "host" not in k and k["id"] != proxmox[0]:
+                k["host"], k["host_gewiss"] = proxmox[0], False
+
+
 def sortiert(k: dict):
     rang = {"Rechner": 1, "Drucker": 2, "VM": 3, "Handy": 4, "Gerät": 5}
     return (not k["ich"], rang.get(k["art"], 9), ipaddress.ip_address(k["ip"]))
@@ -144,6 +176,21 @@ class Heimnetz:
             return self.run(*befehl, zeit=zeit)
         except Exception:  # noqa: BLE001 – fehlende Werkzeuge dürfen die Karte nie verhindern
             return ""
+
+    def _vm_macs(self) -> dict:
+        """MACs lokaler libvirt-VMs (eingestellte Quelle, Benutzer-Sitzung und System); ohne libvirt leer."""
+        try:
+            import einstellungen
+            adressen = list(dict.fromkeys([os.environ.get("HOMELAB_LIBVIRT") or einstellungen.libvirt_adresse(),
+                                           "qemu:///session", "qemu:///system"]))
+        except Exception:  # noqa: BLE001
+            adressen = ["qemu:///session", "qemu:///system"]
+        macs = {}
+        for adr in adressen:
+            liste = self._versuch("virsh", "-c", adr, "list", "--all", "--name")
+            namen = [n.strip() for n in liste.split("\n") if n.strip()]
+            macs.update(domaenen(liste, {n: self._versuch("virsh", "-c", adr, "domiflist", n) for n in namen}))
+        return macs
 
     def _gateway(self):
         if self.gateway:
@@ -197,10 +244,11 @@ class Heimnetz:
             karten.append({"id": f"lan:{ip}", "name": echt or ersatz,
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
-                           "mac": mac, "hersteller": hers, "gruppe": art, "ich": ich, "_art": art})
+                           "mac": mac, "hersteller": hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
+        verknuepfen(karten, self._vm_macs())
         for k in karten:
-            k.pop("ich"), k.pop("_art")
+            k.pop("ich"), k.pop("_art"), k.pop("_ich")
         return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz)}], karten
 
     @staticmethod

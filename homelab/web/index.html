@@ -43,6 +43,7 @@ svg{width:100%;height:100%;display:block}
 .linie{fill:none;stroke:var(--blau);stroke-width:1.6}
 .linie.abh{stroke:var(--orange)}
 .linie.plan{stroke:var(--orange);stroke-width:2.4;stroke-dasharray:8 6;animation:lauf .8s linear infinite}
+.linie.host{stroke:var(--orange);stroke-width:1.8}.linie.host.vermutet{stroke-dasharray:3 5;opacity:.8}
 .linie.weg{stroke:var(--fehler);stroke-dasharray:2 5;opacity:.85}
 .kabel{fill:none;stroke:var(--blau);stroke-width:1.3;opacity:.55}.rx{fill:var(--ok)}.tx{fill:var(--orange)}.knoten text.rate{font-size:10px}.rate .r{fill:var(--ok)}.rate .t{fill:var(--orange)}
 #funken{pointer-events:none}
@@ -87,7 +88,7 @@ dialog ul{margin:8px 0 8px 18px;line-height:1.6}dialog .leiste{justify-content:f
   </div>
   <div id="flaeche">
     <svg id="svg"><g id="welt"></g></svg>
-    <div class="kasten" id="legende"><b>Legende</b><br><span style="color:var(--ok)">● RX empfängt</span><br><span style="color:var(--orange)">● TX sendet</span><br><span style="color:var(--blau)"><i></i>Netz / Speicher</span><br><span style="color:var(--orange)"><i></i>Dienst nutzt Dienst</span><br><span style="color:var(--orange)"><i style="border-top-style:dashed"></i>geplant</span><br><span style="color:var(--fehler)"><i style="border-top-style:dotted"></i>wird getrennt</span></div>
+    <div class="kasten" id="legende"><b>Legende</b><br><span style="color:var(--ok)">● RX empfängt</span><br><span style="color:var(--orange)">● TX sendet</span><br><span style="color:var(--blau)"><i></i>Netz / Speicher</span><br><span style="color:var(--orange)"><i></i>Dienst nutzt Dienst</span><br><span style="color:var(--orange)"><i style="border-top-style:dotted"></i>läuft auf (abgeleitet)</span><br><span style="color:var(--orange)"><i style="border-top-style:dashed"></i>geplant</span><br><span style="color:var(--fehler)"><i style="border-top-style:dotted"></i>wird getrennt</span></div>
     <div class="kasten" id="zoom"><button data-z="-1">−</button><span id="prozent">100 %</span><button data-z="1">+</button><button data-z="0">Anpassen</button></div>
     <div class="kasten" id="plan"></div>
     <div class="kasten" id="router"></div>
@@ -183,7 +184,7 @@ function routerZeigen(){
 }
 const schalter = n => [n.x+n.b/2, n.y+62];
 const ROUTER = {x:525, y:-92};
-function kabelweg(k,n){ if(n.gruppen) return ''; const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
+function kabelweg(k,n){ if(n.baum) return ''; const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
   const y=k.y+22; return `M${sx} ${sy}L${sx} ${y}L${sx<k.x?k.x:k.x+B} ${y}`; }
 const summe = (netzId) => stand.knoten.filter(k=>k.netz===netzId).reduce((s,k)=>({rx:s.rx+(VERKEHR[k.id]?.rx||0),tx:s.tx+(VERKEHR[k.id]?.tx||0)}),{rx:0,tx:0});
 // Funken wandern über alle Leitungen, die im aktuellen (angewendeten) Stand wirklich bestehen
@@ -213,11 +214,11 @@ function kurve(x1,y1,x2,y2){ const m=(y1+y2)/2; return `M${x1} ${y1}C${x1} ${m} 
 function zeichnen(){
   let s = '';
   for(const n of NETZE){
-    if(!n.gruppen){ s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><rect x="${n.x}" y="${n.y}" width="${n.b}" height="${n.h}"/><text class="n" x="${n.x+16}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x+16}" y="${n.y+46}">${n.sub}</text></g>`; continue; }
-    const [sx,sy]=schalter(n), m=n.gruppen.map(g=>g.x+g.b/2);
+    if(!n.baum){ s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><rect x="${n.x}" y="${n.y}" width="${n.b}" height="${n.h}"/><text class="n" x="${n.x+16}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x+16}" y="${n.y+46}">${n.sub}</text></g>`; continue; }
+    const [sx,sy]=schalter(n), von = (k,h) => { const x1=h?h.x+B/2:sx, y1=h?h.y+H:sy, x2=k.x+B/2, y2=k.y, m=(y1+y2)/2; return `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; };
     s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><text class="n" x="${n.x}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x}" y="${n.y+46}">${n.sub}</text></g>`;
-    s += `<path class="kabel" d="M${Math.min(sx,...m)} ${sy}L${Math.max(sx,...m)} ${sy}"/>`;
-    for(const [q,g] of n.gruppen.entries()) s += `<path class="kabel" d="M${m[q]} ${sy}L${m[q]} ${g.y}"/><g class="netz"><rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.h}"/><text class="n" x="${g.x+14}" y="${g.y+26}">${esc(g.name)}</text><text class="dim" x="${g.x+g.b-14}" y="${g.y+26}" text-anchor="end">${g.anzahl}</text></g>`;
+    for(const k of plan.knoten.filter(k=>k.netz===n.id)){ const h = k.host&&plan.knoten.find(q=>q.id===k.host&&q.netz===n.id);
+      s += h ? `<path class="linie host${k.host_gewiss?'':' vermutet'}" d="${von(k,h)}"/>` : `<path class="kabel" data-fluss="${k.id}" data-art="kabel" d="${von(k,null)}"/>`; }
   }
   const linie = (d,kl,art,von,zu,fl) => s += `<g>${art?`<path class="griff" d="${d}" data-art="${art}" data-von="${von}" data-zu="${zu}"/>`:''}<path class="linie ${kl}" d="${d}"${fl?` data-fluss="${fl}" data-art="${art||'alt'}${zu||''}"`:''}/></g>`;
   for(const n of NETZE){ const [sx,sy]=schalter(n); s+=`<path class="kabel" data-fluss="netz:${n.id}" data-art="router" d="M${ROUTER.x+B/2} ${ROUTER.y+56}C${ROUTER.x+B/2} ${sy-50} ${sx} ${ROUTER.y+80} ${sx} ${sy}"/><circle cx="${sx}" cy="${sy}" r="5" fill="var(--blau)"/>`; }
@@ -309,6 +310,17 @@ async function api(weg, daten){
   const a = await r.json(); if(!r.ok) throw new Error(a.fehler||r.status); return a;
 }
 const REIHE=['Rechner','VM','Docker','Drucker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
+function baum(drin, x0){
+  const ids = new Set(drin.map(k=>k.id)), kinder = {'':[]}, W = B+30, breite = {}, pos = {};
+  const rang = k => { const i = REIHE.indexOf(gruppeVon(k)); return i<0?9:i; };
+  for(const k of drin){ const h = ids.has(k.host)&&k.host!==k.id ? k.host : ''; (kinder[h]=kinder[h]||[]).push(k); }
+  for(const h in kinder) kinder[h].sort((p,q)=>rang(p)-rang(q));
+  const mass = (k,tief=0) => breite[k.id] = Math.max(W, tief>8 ? 0 : (kinder[k.id]||[]).reduce((sum,c)=>sum+mass(c,tief+1),0));
+  let cx = 0, tief = 0;
+  const platz = (k,links,d) => { pos[k.id]={x:x0+links+(breite[k.id]-B)/2, y:150+d*140}; tief=Math.max(tief,d); let l=links; if(d<8) for(const c of kinder[k.id]||[]){ platz(c,l,d+1); l+=breite[c.id]; } };
+  for(const w of kinder['']){ mass(w); platz(w,cx,0); cx+=breite[w.id]; }
+  return {pos, b:Math.max(320,cx-30), h:150+tief*140+H+40};
+}
 const gruppeVon = k => k.gruppe||k.art||'';
 const sag = t => $('#meldung').textContent = t;
 async function laden(){
@@ -317,14 +329,10 @@ async function laden(){
   const pos = {};
   NETZE = s.netze.map(n=>{ const drin = s.knoten.filter(k=>k.netz===n.id);
     const namen = [...new Set(drin.map(gruppeVon))].sort((p,q)=>{ const i=REIHE.indexOf(p), j=REIHE.indexOf(q); return (i<0?9:i)-(j<0?9:j)||p.localeCompare(q); });
-    if(namen.length>1 || n.id.startsWith('lan:')){
-      // Heimnetz: Sammelleitung mit je einem eigenen Kasten pro Gerätegruppe – keine Karte hängt scheinbar an einer anderen
-      let cx = 0, rows = 1; const gy = 20+110, gr = [];
-      for(const g of namen){ const mit = drin.filter(k=>gruppeVon(k)===g), sp = Math.ceil(mit.length/4), r = Math.min(4, mit.length), w = sp*(B+30)+10;
-        gr.push({name:GNAME[g]||g, anzahl:mit.length, x:x+cx, y:gy, b:w, h:r*110+36});
-        mit.forEach((k,i)=>pos[k.id]={x:x+cx+20+Math.floor(i/4)*(B+30), y:gy+44+(i%4)*110});
-        cx += w+30; rows = Math.max(rows, r); }
-      const z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:Math.max(300,cx-30), h:110+rows*110+36, ip:'', gruppen:gr}; x+=z.b+40; hoch=Math.max(hoch,z.h); return z; }
+    if(n.id.startsWith('lan:')){
+      // Heimnetz als Baum: Netz → Geräte → VM → Gäste; jede Karte hat genau eine eigene Leitung zu dem, woran sie hängt
+      const t = baum(drin, x), z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:t.b, h:t.h, ip:'', baum:true};
+      Object.assign(pos, t.pos); x+=z.b+40; hoch=Math.max(hoch,z.h); return z; }
     const spalten = Math.max(1,Math.ceil(drin.length/4));
     drin.forEach((k,i)=>pos[k.id]={x:x+50+Math.floor(i/4)*(B+30), y:90+(i%4)*110});
     const z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:70+spalten*(B+30), h:Math.max(400,90+Math.min(drin.length,4)*110), ip:''}; x+=z.b+40; hoch=Math.max(hoch,z.h); return z; });
