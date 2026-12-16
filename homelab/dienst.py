@@ -19,10 +19,12 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import anlegen  # noqa: E402
+import lan  # noqa: E402
 import router  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
 VIRSH = ("virsh", "-c", os.environ.get("HOMELAB_LIBVIRT", "qemu:///system"))
+QUELLEN = {"docker": "Docker", "virt": "Virtuelle Maschinen", "lan": "Heimnetz"}
 FEST = {"host", "none"}  # Docker-Netze, in die man nicht live umstecken kann
 
 
@@ -272,7 +274,7 @@ class Libvirt:
 
 class Lab:
     def __init__(self, motoren=None, vms=None, container=None):
-        self.motoren = motoren or {"docker": Docker(), "virt": Libvirt()}
+        self.motoren = motoren or {"lan": lan.Heimnetz(), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*VIRSH, *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
@@ -289,7 +291,7 @@ class Lab:
                 netze += n
                 knoten += k
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
-                hinweise.append(f"{'Docker' if art == 'docker' else 'Virtuelle Maschinen'}: {e}")
+                hinweise.append(f"{QUELLEN.get(art, art)}: {e}")
         return {"netze": netze, "knoten": knoten, "hinweise": hinweise, "rueckgaengig": len(self.verlauf)}
 
     def uebersicht(self):
@@ -298,7 +300,7 @@ class Lab:
             try:
                 gaeste += m.gaeste()
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
-                hinweise.append(f"{'Docker' if art == 'docker' else 'Virtuelle Maschinen'}: {e}")
+                hinweise.append(f"{QUELLEN.get(art, art)}: {e}")
         return {"gaeste": sorted(gaeste, key=lambda g: (not g["laeuft"], g["name"].lower())),
                 "hinweise": hinweise + ([self.standard_hinweis] if self.standard_hinweis else []),
                 "rechner": rechner()}
