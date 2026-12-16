@@ -132,3 +132,23 @@ def test_lab_nimmt_heimnetz_als_quelle_und_nennt_sie_im_hinweis():
     s = dienst.Lab({"lan": kaputt}).stand()
     assert s["knoten"] == [] and s["hinweise"][0].startswith("Heimnetz: ")
     assert lab.verkehr() == {} and lab.uebersicht()["gaeste"] == []
+
+
+def test_domaenen_und_host_verknuepfung():
+    macs = lan.domaenen("proxmox\nwin\n", {"proxmox": " Schnittstelle Typ Quelle Modell MAC\n tap0 bridge br0 virtio 52:54:00:12:34:56\n",
+                                         "win": " -  user  -  e1000e  52:54:00:8c:7d:08\n"})
+    assert macs == {"52:54:00:12:34:56": "proxmox", "52:54:00:8c:7d:08": "win"}
+
+    def karte(ip, mac, gruppe, ich=False):
+        return {"id": f"lan:{ip}", "name": ip, "ip": ip, "mac": mac, "gruppe": gruppe, "_ich": ich}
+    karten = [karte("192.168.178.86", "aa:aa:aa:00:00:01", "Rechner", True), karte("192.168.178.210", "52:54:00:12:34:56", "VM"),
+              karte("192.168.178.212", "bc:24:11:00:00:02", "VM"), karte("192.168.178.47", "aa:aa:aa:00:00:09", "Drucker")]
+    lan.verknuepfen(karten, macs)
+    k = {x["ip"].rsplit(".", 1)[1]: x for x in karten}
+    assert k["210"]["host"] == "lan:192.168.178.86" and k["210"]["host_gewiss"] is True and k["210"]["name"] == "proxmox · 210"
+    assert k["212"]["host"] == "lan:192.168.178.210" and k["212"]["host_gewiss"] is False  # Proxmox-Gast, nur abgeleitet
+    assert "host" not in k["47"] and "host" not in k["86"]
+    # ohne Proxmox-Host oder bei zwei Hosts wird nichts geraten
+    karten2 = [karte("192.168.178.86", "aa:aa:aa:00:00:01", "Rechner", True), karte("192.168.178.212", "bc:24:11:00:00:02", "VM")]
+    lan.verknuepfen(karten2, {})
+    assert "host" not in karten2[1]
