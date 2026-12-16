@@ -37,7 +37,7 @@
     const stroke = 'stroke="var(--blau)" stroke-width="2" fill="none"', dim = 'stroke="var(--rand)" stroke-width="2" fill="none"';
     let g;
     if(a==='TV') g = `<rect x="70" y="22" width="160" height="92" rx="5" ${stroke}/><rect x="80" y="32" width="140" height="72" ${dim}/><line x1="150" y1="114" x2="150" y2="126" ${stroke}/><line x1="120" y1="128" x2="180" y2="128" ${stroke}/><text x="150" y="76" text-anchor="middle" font-size="16" fill="var(--blau)" font-weight="700">TV</text>`;
-    else if(a==='Switch') g = `<rect x="50" y="48" width="200" height="46" rx="6" ${stroke}/>${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${64+i*22}" y="62" width="14" height="14" ${dim}/><circle cx="${71+i*22}" cy="84" r="2" fill="var(--ok)"/>`).join('')}<line x1="150" y1="48" x2="150" y2="26" ${stroke}/>`;
+    else if(a==='Router') g = `<rect x="60" y="52" width="180" height="56" rx="7" ${stroke}/><line x1="92" y1="52" x2="82" y2="22" ${stroke}/><line x1="208" y1="52" x2="218" y2="22" ${stroke}/>${[0,1,2,3].map(i=>`<rect x="${78+i*26}" y="86" width="18" height="14" ${dim}/>`).join('')}<circle cx="190" cy="70" r="3" fill="var(--ok)"/><circle cx="204" cy="70" r="3" fill="var(--orange)"/><text x="100" y="74" text-anchor="middle" font-size="11" fill="var(--blau)" font-weight="700">LTE</text>`;
     else if(a==='Drucker') g = `<rect x="80" y="48" width="140" height="58" rx="6" ${stroke}/><rect x="100" y="28" width="100" height="22" ${dim}/><rect x="100" y="86" width="100" height="40" fill="var(--karte)" ${stroke}/><line x1="108" y1="100" x2="192" y2="100" ${dim}/><line x1="108" y1="110" x2="170" y2="110" ${dim}/>`;
     else if(a==='Handy') g = `<rect x="122" y="14" width="56" height="112" rx="9" ${stroke}/><line x1="142" y1="22" x2="158" y2="22" ${dim}/><circle cx="150" cy="116" r="4" ${dim}/>`;
     else if(a==='VM') g = `<rect x="70" y="20" width="160" height="100" rx="8" stroke-dasharray="6 5" ${stroke}/><rect x="90" y="38" width="120" height="58" rx="4" ${dim}/><text x="150" y="74" text-anchor="middle" font-size="22" fill="var(--orange)" font-weight="700">VM</text><line x1="120" y1="108" x2="180" y2="108" ${dim}/>`;
@@ -60,13 +60,22 @@
   const zeile = (a,b) => b ? `<div class="r"><span>${a}</span><span>${esc(b)}</span></div>` : '';
 
   // ---------- Hover ----------
-  function tippSwitch(k){
+  // Physische Sicht: woran hängt was direkt am Router (LAN-Port oder WLAN); VMs und Container zählen nicht, die hängen am Rechner
+  function anschluesse(k){
+    const m = new Map();
+    for(const q of plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch&&!aus(q)&&!(q.host&&plan.knoten.some(h=>h.id===q.host)))){
+      const p = (q.verbindung||'ohne Angabe').split(' · ')[0]; (m.get(p)||m.set(p,[]).get(p)).push(q.name); }
+    return [...m].sort((a,b)=>a[0].localeCompare(b[0],'de',{numeric:true}));
+  }
+  const anschlussZeilen = k => anschluesse(k).map(([p,l])=>zeile(p, l.join(', '))).join('');
+  function tippRouter(k){
     const mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch), an = mit.filter(q=>!aus(q)).length, n = netz(k.netz);
-    return `<h4><b>${esc(k.name)}</b></h4><div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'')}${zeile('Hängt an','Router · Internet')}${zeile('Trägt', `${mit.length} Geräte (${an} online, ${mit.length-an} offline)`)}
+    return `<h4><b>${esc(k.name)}</b> · Router</h4><div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'')}${zeile('Hängt an', 'Internet · '+(INTERNET.art||''))}${zeile('Adresse', [k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}${zeile('Trägt', `${mit.length} Geräte (${an} online, ${mit.length-an} offline)`)}
+      <div class="z">Anschlüsse</div>${anschlussZeilen(k)}
       <div class="z">Änderbar</div><div>• Aktiv suchen an/aus, Geräte aus der Agenda nehmen</div><div class="klick">Klick: Agenda aller Geräte</div>`;
   }
   function tippKarte(k){
-    if(k.synthetisch) return tippSwitch(k);
+    if(k.synthetisch) return tippRouter(k);
     const n = netz(k.netz), h = hostName(k), kinder = plan.knoten.filter(q=>q.host===k.id).map(q=>q.name);
     const hang = h ? `${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})` : n ? `${n.name} direkt` : 'keinem Netz';
     return `<h4><b>${esc(k.name)}</b> · ${esc(art_(k))}</h4>
@@ -81,7 +90,7 @@
       ${zeile('Grundlage', k.host_gewiss?'bestätigt – die MAC gehört zu einer VM dieses Hosts (oder wurde von dir gesetzt)':'abgeleitet – Proxmox-Gast (MAC bc:24:11), es gibt nur einen Proxmox-Host')}
       <div class="z">Änderbar</div><div>• „Läuft auf“ in den Einstellungen der Karte (Klick auf ${esc(k.name)})</div>`;
     return `<h4><b>${esc(n?n.name:'Netz')}</b> → <b>${esc(k.name)}</b></h4><div class="z">Verbindung</div>${zeile('Anschluss', `${k.name} hängt direkt am ${n?n.name:'Netz'}`)}${zeile('Adresse', k.ip)}${zeile('Netz', n?n.sub:'')}
-      <div class="z">Änderbar</div><div>• Anbindung selbst ist Sache des Routers/Switches; hier änderbar: „Läuft auf“ (wenn das Gerät eigentlich eine VM ist)</div>`;
+      <div class="z">Änderbar</div><div>• Die Anbindung (LAN-Port, WLAN) ist Sache des Routers; hier änderbar: „Läuft auf“ (wenn das Gerät eigentlich eine VM ist)</div>`;
   }
   function zeigeTipp(html, e){
     tipp.innerHTML = html; tipp.style.display = 'block';
@@ -151,9 +160,10 @@
     const k = jetzt(id); if(!k) return schliessen();
     const n = netz(k.netz), mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch).sort((a,b)=>(!aus(b))-(!aus(a))||a.name.localeCompare(b.name)), an = mit.filter(q=>!aus(q)).length;
     const zeilen = mit.map(q=>`<div class="ag" data-gehe="${esc(q.id)}"><i class="led${aus(q)?' aus':''}"></i><span class="nm">${esc(q.name)}<small>${esc(q.ip)} · ${aus(q)?'offline, zuletzt '+vorZeit(q.zuletzt):'online'}</small></span>${aus(q)?`<button data-vergessen="${esc(q.id)}" title="Aus der Agenda nehmen">✕</button>`:'<span></span>'}</div>`).join('');
-    detail.innerHTML = `<button class="zu" id="gd-x" aria-label="Schließen">✕</button><h3>${esc(k.name)}</h3><small style="color:var(--dim)">Agenda: alle Geräte, die dieses Netz gesehen hat</small>
+    detail.innerHTML = `<button class="zu" id="gd-x" aria-label="Schließen">✕</button><h3>${esc(k.name)}</h3><small style="color:var(--dim)">Router · Agenda: alle Geräte, die dieses Netz gesehen hat</small>
       <div class="abbild">${abbild(k)}</div>
-      <div class="tab"><span>Netz</span><span>${esc(n?n.sub:'')}</span><span>Hängt an</span><span>Router · Internet</span><span>Online</span><span>${an}</span><span>Offline</span><span>${mit.length-an}</span></div>
+      <div class="tab"><span>Netz</span><span>${esc(n?n.sub:'')}</span><span>Hängt an</span><span>Internet · ${esc(INTERNET.art||'')}</span>${k.modell?`<span>Modell</span><span>${esc(k.modell)}</span>`:''}<span>Adresse</span><span>${esc([k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}</span><span>Online</span><span>${an}</span><span>Offline</span><span>${mit.length-an}</span></div>
+      <h5>Anschlüsse</h5><div class="tab">${anschluesse(k).map(([p,l])=>`<span>${esc(p)}</span><span>${esc(l.join(', '))}</span>`).join('')}</div>
       <h5>Agenda</h5><div class="agenda">${zeilen||'<div class="nur">Noch keine Geräte gesehen.</div>'}</div>
       <h5>Suche</h5><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="gd-suche" style="width:auto;margin:0"${EIN.suche!==false?' checked':''}> aktiv suchen (ein Ping an jede Adresse im eigenen Netz, höchstens 1× pro Minute)</label>
       <div class="leiste2"><button class="voll" id="gd-neu">Jetzt suchen</button></div>

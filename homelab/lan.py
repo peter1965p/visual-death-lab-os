@@ -492,11 +492,13 @@ class Heimnetz:
         except Exception:  # noqa: BLE001 – fehlende Werkzeuge dürfen die Karte nie verhindern
             return ""
 
-    def _offline(self, karten, netz) -> list:
+    def _offline(self, karten, netz, ausser=frozenset()) -> list:
         """Agenda fortschreiben und die Geräte als „offline“-Karten liefern, die gerade nicht im Netz sind."""
         jetzt = int(self.uhr())
         bekannt = self._bekannt if self._bekannt is not None else (agenda_lesen(self.agenda) if self.agenda else {})
         alt = json.dumps(bekannt, sort_keys=True)
+        for schl in [s_ for s_ in bekannt if s_ in ausser]:
+            del bekannt[schl]  # der Router selbst gehört nicht in die Agenda der Geräte
         gesehen = set()
         for k in karten:
             schl = k["mac"] or "ip:" + k["ip"]
@@ -692,10 +694,14 @@ class Heimnetz:
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
                            "mac": mac, "hersteller": b.get("hersteller") or marke or hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
+        # Die zweite Adresse der FRITZ!Box (gleiche MAC wie das Gateway) ist kein eigenes Gerät, sondern gehört zum Router
+        rmac = (nach.get(tor, {}).get("mac") or (r_ip.get(tor) or {}).get("mac") or "") if tor else ""
+        zusatz = [k["ip"] for k in karten if rmac and k["mac"] == rmac]
+        karten = [k for k in karten if not (rmac and k["mac"] == rmac)]
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
         for k in karten:
             k.pop("ich"), k.pop("_art")
-        karten += self._offline(karten, netz)
+        karten += self._offline(karten, netz, {rmac} if rmac else set())
         verknuepfen(karten, self._vm_macs())
         for k in karten:
             k.pop("_ich", None)
@@ -703,7 +709,8 @@ class Heimnetz:
                    {"name": "Router-Liste", "ok": bool(router) if self.fritz else None},
                    {"name": "Dashboard", "ok": (dash is not None) if self.dashboard else None},
                    {"name": "Ping-Rundruf", "ok": True if self._rundruf is not None else None}, {"name": "UPnP", "ok": bool(beschr) if self.ssdp else None}]
-        return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz), "quellen": quellen}], karten
+        router_ = {"ip": tor, "weitere": zusatz, "modell": self._router_modell(tor) if tor else "", "hersteller": "AVM"}
+        return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz), "quellen": quellen, "router": router_}], karten
 
     @staticmethod
     def _im_netz(ip, netz) -> bool:

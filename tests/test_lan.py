@@ -81,7 +81,7 @@ def test_einstufung():
 
 def test_netz_mit_karten_ohne_router_und_fest():
     netze, karten = heimnetz(neigh=NEIGH, avahi=MDNS, lpstat=CUPS).lesen()
-    assert [{k: v for k, v in n.items() if k != "quellen"} for n in netze] == [{"id": "lan:heim", "name": "Heimnetz", "sub": "192.168.178.0/24"}]
+    assert [{k: v for k, v in n.items() if k not in ("quellen", "router")} for n in netze] == [{"id": "lan:heim", "name": "Heimnetz", "sub": "192.168.178.0/24"}]
     ips = [k["ip"] for k in karten]
     assert "192.168.178.1" not in ips  # der Router steht oben im Plan
     assert ips[0] == "192.168.178.86" and karten[0]["name"] == "tower" and "Dieser Rechner" in karten[0]["art"]
@@ -469,7 +469,7 @@ def test_heimnetz_nimmt_anbindung_system_und_fritzbox_aus_dem_dashboard():
     netze, karten = h.lesen()
     k = {x["ip"]: x for x in karten}
     assert k["192.168.178.64"]["verbindung"] == "WLAN · 390 Mbit/s" and k["192.168.178.64"]["system"] == "Android TV" and k["192.168.178.64"]["name"] == "JVC Smart TV Wohnzimmer"
-    assert k["192.168.178.201"]["name"] == "FRITZ!Box" and k["192.168.178.201"]["system"] == "FRITZ!OS"
+    assert "192.168.178.201" not in k and netze[0]["router"]["weitere"] == ["192.168.178.201"]  # zweite Router-Adresse ist keine Karte
     gast = dashboard.pruefen(_json.dumps([{"name": "PC-192-168-178-212", "ip": "192.168.178.212", "mac": "BC:24:11:9D:22:4A", "online": True, "art": "Ethernet", "port": "4",
                                           "speed": "1000", "system": "Debian", "gast_name": "CT 101 adguard"}]))
     run2 = antworten(neigh="192.168.178.212 dev br0 lladdr bc:24:11:9d:22:4a STALE\n", avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
@@ -518,7 +518,23 @@ def test_heimnetz_setzt_router_und_handymodell():
     h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: dash, gueltig=0,
                      routermodell=lambda tor: aufrufe.append(tor) or "FRITZ!Box 6850 LTE")
     k = {x["ip"]: x for x in h.lesen()[1]}
-    assert k["192.168.178.201"]["modell"] == "FRITZ!Box 6850 LTE" and k["192.168.178.201"]["hersteller"] == "AVM"
+    assert h.lesen()[0][0]["router"]["modell"] == "FRITZ!Box 6850 LTE" and h.lesen()[0][0]["router"]["weitere"] == ["192.168.178.201"]
     assert k["192.168.178.89"]["modell"] == "Samsung Galaxy A16 5G" and k["192.168.178.89"]["hersteller"] == "Samsung"
     h.lesen()
     assert aufrufe == ["192.168.178.1"]  # zwischengespeichert
+
+
+def test_router_ist_wurzel_zweite_adresse_ist_keine_karte_und_nicht_in_der_agenda(tmp_path):
+    dash = dashboard.pruefen(_json.dumps([{"name": "fritz.box", "ip": "192.168.178.1", "mac": "D4:24:DD:06:22:26", "online": True, "system": "FRITZ!OS"}]))
+    run = antworten(neigh="192.168.178.1 dev br0 lladdr d4:24:dd:06:22:26 REACHABLE\n192.168.178.201 dev br0 lladdr d4:24:dd:06:22:26 STALE\n"
+                          "192.168.178.47 dev br0 lladdr 6c:c2:17:27:c3:f7 STALE\n", avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
+    ag = tmp_path / "bekannt.json"
+    # Altlast: die zweite Router-Adresse stand früher als eigenes Gerät in der Agenda
+    ag.write_text(_json.dumps({"d4:24:dd:06:22:26": {"ip": "192.168.178.201", "mac": "d4:24:dd:06:22:26", "name": "FRITZ!Box", "gruppe": "Gerät", "hersteller": "AVM",
+                                                     "modell": "", "kennungen": [], "zuerst": 1, "zuletzt": 2}}))
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: dash, gueltig=0, agenda=ag,
+                     routermodell=lambda tor: "FRITZ!Box 6850 LTE", uhr=lambda: 1000)
+    netze, karten = h.lesen()
+    assert netze[0]["router"] == {"ip": "192.168.178.1", "weitere": ["192.168.178.201"], "modell": "FRITZ!Box 6850 LTE", "hersteller": "AVM"}
+    assert [k["ip"] for k in karten if not k["ip"].endswith(".86")] == ["192.168.178.47"]  # keine Karte für den Router selbst, auch nicht als „offline“
+    assert "d4:24:dd:06:22:26" not in _json.loads(ag.read_text())
