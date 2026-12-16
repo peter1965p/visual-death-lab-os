@@ -183,7 +183,7 @@ function routerZeigen(){
 }
 const schalter = n => [n.x+n.b/2, n.y+62];
 const ROUTER = {x:525, y:-92};
-function kabelweg(k,n){ const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
+function kabelweg(k,n){ if(n.gruppen) return ''; const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
   const y=k.y+22; return `M${sx} ${sy}L${sx} ${y}L${sx<k.x?k.x:k.x+B} ${y}`; }
 const summe = (netzId) => stand.knoten.filter(k=>k.netz===netzId).reduce((s,k)=>({rx:s.rx+(VERKEHR[k.id]?.rx||0),tx:s.tx+(VERKEHR[k.id]?.tx||0)}),{rx:0,tx:0});
 // Funken wandern über alle Leitungen, die im aktuellen (angewendeten) Stand wirklich bestehen
@@ -212,7 +212,13 @@ const mitte = k => [k.x+B/2, k.y+H/2];
 function kurve(x1,y1,x2,y2){ const m=(y1+y2)/2; return `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
 function zeichnen(){
   let s = '';
-  for(const n of NETZE) s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><rect x="${n.x}" y="${n.y}" width="${n.b}" height="${n.h}"/><text class="n" x="${n.x+16}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x+16}" y="${n.y+46}">${n.sub}</text></g>`;
+  for(const n of NETZE){
+    if(!n.gruppen){ s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><rect x="${n.x}" y="${n.y}" width="${n.b}" height="${n.h}"/><text class="n" x="${n.x+16}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x+16}" y="${n.y+46}">${n.sub}</text></g>`; continue; }
+    const [sx,sy]=schalter(n), m=n.gruppen.map(g=>g.x+g.b/2);
+    s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><text class="n" x="${n.x}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x}" y="${n.y+46}">${n.sub}</text></g>`;
+    s += `<path class="kabel" d="M${Math.min(sx,...m)} ${sy}L${Math.max(sx,...m)} ${sy}"/>`;
+    for(const [q,g] of n.gruppen.entries()) s += `<path class="kabel" d="M${m[q]} ${sy}L${m[q]} ${g.y}"/><g class="netz"><rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.h}"/><text class="n" x="${g.x+14}" y="${g.y+26}">${esc(g.name)}</text><text class="dim" x="${g.x+g.b-14}" y="${g.y+26}" text-anchor="end">${g.anzahl}</text></g>`;
+  }
   const linie = (d,kl,art,von,zu,fl) => s += `<g>${art?`<path class="griff" d="${d}" data-art="${art}" data-von="${von}" data-zu="${zu}"/>`:''}<path class="linie ${kl}" d="${d}"${fl?` data-fluss="${fl}" data-art="${art||'alt'}${zu||''}"`:''}/></g>`;
   for(const n of NETZE){ const [sx,sy]=schalter(n); s+=`<path class="kabel" data-fluss="netz:${n.id}" data-art="router" d="M${ROUTER.x+B/2} ${ROUTER.y+56}C${ROUTER.x+B/2} ${sy-50} ${sx} ${ROUTER.y+80} ${sx} ${sy}"/><circle cx="${sx}" cy="${sy}" r="5" fill="var(--blau)"/>`; }
   for(const k of plan.knoten){ const a=alt(k.id);
@@ -302,17 +308,30 @@ async function api(weg, daten){
   const r = await fetch('/api/'+weg, {method:daten?'POST':'GET', headers:{'X-HomeLab-Token':TOKEN,'Content-Type':'application/json'}, body:daten?JSON.stringify(daten):undefined});
   const a = await r.json(); if(!r.ok) throw new Error(a.fehler||r.status); return a;
 }
+const REIHE=['Rechner','VM','Docker','Drucker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
+const gruppeVon = k => k.gruppe||k.art||'';
 const sag = t => $('#meldung').textContent = t;
 async function laden(){
   const s = await api('stand');
   let x = 20, hoch = 400;
-  NETZE = s.netze.map(n=>{ const drin_ = s.knoten.filter(k=>k.netz===n.id).length, spalten = Math.max(1,Math.ceil(drin_/4));
-    const z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:70+spalten*(B+30), h:Math.max(400,90+Math.min(drin_,4)*110), ip:''}; x+=z.b+40; hoch=Math.max(hoch,z.h); return z; });
+  const pos = {};
+  NETZE = s.netze.map(n=>{ const drin = s.knoten.filter(k=>k.netz===n.id);
+    const namen = [...new Set(drin.map(gruppeVon))].sort((p,q)=>{ const i=REIHE.indexOf(p), j=REIHE.indexOf(q); return (i<0?9:i)-(j<0?9:j)||p.localeCompare(q); });
+    if(namen.length>1 || n.id.startsWith('lan:')){
+      // Heimnetz: Sammelleitung mit je einem eigenen Kasten pro Gerätegruppe – keine Karte hängt scheinbar an einer anderen
+      let cx = 0, rows = 1; const gy = 20+110, gr = [];
+      for(const g of namen){ const mit = drin.filter(k=>gruppeVon(k)===g), sp = Math.ceil(mit.length/4), r = Math.min(4, mit.length), w = sp*(B+30)+10;
+        gr.push({name:GNAME[g]||g, anzahl:mit.length, x:x+cx, y:gy, b:w, h:r*110+36});
+        mit.forEach((k,i)=>pos[k.id]={x:x+cx+20+Math.floor(i/4)*(B+30), y:gy+44+(i%4)*110});
+        cx += w+30; rows = Math.max(rows, r); }
+      const z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:Math.max(300,cx-30), h:110+rows*110+36, ip:'', gruppen:gr}; x+=z.b+40; hoch=Math.max(hoch,z.h); return z; }
+    const spalten = Math.max(1,Math.ceil(drin.length/4));
+    drin.forEach((k,i)=>pos[k.id]={x:x+50+Math.floor(i/4)*(B+30), y:90+(i%4)*110});
+    const z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:70+spalten*(B+30), h:Math.max(400,90+Math.min(drin.length,4)*110), ip:''}; x+=z.b+40; hoch=Math.max(hoch,z.h); return z; });
   const ohne = s.knoten.filter(k=>!k.netz);
-  const platz = {};
-  stand = {knoten: s.knoten.map(k=>{ const n = netz(k.netz), i = platz[k.netz] = (platz[k.netz]??-1)+1;
-    const pos = n ? {x:n.x+50+Math.floor(i/4)*(B+30), y:90+(i%4)*110} : {x:20+(ohne.indexOf(k)%5)*(B+30), y:hoch+60+Math.floor(ohne.indexOf(k)/5)*110};
-    return {...k, speicher:null, nutzt:[], ...pos}; })};
+  stand = {knoten: s.knoten.map(k=>{
+    const p = k.netz && pos[k.id] ? pos[k.id] : {x:20+(ohne.indexOf(k)%5)*(B+30), y:hoch+60+Math.floor(ohne.indexOf(k)/5)*110};
+    return {...k, speicher:null, nutzt:[], ...p}; })};
   SPEICHER = []; BREITE = Math.max(900,x); HOEHE = 130+hoch+(ohne.length?60+Math.ceil(ohne.length/5)*110:40); ROUTER.x = BREITE/2-B/2;
   plan = kopie(stand); verlauf = Array(s.rueckgaengig).fill(null);
   sag(s.hinweise.length ? s.hinweise.join(' · ') : `${s.knoten.length} Karten in ${s.netze.length} Netzen`);

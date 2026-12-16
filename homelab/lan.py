@@ -197,7 +197,7 @@ class Heimnetz:
             karten.append({"id": f"lan:{ip}", "name": echt or ersatz,
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
-                           "mac": mac, "hersteller": hers, "ich": ich, "_art": art})
+                           "mac": mac, "hersteller": hers, "gruppe": art, "ich": ich, "_art": art})
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
         for k in karten:
             k.pop("ich"), k.pop("_art")
