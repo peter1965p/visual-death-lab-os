@@ -16,7 +16,14 @@ import app
 
 async def main():
     async with httpx.AsyncClient(timeout=8, verify=False) as c:
-        liste = await app.geraete_liste(c)
+        await app.geraete_liste(c)  # stößt die Hintergrundprüfung (System, Proxmox-Gäste) an ...
+        lauf = app.erkennung._laeuft
+        if lauf is not None:
+            try:
+                await asyncio.wait_for(asyncio.shield(lauf), 15)
+            except Exception:
+                pass
+        liste = await app.geraete_liste(c)  # ... und liest danach das Ergebnis
     print(json.dumps(liste, ensure_ascii=False))
 asyncio.run(main())
 '''
@@ -47,6 +54,7 @@ def pruefen(roh: str) -> list[dict]:
                 "port": int(port) if port.isdigit() and int(port) < 100 else 0,
                 "speed": int(speed) if speed.isdigit() and int(speed) < 100000 else 0,
                 "system": re.sub(r"[\x00-\x1f]", "", str(e.get("system") or ""))[:60],
+                "gast_name": re.sub(r"[^\w .-]", "", str(e.get("gast_name") or ""))[:60],
                 "gast": bool(e.get("gast")), "gesperrt": bool(e.get("gesperrt")),
             })
         except (KeyError, ValueError, TypeError):
@@ -62,7 +70,7 @@ def verbindung(e: dict) -> str:
     return f"{ziel} · {e['speed']} Mbit/s" if e.get("speed") else ziel
 
 
-def lesen(ssh: str, container: int, run=None, zeit: int = 25) -> list[dict]:
+def lesen(ssh: str, container: int, run=None, zeit: int = 40) -> list[dict]:
     """Holt die Liste. `ssh` ist ein Eintrag aus ~/.ssh/config (kein Optionsanfang), `container` die Nummer des Dashboard-Containers."""
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]{0,59}", ssh or "") or not isinstance(container, int) or isinstance(container, bool) or not 100 <= container <= 999999999:
         raise ValueError("Dashboard-Zugang: SSH-Name und Container-Nummer prüfen.")

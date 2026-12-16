@@ -614,6 +614,9 @@ class Heimnetz:
                 echt, modell, kennungen = benennen(kand, m["txt"], b, "" if druck.get(ip) else fh.get("name", ""))
                 if not echt and d.get("system") == "FRITZ!OS":
                     echt = "FRITZ!Box"  # der Router selbst, auch unter einer zweiten Adresse (gleiche MAC)
+                gm = re.fullmatch(r"(CT|VM) (\d{3,9}) (.{1,50})", d.get("gast_name", ""))
+                if gm:  # Proxmox kennt den Gast beim Namen: „adguard“ statt „PC 192 168 178 212“
+                    echt, modell = gm.group(3).strip(), modell or f"{'Container' if gm.group(1) == 'CT' else 'VM'} {gm.group(2)}"
                 alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", ""), d.get("system", "")])
             art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), alle, b.get("hersteller") or hers)
             nr = ip.rsplit(".", 1)[-1]
