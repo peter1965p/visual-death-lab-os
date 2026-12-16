@@ -357,3 +357,49 @@ def test_ssdp_holt_nur_die_beschreibung_des_antwortenden_geraets(monkeypatch):
     r = lan.ssdp_suche(ipaddress.ip_network("192.168.178.0/24"), zeit=0.01, holen=holen)
     assert geholt == [("192.168.178.201", 49000, "/desc.xml")]
     assert r == {"192.168.178.201": {"name": "FRITZ!Repeater 1200", "modell": "FRITZ!Repeater 1200 AX", "hersteller": "AVM"}}
+
+
+# ---------- Router-Geräteliste (FRITZ!Box, ohne Anmeldung) ----------
+def _eintrag(ip, mac, name, aktiv):
+    return (f"<s:Envelope><s:Body><u:R><NewIPAddress>{ip}</NewIPAddress><NewAddressSource>DHCP</NewAddressSource><NewMACAddress>{mac}</NewMACAddress>"
+            f"<NewActive>{aktiv}</NewActive><NewHostName>{name}</NewHostName></u:R></s:Body></s:Envelope>")
+
+
+def test_fritz_hosts_liest_liste_und_bleibt_im_eigenen_netz():
+    liste = [_eintrag("192.168.178.60", "22:34:9E:5A:01:3C", "A16-von-Peter", 1), _eintrag("192.168.178.68", "22:34:9E:5A:01:3C", "A16-von-Peter", 0),
+             _eintrag("kein-ip", "22:34:9E:5A:01:3D", "kaputt", 1), _eintrag("192.168.178.9", "kein-mac", "kaputt2", 1),
+             _eintrag("192.168.178.70", "aa:bb:cc:dd:ee:ff", "Tür\x01&amp;Tor", 1)]
+    aufrufe = []
+
+    def post(tor, aktion, args=""):
+        aufrufe.append((tor, aktion, args))
+        if aktion == "GetHostNumberOfEntries":
+            return "<NewHostNumberOfEntries>5</NewHostNumberOfEntries>"
+        return liste[int(args.split("<NewIndex>")[1].split("<")[0])]
+    r = lan.fritz_hosts("192.168.178.1", post)
+    assert [(x["ip"], x["mac"], x["name"], x["aktiv"]) for x in r] == [("192.168.178.60", "22:34:9e:5a:01:3c", "A16-von-Peter", True),
+                                                                    ("192.168.178.68", "22:34:9e:5a:01:3c", "A16-von-Peter", False),
+                                                                    ("192.168.178.70", "aa:bb:cc:dd:ee:ff", "Tür&Tor", True)]
+    assert {a[0] for a in aufrufe} == {"192.168.178.1"} and all(a[1] in ("GetHostNumberOfEntries", "GetGenericHostEntry") for a in aufrufe)  # nur lesende Aufrufe
+    assert lan.fritz_hosts("8.8.8.8", post) == [] and lan.fritz_hosts("kein-ip", post) == []  # fremde Adresse: kein Aufruf
+    assert lan.fritz_hosts("192.168.178.1", lambda *a: (_ for _ in ()).throw(OSError("keine Box"))) == []
+
+
+def test_routername_gewinnt_und_aktive_geraete_ohne_arp_kommen_dazu():
+    router = [{"name": "A16-von-Peter", "ip": "192.168.178.60", "mac": "22:34:9e:5a:01:3c", "aktiv": True},
+              {"name": "A16-von-Peter", "ip": "192.168.178.68", "mac": "22:34:9e:5a:01:3c", "aktiv": False},  # alter Eintrag gleicher MAC
+              {"name": "SchlafendeKiste", "ip": "192.168.178.120", "mac": "aa:bb:cc:00:00:20", "aktiv": True},  # aktiv laut Router, nicht im ARP
+              {"name": "Alt", "ip": "192.168.178.130", "mac": "aa:bb:cc:00:00:30", "aktiv": False},  # inaktiv: nicht in der Map
+              {"name": "jvcsmarttvwohnzimmer", "ip": "192.168.178.64", "mac": "a6:97:f7:76:2c:50", "aktiv": True}]
+    mdns_ = '=;br0;IPv4;Fernseher\\\\032im\\\\032Wohnzimmer;_googlecast._tcp;local;Android_c8.local;192.168.178.64;8009;"md=Android TV" "fn=Fernseher im Wohnzimmer"\n'
+    run = antworten(neigh="192.168.178.60 dev br0 lladdr 22:34:9e:5a:01:3c STALE\n192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", avahi=mdns_, lpstat="",
+                    addr="2: br0    inet 192.168.178.86/24\n")
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", fritz=lambda tor: router, gueltig=0)
+    k = {x["ip"]: x for x in h.lesen()[1]}
+    assert k["192.168.178.60"]["name"] == "A16 von Peter" and k["192.168.178.60"]["gruppe"] == "Handy"
+    assert "192.168.178.120" in k and k["192.168.178.120"]["mac"] == "aa:bb:cc:00:00:20" and k["192.168.178.120"]["laeuft"]
+    assert "192.168.178.130" not in k and "192.168.178.68" not in k
+    assert k["192.168.178.64"]["name"] == "Fernseher im Wohnzimmer"  # ein einziges langes Wort verliert gegen den lesbaren Anzeigenamen
+    assert lan.benennen(["x"], bevorzugt="fritz.box")[0] == "x" and lan.benennen([], bevorzugt="Galaxy-A16-5G")[0] == "Galaxy A16 5G"
+    assert lan.benennen([], bevorzugt="jvcsmarttvwohnzimmer")[0] == "jvcsmarttvwohnzimmer"
+    assert lan.benennen(["I0tMSUP8n14AAA", "Android_4JP0INHF", "Galaxy-A16-5G"])[0] == "Galaxy A16 5G"  # Zufallskennungen mit vielen Ziffern fallen weg  # ohne besseren Namen bleibt er

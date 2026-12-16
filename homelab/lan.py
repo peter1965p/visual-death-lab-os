@@ -4,6 +4,7 @@ eigenen /24-Netz, damit auch Geräte im Standby (Fernseher, Handys) in der Nachb
 Kein Portscan, keine Zugangsdaten. Jedes gesehene Gerät kommt in die Agenda (bekannt.json im Benutzerordner):
 was ausgeht, bleibt als „offline“ stehen und wird beim Wiederkommen automatisch wieder aufgenommen.
 Die Karten sind fest (nicht umsteckbar)."""
+import html
 import ipaddress
 import json
 import os
@@ -13,6 +14,7 @@ import socket
 import struct
 import subprocess
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -30,7 +32,7 @@ TV = {"_googlecast._tcp", "_androidtvremote2._tcp", "_amzn-wplay._tcp"}
 FERNSEHER = re.compile(r"(^|[-_ ])tv([-_ ]|$)|bravia|chromecast|shield|fire[-_ ]?tv|fernseher|androidtv|smarttv", re.I)
 TXT_FELDER = {"md", "fn", "model", "ty", "am", "product", "usb_mdl", "mdl", "manufacturer"}  # Modell/Anzeigename aus den mDNS-Textfeldern
 # Namen, die nichts über das Gerät sagen
-ALLGEMEIN = re.compile(r"^(android([-_ ]?\d+)?|android[-_ ]?[0-9a-z]{6,}|localhost|unknown|esp[-_]?[0-9a-f]{4,}|[a-z0-9]{12,}=*)$|[0-9a-f]{16,}", re.I)
+ALLGEMEIN = re.compile(r"^(android([-_ ]?\d+)?|android[-_ ]?[0-9a-z]{6,}|localhost|unknown|esp[-_]?[0-9a-f]{4,}|fritz|(?=.*\d.*\d.*\d)[a-z0-9]{12,})$|[0-9a-f]{16,}", re.I)
 # Namen, die ein Modell oder einen Gerätetyp verraten
 MODELL = re.compile(r"galaxy|pixel|iphone|ipad|\bsm[-_ ]?[a-z]\d|redmi|xiaomi|oneplus|huawei|bravia|smart[-_ ]?tv|chromecast|shield|fire[-_ ]?tv|webos|samsung|jvc|philips|sony|roku|apple[-_ ]?tv|macbook|thinkpad|playstation|xbox|echo|alexa|repeater|fritz", re.I)
 RECHNERNAME = re.compile(r"(^|[-_ ])(pc|desktop|laptop|notebook|server|host|tower|nuc|lab|mac|win\d*|windows)([-_ ]|$)|book|cachyos|arch|ubuntu|debian|fedora|manjaro|linux|proxmox|workstation|thinkpad|elitedesk|optiplex|imac", re.I)
@@ -287,6 +289,42 @@ def _http_holen(ip: str, port: int, pfad: str) -> str:
     return b"".join(teile).decode("utf-8", "replace")
 
 
+def _soap(tor: str, aktion: str, args: str = "") -> str:
+    kopf = {"Content-Type": 'text/xml; charset="utf-8"', "SoapAction": f"urn:dslforum-org:service:Hosts:1#{aktion}"}
+    koerper = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+               f'<s:Body><u:{aktion} xmlns:u="urn:dslforum-org:service:Hosts:1">{args}</u:{aktion}></s:Body></s:Envelope>')
+    with urllib.request.urlopen(urllib.request.Request(f"http://{tor}:49000/upnp/control/hosts", data=koerper.encode(), headers=kopf), timeout=2) as a:
+        return a.read(65536).decode("utf-8", "replace")
+
+
+def fritz_hosts(tor: str, post=None, maximal: int = 400) -> list[dict]:
+    """Die Geräteliste des Routers (FRITZ!Box, TR-064 „Hosts“, ohne Anmeldung lesbar): Name, Adresse, MAC, aktiv.
+    Nur der eigene Router (private Adresse), nur lesen. Verbindungsart und Geschwindigkeit verlangen eine Anmeldung und fehlen hier."""
+    try:
+        if not ipaddress.ip_address(tor).is_private:
+            return []
+        post = post or _soap
+        gesamt = min(int(re.search(r"<NewHostNumberOfEntries>(\d+)<", post(tor, "GetHostNumberOfEntries")).group(1)), maximal)
+    except (ValueError, AttributeError, OSError):
+        return []
+
+    def eintrag(i):
+        try:
+            t = post(tor, "GetGenericHostEntry", f"<NewIndex>{i}</NewIndex>")
+        except (ValueError, OSError):
+            return None
+
+        def feld(k):
+            m = re.search(rf"<New{k}>([^<]*)</New{k}>", t)
+            return html.unescape(m.group(1)).strip() if m else ""
+        mac, ip = feld("MACAddress").lower(), feld("IPAddress")
+        if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac) or not re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", ip):
+            return None
+        return {"name": re.sub(r"[\x00-\x1f]", "", feld("HostName"))[:60], "ip": ip, "mac": mac, "aktiv": feld("Active") == "1"}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return [e for e in pool.map(eintrag, range(gesamt)) if e]
+
+
 def ohne_domain(n: str) -> str:
     """„Galaxy-A16-5G.fritz.box“ → „Galaxy-A16-5G“; Adressen und Namen mit Leerzeichen bleiben."""
     return n if re.fullmatch(r"[0-9.]+", n) or " " in n or "." not in n else n.split(".")[0]
@@ -298,24 +336,29 @@ def schoen(n: str) -> str:
     return re.sub(r"\s+(von|vom)\s+.*$", "", n, flags=re.I)
 
 
-def benennen(kandidaten: list[str], txt: dict | None = None, beschreibung: dict | None = None) -> tuple[str, str, list[str]]:
+def benennen(kandidaten: list[str], txt: dict | None = None, beschreibung: dict | None = None, bevorzugt: str = "") -> tuple[str, str, list[str]]:
     """Wählt aus allen Namen, die ein Gerät im Netz trägt, einen Anzeigenamen und ein Modell.
     Rückgabe: (Name, Modell, alle brauchbaren Kennungen). Leerer Name = nichts Brauchbares (Rückfall auf Hersteller · Nummer)."""
     txt, beschreibung = txt or {}, beschreibung or {}
     alle = []
-    for n in kandidaten:
+    bev = ohne_domain((bevorzugt or "").strip())  # der Name, den der Router führt – so heißt das Gerät auch dort
+    if bev and ALLGEMEIN.search(bev):
+        bev = ""
+    for n in ([bev] if bev else []) + list(kandidaten):
         n = (n or "").strip()
         n = ohne_domain(n)
         if n and n not in alle:
             alle.append(n)
     brauchbar = [n for n in alle if not ALLGEMEIN.search(n)]
     freundlich = txt.get("fn") or beschreibung.get("name") or ""
-    name = freundlich or next((n for n in brauchbar if MODELL.search(n)), "") or (brauchbar[0] if brauchbar else "")
+    # Der Routername gewinnt – außer er ist ein einziges langes Wort ohne Trenner (jvcsmarttvwohnzimmer) und es gibt einen lesbaren Anzeigenamen
+    bev_gut = bev and (re.search(r"[-_ ]", bev) or not freundlich or len(bev) < 14)
+    name = (bev if bev_gut else "") or freundlich or next((n for n in brauchbar if MODELL.search(n)), "") or (brauchbar[0] if brauchbar else "")
     modell_txt = txt.get("md") or txt.get("model") or txt.get("ty") or beschreibung.get("modell") or txt.get("product") or txt.get("usb_mdl") or ""
     modell = next((n for n in brauchbar if MODELL.search(n) and n != name), "") if not modell_txt else modell_txt
     if not modell and name and MODELL.search(name) and not freundlich:
         modell = ""  # der Name ist selbst das Modell – nicht doppelt anzeigen
-    name, modell = schoen(name) if name and not freundlich else name, schoen(modell) if modell and "." not in modell and " " not in modell else modell
+    name, modell = (re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", name)).strip() if bev_gut else schoen(name) if name and not freundlich else name), schoen(modell) if modell and "." not in modell and " " not in modell else modell
     kennungen = [n for n in alle if n not in (name,)][:8]
     return name, ("" if modell == name else modell), kennungen
 
@@ -382,10 +425,10 @@ class Heimnetz:
     aktionen: tuple = ()
 
     def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
-                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None):
+                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None):
         self.run = run or lauf
         self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
-        self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk = ptr, ssdp, {}, None, {}
+        self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk, self.fritz = ptr, ssdp, {}, None, {}, fritz
         self.gateway = gateway
         self.tabelle = tabelle
         self.name = name or os.uname().nodename
@@ -501,7 +544,17 @@ class Heimnetz:
             nach = {n["ip"]: n for n in nachbarn(f_nach.result())}
             namen, druck = mdns(f_mdns.result()), cups(f_cups.result())
             beschr = f_ssdp.result()
-        adressen = set(nach) | set(namen) | set(druck)
+        router = []
+        if self.fritz:
+            try:
+                router = self.fritz(tor)
+            except Exception:  # noqa: BLE001 – ohne Router-Liste geht es ohne
+                router = []
+        r_mac = {}
+        for h_ in sorted(router, key=lambda h_: h_["aktiv"]):  # aktive Einträge gewinnen vor alten gleicher MAC
+            r_mac[h_["mac"]] = h_
+        r_ip = {h_["ip"]: h_ for h_ in router if h_["aktiv"]}
+        adressen = set(nach) | set(namen) | set(druck) | set(r_ip)  # auch Geräte, die der Router als aktiv meldet, aber nicht auf Ping/ARP antworten
         if eigene:
             adressen.add(eigene)
         adressen.discard(tor)  # der Router steht oben im Plan
@@ -522,7 +575,8 @@ class Heimnetz:
         karten = []
         for ip in adressen:
             n, m = nach.get(ip, {}), namen.get(ip, leer)
-            mac = n.get("mac", "")
+            fh = (r_mac.get(n.get("mac", "")) if n.get("mac") else None) or r_ip.get(ip) or {}
+            mac = n.get("mac", "") or fh.get("mac", "")
             ich = ip == eigene
             hers = hersteller(mac, self.tabelle) if mac else ""
             b = beschr.get(ip, {})
@@ -530,7 +584,7 @@ class Heimnetz:
                 echt, modell, kennungen, alle = self.name, geraetemodell(), [], self.name
             else:
                 kand = [druck.get(ip, "")] + ptr.get(ip, []) + [m["host"]] + m["namen"] + [dns.get(ip, "")]
-                echt, modell, kennungen = benennen(kand, m["txt"], b)
+                echt, modell, kennungen = benennen(kand, m["txt"], b, "" if druck.get(ip) else fh.get("name", ""))
                 alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", "")])
             art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), alle, b.get("hersteller") or hers)
             nr = ip.rsplit(".", 1)[-1]
