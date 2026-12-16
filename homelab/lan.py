@@ -611,7 +611,7 @@ class Heimnetz:
                 echt, modell, kennungen, alle = self.name, geraetemodell(), [], self.name
             else:
                 kand = [druck.get(ip, "")] + ptr.get(ip, []) + [m["host"]] + m["namen"] + [dns.get(ip, "")]
-                echt, modell, kennungen = benennen(kand, m["txt"], b, "" if druck.get(ip) else fh.get("name", ""))
+                echt, modell, kennungen = benennen(kand, m["txt"], b, fh.get("name", ""))
                 if not echt and d.get("system") == "FRITZ!OS":
                     echt = "FRITZ!Box"  # der Router selbst, auch unter einer zweiten Adresse (gleiche MAC)
                 gm = re.fullmatch(r"(CT|VM) (\d{3,9}) (.{1,50})", d.get("gast_name", ""))
