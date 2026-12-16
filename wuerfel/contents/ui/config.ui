@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>VDWuerfelConfig</class>
+ <widget class="QWidget" name="VDWuerfelConfig">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>520</width><height>150</height></rect></property>
+  <layout class="QFormLayout" name="formLayout">
+   <item row="0" column="0">
+    <widget class="QLabel" name="labelMonitore"><property name="text"><string>Monitore:</string></property></widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QCheckBox" name="kcfg_Unabhaengig">
+     <property name="text"><string>Jeder Monitor wechselt die Arbeitsfläche für sich</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QLabel" name="labelHinweis">
+     <property name="text"><string>Ohne Haken drehen beide Würfel gemeinsam. Gilt für ganz KDE, nicht nur für den Würfel.</string></property>
+     <property name="wordWrap"><bool>true</bool></property>
+     <property name="enabled"><bool>false</bool></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QLabel" name="labelBild"><property name="text"><string>Hintergrundbild:</string></property></widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="KUrlRequester" name="kcfg_Hintergrund">
+     <property name="kcfg_property" stdset="0"><string>text</string></property>
+     <property name="nameFilters"><stringlist><string>Bilder (*.png *.jpg *.jpeg *.webp)</string></stringlist></property>
+     <property name="placeholderText"><string>leer = dunkles Blau</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget><class>KUrlRequester</class><extends>QWidget</extends><header>kurlrequester.h</header></customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>
