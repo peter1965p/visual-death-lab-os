@@ -71,7 +71,7 @@
     const hang = h ? `${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})` : n ? `${n.name} direkt` : 'keinem Netz';
     return `<h4><b>${esc(k.name)}</b> · ${esc(art_(k))}</h4>
       <div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'keinem Netz')}${zeile('Hängt an', hang)}${zeile('Trägt', kinder.join(', '))}
-      <div class="z">Verbindung</div>${zeile('Adresse', k.ip)}${zeile('MAC', k.mac)}${zeile('Hersteller', k.hersteller)}${zeile('Status', aus(k)?`offline · zuletzt gesehen ${vorZeit(k.zuletzt)}`:'online / erreichbar')}
+      <div class="z">Verbindung</div>${zeile('Modell', k.modell)}${zeile('Adresse', k.ip)}${zeile('MAC', k.mac)}${zeile('Hersteller', k.hersteller)}${zeile('Kennungen', (k.kennungen||[]).slice(0,3).join(', '))}${zeile('Status', aus(k)?`offline · zuletzt gesehen ${vorZeit(k.zuletzt)}`:'online / erreichbar')}
       <div class="z">Änderbar</div>${wasAendern(k).map(t=>`<div>• ${esc(t)}</div>`).join('')}
       <div class="klick">Klick: Abbild und Einstellungen</div>`;
   }
@@ -126,7 +126,7 @@
     }
     detail.innerHTML = `<button class="zu" id="gd-x" aria-label="Schließen">✕</button><h3>${esc(k.name)}</h3><small style="color:var(--dim)">${esc(k.art)}</small>
       <div class="abbild">${abbild(k)}</div>
-      <div class="tab"><span>Adresse</span><span>${esc(k.ip||'–')}</span>${k.mac?`<span>MAC</span><span>${esc(k.mac)}</span>`:''}${k.hersteller?`<span>Hersteller</span><span>${esc(k.hersteller)}</span>`:''}
+      <div class="tab">${k.modell?`<span>Modell</span><span>${esc(k.modell)}</span>`:''}<span>Adresse</span><span>${esc(k.ip||'–')}</span>${k.mac?`<span>MAC</span><span>${esc(k.mac)}</span>`:''}${k.hersteller?`<span>Hersteller</span><span>${esc(k.hersteller)}</span>`:''}${(k.kennungen||[]).length?`<span>Kennungen</span><span>${esc(k.kennungen.join(', '))}</span>`:''}
       <span>Netz</span><span>${esc(n?`${n.name} · ${n.sub}`:'keinem Netz')}</span><span>Hängt an</span><span>${esc(h?`${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})`:(n?n.name+' direkt':'–'))}</span>
       ${kinder.length?`<span>Trägt</span><span>${esc(kinder.join(', '))}</span>`:''}<span>Status</span><span>${aus(k)?'offline':'online / erreichbar'}</span>${aus(k)&&k.zuletzt?`<span>Zuletzt</span><span>${vorZeit(k.zuletzt)}</span>`:''}</div>${form}`;
     detail.style.display = 'block'; detail.dataset.id = id;
