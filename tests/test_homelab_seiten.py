@@ -211,6 +211,7 @@ def test_geraeteerkennung_abschaltbar(tmp_path, monkeypatch):
 def test_schnittstelle_einstellungen_speicher_firewall(tmp_path, monkeypatch):
     monkeypatch.setattr(einstellungen, "DATEI", tmp_path / "e.json")
     monkeypatch.delenv("HOMELAB_LIBVIRT", raising=False)
+    monkeypatch.setattr(dienst, "lauf", lambda *a, zeit=0: "")  # kein echtes lsblk/ss/systemctl: der Test prüft die Schnittstelle, nicht das System
     server = ThreadingHTTPServer(("127.0.0.1", 0), dienst.handler(dienst.Lab({}), "tok"))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     basis = f"http://127.0.0.1:{server.server_address[1]}"
@@ -291,3 +292,52 @@ def test_stand_liefert_aktionen_je_karte(monkeypatch, tmp_path):
             return [], [{"id": "lan:1", "name": "g"}]
     k = {x["id"]: x for x in dienst.Lab({"docker": Motor(), "lan": Still()}).stand()["knoten"]}
     assert k["docker:a"]["aktionen"] == ["start", "stopp"] and k["lan:1"]["aktionen"] == []
+
+
+def test_suche_einstellung_und_agenda_routen(tmp_path, monkeypatch):
+    d = tmp_path / "e.json"
+    assert einstellungen.lesen(d)["suche"] is True and einstellungen.schreiben({"suche": False}, d)["suche"] is False
+    for falsch in ("ja", 1, None):
+        with pytest.raises(ValueError):
+            einstellungen.schreiben({"suche": falsch}, d)
+    assert "TV" in einstellungen.ARTEN and einstellungen.schreiben({"geraeteinfo": {"lan:1.2.3.4": {"art": "TV"}}}, d)["geraeteinfo"]["lan:1.2.3.4"]["art"] == "TV"
+
+    monkeypatch.setattr(einstellungen, "DATEI", tmp_path / "e2.json")
+    getan = []
+
+    class Netz:
+        aktionen = ()
+
+        def vergessen(self, k):
+            getan.append(("vergessen", k))
+
+        def neu_suchen(self):
+            getan.append(("suchen",))
+
+        def lesen(self):
+            return [], []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), dienst.handler(dienst.Lab({"lan": Netz()}), "tok"))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def post(weg, daten, token="tok"):
+        a = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}{weg}", data=json.dumps(daten).encode(), headers={"X-HomeLab-Token": token, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(a, timeout=10) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+    try:
+        assert post("/api/agenda/vergessen", {"id": "lan:192.168.178.5"}, token="falsch") == 403
+        assert post("/api/agenda/vergessen", {"id": "lan:192.168.178.5"}) == 200 and post("/api/agenda/suchen", {}) == 200
+        assert getan == [("vergessen", "lan:192.168.178.5"), ("suchen",)]
+    finally:
+        server.shutdown()
+    ohne = ThreadingHTTPServer(("127.0.0.1", 0), dienst.handler(dienst.Lab({"docker": Netz()}), "tok"))  # nur ein Motor, keine Geräteerkennung
+    threading.Thread(target=ohne.serve_forever, daemon=True).start()
+    try:
+        a = urllib.request.Request(f"http://127.0.0.1:{ohne.server_address[1]}/api/agenda/suchen", data=b"{}", headers={"X-HomeLab-Token": "tok", "Content-Type": "application/json"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(a, timeout=10)
+        assert e.value.code == 400  # Geräteerkennung nicht aktiv → verständlicher Fehler statt Absturz
+    finally:
+        ohne.shutdown()

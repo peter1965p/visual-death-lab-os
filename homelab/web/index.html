@@ -34,6 +34,7 @@ svg{width:100%;height:100%;display:block}
 .netz rect{fill:var(--feld);stroke:var(--rand);rx:14}
 .netz.ziel rect,.speicher.ziel rect{stroke:var(--orange);stroke-width:2.5;stroke-dasharray:7 5}
 .netz .n{font-size:15px;font-weight:700;fill:var(--blau)}.dim{fill:var(--dim);font-size:11px}
+.knoten.aus{opacity:.5}.knoten.aus>rect{stroke-dasharray:4 4}.kabel.aus{stroke-dasharray:3 5;opacity:.3}.knoten.switch>rect{stroke:var(--blau);stroke-width:1.6}
 .knoten{cursor:move}.knoten>rect{fill:var(--karte);stroke:var(--rand);rx:9}
 .knoten.neuplan>rect{stroke:var(--orange);stroke-width:2;stroke-dasharray:7 5}
 .knoten .n{fill:var(--orange);font-weight:700;font-size:12.5px}.knoten text{fill:var(--text);font-size:11px}
@@ -183,7 +184,7 @@ function routerZeigen(){
     else Object.assign(INTERNET,{art:a||INTERNET.erkannt, von_hand:!!a, sicher:true});
     routerZeigen(); zeichnen(); };
 }
-const schalter = n => [n.x+n.b/2, n.y+62];
+const schalter = n => n.sw || [n.x+n.b/2, n.y+62];
 const ROUTER = {x:525, y:-92};
 function kabelweg(k,n){ if(n.baum) return ''; const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
   const y=k.y+22; return `M${sx} ${sy}L${sx} ${y}L${sx<k.x?k.x:k.x+B} ${y}`; }
@@ -218,11 +219,12 @@ function zeichnen(){
     if(!n.baum){ s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><rect x="${n.x}" y="${n.y}" width="${n.b}" height="${n.h}"/><text class="n" x="${n.x+16}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x+16}" y="${n.y+46}">${n.sub}</text></g>`; continue; }
     const [sx,sy]=schalter(n), von = (k,h) => { const x1=h?h.x+B/2:sx, y1=h?h.y+H:sy, x2=k.x+B/2, y2=k.y, m=(y1+y2)/2; return `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; };
     s += `<g class="netz${zug?.ziel===n.id?' ziel':''}"><text class="n" x="${n.x}" y="${n.y+28}">${esc(n.name)}</text><text class="dim" x="${n.x}" y="${n.y+46}">${n.sub}</text></g>`;
-    for(const k of plan.knoten.filter(k=>k.netz===n.id)){ const h = k.host&&plan.knoten.find(q=>q.id===k.host&&q.netz===n.id);
+    const sw = plan.knoten.find(q=>q.synthetisch&&q.netz===n.id);
+    for(const k of plan.knoten.filter(k=>k.netz===n.id&&!k.synthetisch)){ const h = (k.host&&plan.knoten.find(q=>q.id===k.host&&q.netz===n.id)) || sw, anSwitch = h===sw;
       const d = von(k,h), x1=h?h.x+B/2:sx, y1=h?h.y+H:sy, mx=(x1+k.x+B/2)/2, my=(y1+k.y)/2;
-      s += `<path class="griff" data-e="${esc(k.id)}" data-kante="${h?'host':'netz'}" d="${d}"/>`;
-      s += h ? `<path class="linie host${k.host_gewiss?'':' vermutet'}" d="${d}"/><g class="kb"><rect x="${mx-28}" y="${my-9}" width="56" height="18" rx="9"/><text x="${mx}" y="${my+4}" text-anchor="middle">läuft auf</text></g>`
-             : `<path class="kabel" data-fluss="${k.id}" data-art="kabel" d="${d}"/>`; }
+      s += `<path class="griff" data-e="${esc(k.id)}" data-kante="${anSwitch?'netz':'host'}" d="${d}"/>`;
+      s += !anSwitch ? `<path class="linie host${k.host_gewiss?'':' vermutet'}" d="${d}"/><g class="kb"><rect x="${mx-28}" y="${my-9}" width="56" height="18" rx="9"/><text x="${mx}" y="${my+4}" text-anchor="middle">läuft auf</text></g>`
+             : `<path class="kabel${k.laeuft===false?' aus':''}" data-fluss="${k.id}" data-art="kabel" d="${d}"/>`; }
   }
   const linie = (d,kl,art,von,zu,fl) => s += `<g>${art?`<path class="griff" d="${d}" data-art="${art}" data-von="${von}" data-zu="${zu}"/>`:''}<path class="linie ${kl}" d="${d}"${fl?` data-fluss="${fl}" data-art="${art||'alt'}${zu||''}"`:''}/></g>`;
   for(const n of NETZE){ const [sx,sy]=schalter(n); s+=`<path class="kabel" data-fluss="netz:${n.id}" data-art="router" d="M${ROUTER.x+B/2} ${ROUTER.y+56}C${ROUTER.x+B/2} ${sy-50} ${sx} ${ROUTER.y+80} ${sx} ${sy}"/><circle cx="${sx}" cy="${sy}" r="5" fill="var(--blau)"/>`; }
@@ -246,7 +248,7 @@ function zeichnen(){
   s += '<g id="funken"></g>';
   for(const k of plan.knoten){
     const a=alt(k.id), g=!a||a.netz!==k.netz||a.speicher!==k.speicher||a.nutzt.join()!==k.nutzt.join();
-    s += `<g class="knoten${g?' neuplan':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${k.art}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?k.ip:'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':'var(--fehler)'}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
+    s += `<g class="knoten${g?' neuplan':''}${ECHT&&k.laeuft===false?' aus':''}${k.synthetisch?' switch':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name.length>24?k.name.slice(0,23)+'…':k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${k.art}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?(k.info||k.ip):'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':(ECHT&&k.fest?'var(--dim)':'var(--fehler)')}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
   }
   if(zug?.art==='port'){ const k=jetzt(zug.id); s += `<path class="linie plan" d="M${k.x+B-16} ${k.y+H-15}L${zug.x} ${zug.y}"/>`; }
   welt.innerHTML = s;
@@ -292,7 +294,7 @@ function loslassen(){
   if(zug.art==='karte'){ const k=jetzt(zug.id); if(zug.ziel) setzeNetz(k,zug.ziel);
     else { const n=NETZE.find(n=>drin(k.x+B/2,k.y+H/2,n,n.b,n.h)); if(!n&&k.netz){ const a=netz(k.netz); k.x=a.x+55; k.y=a.y+90; } }
     const a=alt(k.id); if(a&&a.netz===k.netz) a.x=k.x, a.y=k.y;
-    if(a&&k.id.startsWith('lan:')) speichernPos(k.id,k.x,k.y); }
+    if(a&&/^(lan|switch):/.test(k.id)) speichernPos(k.id,k.x,k.y); }
   else if(zug.art==='port'&&jetzt(zug.id)?.fest){ /* erkannte Geräte haben nichts zum Verbinden */ }
   else if(zug.art==='port'){ const z=zielBei(zug.x,zug.y,zug.id), k=jetzt(zug.id);
     if(z?.art==='speicher') k.speicher=z.id; else if(z?.art==='netz'){ const vor=k.netz; setzeNetz(k,z.id); if(k.netz!==vor) k.x=netz(z.id).x+55, k.y=netz(z.id).y+netz(z.id).h-H-20; }
@@ -321,25 +323,34 @@ async function api(weg, daten){
   const r = await fetch('/api/'+weg, {method:daten?'POST':'GET', headers:{'X-HomeLab-Token':TOKEN,'Content-Type':'application/json'}, body:daten?JSON.stringify(daten):undefined});
   const a = await r.json(); if(!r.ok) throw new Error(a.fehler||r.status); return a;
 }
-const REIHE=['Rechner','VM','Docker','Drucker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
+const REIHE=['Switch','Rechner','Drucker','TV','VM','Docker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
 function baum(drin, x0){
-  const ids = new Set(drin.map(k=>k.id)), kinder = {'':[]}, W = B+30, breite = {}, pos = {};
+  const ids = new Set(drin.map(k=>k.id)), kinder = {'':[]}, W = B+30, breite = {}, pos = {}, sw = drin.find(k=>k.synthetisch);
   const rang = k => { const i = REIHE.indexOf(gruppeVon(k)); return i<0?9:i; };
-  for(const k of drin){ const h = ids.has(k.host)&&k.host!==k.id ? k.host : ''; (kinder[h]=kinder[h]||[]).push(k); }
+  for(const k of drin){ const h = ids.has(k.host)&&k.host!==k.id ? k.host : (sw&&k!==sw ? sw.id : ''); (kinder[h]=kinder[h]||[]).push(k); }
   for(const h in kinder) kinder[h].sort((p,q)=>rang(p)-rang(q));
-  const mass = (k,tief=0) => breite[k.id] = Math.max(W, tief>8 ? 0 : (kinder[k.id]||[]).reduce((sum,c)=>sum+mass(c,tief+1),0));
+  const blatt = k => !(kinder[k.id]||[]).length, spalten = n => Math.min(4, n);
+  const mass = (k,t=0) => { const ks = t>8 ? [] : (kinder[k.id]||[]);
+    return breite[k.id] = Math.max(W, ks.filter(c=>!blatt(c)).reduce((sum,c)=>sum+mass(c,t+1),0) + (ks.some(blatt) ? spalten(ks.filter(blatt).length)*W : 0)); };
   let cx = 0, tief = 0;
-  const platz = (k,links,d) => { pos[k.id]={x:x0+links+(breite[k.id]-B)/2, y:150+d*140}; tief=Math.max(tief,d); let l=links; if(d<8) for(const c of kinder[k.id]||[]){ platz(c,l,d+1); l+=breite[c.id]; } };
+  // Zweige nebeneinander, alle Blätter (Geräte ohne eigene Gäste) in einem Raster mit höchstens 4 Spalten daneben bzw. darunter
+  const platz = (k,links,d) => { pos[k.id]={x:x0+links+(breite[k.id]-B)/2, y:150+d*140}; tief=Math.max(tief,d); if(d>=8) return;
+    const ks = kinder[k.id]||[], bs = ks.filter(c=>!blatt(c)), ls = ks.filter(blatt); let l = links;
+    for(const c of bs){ platz(c,l,d+1); l+=breite[c.id]; }
+    const sp = spalten(ls.length);
+    ls.forEach((c,i)=>{ const r = d+1+Math.floor(i/sp); pos[c.id]={x:x0+l+(i%sp)*W+(W-B)/2, y:150+r*140}; tief=Math.max(tief,r); }); };
   for(const w of kinder['']){ mass(w); platz(w,cx,0); cx+=breite[w.id]; }
   return {pos, b:Math.max(320,cx-30), h:150+tief*140+H+40};
 }
-const SYM = {Rechner:'🖥',Drucker:'🖨',VM:'▣',Handy:'📱','Gerät':'◈'};
+const SYM = {Rechner:'🖥',Drucker:'🖨',TV:'📺',VM:'▣',Handy:'📱','Gerät':'◈'};
 let EIN = {positionen:{},geraeteinfo:{}};
 const gruppeVon = k => k.gruppe||k.art||'';
 const sag = t => $('#meldung').textContent = t;
 async function laden(){
   const s = await api('stand');
   if(ECHT){ try{ EIN = await api('einstellungen'); }catch(e){ EIN = {positionen:{},geraeteinfo:{}}; } }
+  for(const n of s.netze.filter(n=>n.id.startsWith('lan:'))){ const mit = s.knoten.filter(k=>k.netz===n.id&&!k.synthetisch), an = mit.filter(k=>k.laeuft!==false).length;
+    s.knoten.push({id:'switch:'+n.id, name:'Switch · '+n.name, art:'⇄ Switch', gruppe:'Switch', ip:'', info:`${an} online · ${mit.length-an} offline`, netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
   for(const k of s.knoten){ const o = EIN.geraeteinfo?.[k.id]; if(!o) continue;   // eigene Namen, Arten und Zuordnungen
     k.name_auto = k.name; k.art_auto = k.art; k.host_auto = k.host; k.hat_ueber = true;
     if(o.name) k.name = o.name;
@@ -351,7 +362,7 @@ async function laden(){
     const namen = [...new Set(drin.map(gruppeVon))].sort((p,q)=>{ const i=REIHE.indexOf(p), j=REIHE.indexOf(q); return (i<0?9:i)-(j<0?9:j)||p.localeCompare(q); });
     if(n.id.startsWith('lan:')){
       // Heimnetz als Baum: Netz → Geräte → VM → Gäste; jede Karte hat genau eine eigene Leitung zu dem, woran sie hängt
-      const t = baum(drin, x), z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:t.b, h:t.h, ip:'', baum:true};
+      const t = baum(drin, x), sw = drin.find(k=>k.synthetisch), z = {id:n.id, name:n.name, sub:n.sub, x, y:20, b:t.b, h:t.h, ip:'', baum:true, sw: sw ? [t.pos[sw.id].x+B/2, t.pos[sw.id].y] : null};
       Object.assign(pos, t.pos); x+=z.b+40; hoch=Math.max(hoch,z.h); return z; }
     const spalten = Math.max(1,Math.ceil(drin.length/4));
     drin.forEach((k,i)=>pos[k.id]={x:x+50+Math.floor(i/4)*(B+30), y:90+(i%4)*110});
@@ -360,7 +371,7 @@ async function laden(){
   stand = {knoten: s.knoten.map(k=>{
     const p = k.netz && pos[k.id] ? pos[k.id] : {x:20+(ohne.indexOf(k)%5)*(B+30), y:hoch+60+Math.floor(ohne.indexOf(k)/5)*110};
     return {...k, speicher:null, nutzt:[], ...p}; })};
-  for(const k of stand.knoten){ const p = k.id.startsWith('lan:') && EIN.positionen?.[k.id]; if(p){ k.x = p[0]; k.y = p[1]; hoch = Math.max(hoch, p[1]+H-130); x = Math.max(x, p[0]+B+60); } }
+  for(const k of stand.knoten){ const p = /^(lan|switch):/.test(k.id) && EIN.positionen?.[k.id]; if(p){ k.x = p[0]; k.y = p[1]; hoch = Math.max(hoch, p[1]+H-130); x = Math.max(x, p[0]+B+60); } }
   SPEICHER = []; BREITE = Math.max(900,x); HOEHE = 130+hoch+(ohne.length?60+Math.ceil(ohne.length/5)*110:40); ROUTER.x = BREITE/2-B/2;
   plan = kopie(stand); verlauf = Array(s.rueckgaengig).fill(null);
   sag(s.hinweise.length ? s.hinweise.join(' · ') : `${s.knoten.length} Karten in ${s.netze.length} Netzen`);
@@ -383,6 +394,9 @@ function echtbetrieb(){
   $('#zurueck').onclick = async () => { try{ await api('zurueck',{}); await laden(); sag('Rückgängig gemacht.'); }catch(e){ await laden(); sag('⛔ '+e.message); } };
   const takt = async () => { try{ const v = await api('verkehr'); for(const id in v){ VERKEHR[id]=v[id]; const e=document.getElementById('rate-'+id); if(e) e.innerHTML=rate(id); } }catch(e){ sag('⛔ Dienst nicht erreichbar'); } setTimeout(takt,2000); };
   laden().then(takt).catch(e=>sag('⛔ '+e.message));
+  // Geräte kommen und gehen: das Netz alle 20 s neu einlesen – aber nie, während etwas gezogen wird oder eine Vorschau offen ist
+  setInterval(async () => { if(zug||svg.offsetParent===null||aenderungen().l.length) return;
+    try{ await laden(); window.GERAET&&GERAET.neu(); }catch(e){ /* nächster Versuch beim nächsten Takt */ } }, 20000);
   api('router').then(i=>{ INTERNET=i; routerZeigen(); zeichnen(); }).catch(()=>{});
 }
 if(ECHT){ INTERNET = {art:'wird erkannt …', erkannt:'?', sicher:true, modell:'', gateway:'', von_hand:false, arten:[]}; }

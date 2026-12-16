@@ -296,7 +296,7 @@ class Libvirt:
 
 class Lab:
     def __init__(self, motoren=None, vms=None, container=None):
-        self.motoren = motoren or {"lan": lan.Heimnetz(), "docker": Docker(), "virt": Libvirt()}
+        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
@@ -444,6 +444,18 @@ class Lab:
             raise Fehler("Das geht so nicht: " + "; ".join(p["text"] for p in pruef["punkte"] if p["stufe"] == "fehler"))
         return self.auftraege.starten(lambda melden: z.anlegen(a, melden))
 
+    def agenda(self, aktion, kennung=None):
+        """Agenda der Geräteerkennung: „vergessen“ nimmt ein Gerät heraus, „suchen“ liest sofort neu ein."""
+        motor = self.motoren.get("lan")
+        if not hasattr(motor, "vergessen"):
+            raise Fehler("Die Geräteerkennung ist nicht aktiv.")
+        if aktion == "vergessen":
+            motor.vergessen(kennung)
+        elif aktion == "suchen":
+            motor.neu_suchen()
+        else:
+            raise Fehler("Diese Agenda-Aktion gibt es nicht.")
+
     def anzeige(self, kennung):
         """Öffnet den Bildschirm einer laufenden VM mit virt-viewer."""
         art, name = kennung.split(":", 1)
@@ -530,6 +542,9 @@ def handler(lab: Lab, token: str):
                     return self._antwort(200, lab.eignung_container(daten))
                 if self.path in ("/api/vm/anlegen", "/api/container/anlegen"):
                     return self._antwort(200, {"auftrag": lab.neu(self.path.split("/")[2], daten)})
+                if self.path in ("/api/agenda/vergessen", "/api/agenda/suchen"):
+                    lab.agenda(self.path.rsplit("/", 1)[1], daten.get("id"))
+                    return self._antwort(200, {})
                 if self.path == "/api/anzeige":
                     lab.anzeige(str(daten.get("id", "")))
                     return self._antwort(200, {})
@@ -549,12 +564,20 @@ def handler(lab: Lab, token: str):
     return H
 
 
+def _versuch(f):
+    try:
+        f()
+    except Exception:  # noqa: BLE001 – nur Vorwärmen
+        pass
+
+
 def starten(port: int = 0):
     """Startet den Dienst im Hintergrund und gibt (Server, Adresse mit Token) zurück."""
     token = secrets.token_urlsafe(32)
     lab = Lab()
     server = ThreadingHTTPServer(("127.0.0.1", port), handler(lab, token))
     threading.Thread(target=lab.standard, daemon=True).start()
+    threading.Thread(target=lambda: _versuch(lab.stand), daemon=True).start()  # Geräteerkennung vorwärmen: der erste Rundruf dauert einige Sekunden
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/index.html#{token}"
 
