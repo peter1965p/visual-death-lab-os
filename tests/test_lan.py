@@ -470,6 +470,11 @@ def test_heimnetz_nimmt_anbindung_system_und_fritzbox_aus_dem_dashboard():
     k = {x["ip"]: x for x in karten}
     assert k["192.168.178.64"]["verbindung"] == "WLAN · 390 Mbit/s" and k["192.168.178.64"]["system"] == "Android TV" and k["192.168.178.64"]["name"] == "JVC Smart TV Wohnzimmer"
     assert k["192.168.178.201"]["name"] == "FRITZ!Box" and k["192.168.178.201"]["system"] == "FRITZ!OS"
+    gast = dashboard.pruefen(_json.dumps([{"name": "PC-192-168-178-212", "ip": "192.168.178.212", "mac": "BC:24:11:9D:22:4A", "online": True, "art": "Ethernet", "port": "4",
+                                          "speed": "1000", "system": "Debian", "gast_name": "CT 101 adguard"}]))
+    run2 = antworten(neigh="192.168.178.212 dev br0 lladdr bc:24:11:9d:22:4a STALE\n", avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
+    k2 = {x["ip"]: x for x in lan.Heimnetz(run=run2, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: gast, gueltig=0).lesen()[1]}
+    assert k2["192.168.178.212"]["name"] == "adguard" and k2["192.168.178.212"]["modell"] == "Container 101" and k2["192.168.178.212"]["system"] == "Debian"
     assert {q["name"]: q["ok"] for q in netze[0]["quellen"]}["Dashboard"] is True
     # Dashboard weg: Erkennung läuft weiter, Quelle steht auf „nicht erreichbar“, nach Fehler zwei Minuten Ruhe
     zaehler = []
