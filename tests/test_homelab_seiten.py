@@ -241,3 +241,53 @@ def test_schnittstelle_einstellungen_speicher_firewall(tmp_path, monkeypatch):
         assert code == 200 and "dienste" in w and "ports" in w
     finally:
         server.shutdown()
+
+
+# ---------- Netzplan: Positionen und Geräte-Überschreibungen ----------
+def test_positionen_und_geraeteinfo_runde(tmp_path):
+    d = tmp_path / "e.json"
+    neu = einstellungen.schreiben({"positionen": {"lan:192.168.178.44": [100.46, 200]},
+                                   "geraeteinfo": {"lan:192.168.178.47": {"name": " Drucker oben ", "art": "Drucker", "host": ""},
+                                                   "lan:192.168.178.9": {}}}, d)
+    assert neu["positionen"] == {"lan:192.168.178.44": [100.5, 200.0]}
+    assert neu["geraeteinfo"] == {"lan:192.168.178.47": {"name": "Drucker oben", "art": "Drucker", "host": ""}}  # leere Einträge fallen weg
+    assert einstellungen.schreiben({"takt": 5}, d)["positionen"] == neu["positionen"]  # andere Schlüssel lassen sie in Ruhe
+
+
+@pytest.mark.parametrize("schluessel,wert", [
+    ("positionen", {"lan:x": [1]}), ("positionen", {"lan:x": [1, "2"]}), ("positionen", {"lan:x": [float("inf"), 0]}),
+    ("positionen", {"lan:x": [99999, 0]}), ("positionen", {"böse/pfad": [1, 2]}), ("positionen", [1, 2]),
+    ("positionen", {f"k{i}": [0, 0] for i in range(301)}),
+    ("geraeteinfo", {"lan:x": {"art": "Toaster"}}), ("geraeteinfo", {"lan:x": {"name": "a" * 41}}),
+    ("geraeteinfo", {"lan:x": {"name": "a\nb"}}), ("geraeteinfo", {"lan:x": {"host": "lan:x"}}),
+    ("geraeteinfo", {"lan:x": {"host": "../etc"}}), ("geraeteinfo", {"lan:x": "text"}), ("geraeteinfo", {"a b": {"name": "x"}})])
+def test_netzplan_einstellungen_lehnen_unsinn_ab(tmp_path, schluessel, wert):
+    d = tmp_path / "e.json"
+    with pytest.raises(ValueError):
+        einstellungen.schreiben({schluessel: wert}, d)
+    assert not d.exists()
+
+
+def test_kaputte_geraeteinfo_in_datei_wird_zum_standard(tmp_path):
+    d = tmp_path / "e.json"
+    d.write_text(json.dumps({"geraeteinfo": {"lan:x": {"art": "Toaster"}}, "positionen": {"lan:y": [1, 2]}}))
+    w = einstellungen.lesen(d)
+    assert w["geraeteinfo"] == {} and w["positionen"] == {"lan:y": [1.0, 2.0]}
+
+
+def test_stand_liefert_aktionen_je_karte(monkeypatch, tmp_path):
+    monkeypatch.setattr(einstellungen, "DATEI", tmp_path / "e.json")
+
+    class Motor:
+        aktionen = {"start": (), "stopp": ()}
+
+        def lesen(self):
+            return [], [{"id": "docker:a", "name": "a"}]
+
+    class Still:
+        aktionen = ()
+
+        def lesen(self):
+            return [], [{"id": "lan:1", "name": "g"}]
+    k = {x["id"]: x for x in dienst.Lab({"docker": Motor(), "lan": Still()}).stand()["knoten"]}
+    assert k["docker:a"]["aktionen"] == ["start", "stopp"] and k["lan:1"]["aktionen"] == []

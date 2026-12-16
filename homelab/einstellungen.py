@@ -1,12 +1,17 @@
 """Einstellungen von HomeLab: eine kleine JSON-Datei im Benutzerordner, jeder Wert wird beim Schreiben geprüft."""
 import json
+import math
 import os
+import re
 from pathlib import Path
 
 DATEI = Path.home() / ".config" / "visual-death-homelab" / "einstellungen.json"
 LIBVIRT = ("qemu:///system", "qemu:///session")
 DESIGN = ("dunkel", "hell")
-STANDARD = {"takt": 3, "geraete": True, "libvirt": "qemu:///system", "design": "dunkel", "sicherungsordner": []}
+ARTEN = ("Rechner", "Drucker", "VM", "Handy", "Gerät")
+KENNUNG = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
+STANDARD = {"takt": 3, "geraete": True, "libvirt": "qemu:///system", "design": "dunkel", "sicherungsordner": [],
+            "positionen": {}, "geraeteinfo": {}}
 
 
 def _pruefen(schluessel, wert):
@@ -37,11 +42,48 @@ def _pruefen(schluessel, wert):
             if p not in ordner:
                 ordner.append(p)
         return ordner
+    if schluessel == "positionen":
+        if not isinstance(wert, dict) or len(wert) > 300:
+            raise ValueError("Positionen: höchstens 300 Karten.")
+        pos = {}
+        for k, v in wert.items():
+            if not isinstance(k, str) or not KENNUNG.match(k):
+                raise ValueError("Positionen: ungültige Kartenkennung.")
+            if (not isinstance(v, (list, tuple)) or len(v) != 2 or any(isinstance(z, bool) or not isinstance(z, (int, float))
+                                                                     or not math.isfinite(z) or abs(z) > 50000 for z in v)):
+                raise ValueError("Positionen: zwei Zahlen je Karte (x, y).")
+            pos[k] = [round(float(v[0]), 1), round(float(v[1]), 1)]
+        return pos
+    if schluessel == "geraeteinfo":
+        if not isinstance(wert, dict) or len(wert) > 200:
+            raise ValueError("Geräte-Einstellungen: höchstens 200 Karten.")
+        info = {}
+        for k, v in wert.items():
+            if not isinstance(k, str) or not KENNUNG.match(k) or not isinstance(v, dict):
+                raise ValueError("Geräte-Einstellungen: ungültige Kartenkennung.")
+            o = {}
+            if v.get("name"):
+                n = v["name"]
+                if not isinstance(n, str) or len(n.strip()) > 40 or any(ord(c) < 32 for c in n):
+                    raise ValueError("Der Anzeigename darf höchstens 40 Zeichen haben.")
+                o["name"] = n.strip()
+            if v.get("art"):
+                if v["art"] not in ARTEN:
+                    raise ValueError("Art: " + ", ".join(ARTEN) + ".")
+                o["art"] = v["art"]
+            if "host" in v:
+                h = v["host"]
+                if h != "" and (not isinstance(h, str) or not KENNUNG.match(h) or h == k):
+                    raise ValueError("„Läuft auf“ verweist auf eine ungültige Karte.")
+                o["host"] = h
+            if o:
+                info[k] = o
+        return info
     raise KeyError(schluessel)
 
 
 def lesen(datei: Path | None = None) -> dict:
-    werte = {**STANDARD, "sicherungsordner": []}
+    werte = {**STANDARD, "sicherungsordner": [], "positionen": {}, "geraeteinfo": {}}
     try:
         roh = json.loads((datei or DATEI).read_text())
     except (OSError, ValueError):
