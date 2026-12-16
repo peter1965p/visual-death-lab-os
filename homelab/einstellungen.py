@@ -11,7 +11,7 @@ DESIGN = ("dunkel", "hell")
 ARTEN = ("Rechner", "Drucker", "TV", "VM", "Handy", "Gerät")
 KENNUNG = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
 STANDARD = {"takt": 3, "geraete": True, "suche": True, "libvirt": "qemu:///system", "design": "dunkel", "sicherungsordner": [],
-            "positionen": {}, "geraeteinfo": {}}
+            "positionen": {}, "geraeteinfo": {}, "dashboard_ssh": "", "dashboard_ct": 0}
 
 
 def _pruefen(schluessel, wert):
@@ -27,6 +27,14 @@ def _pruefen(schluessel, wert):
     if schluessel == "suche":
         if not isinstance(wert, bool):
             raise ValueError("Aktive Suche: nur an oder aus.")
+        return wert
+    if schluessel == "dashboard_ssh":
+        if wert != "" and (not isinstance(wert, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]{0,59}", wert)):
+            raise ValueError("Dashboard: SSH-Name aus ~/.ssh/config (Buchstaben, Ziffern, . _ - @).")
+        return wert
+    if schluessel == "dashboard_ct":
+        if isinstance(wert, bool) or not isinstance(wert, int) or (wert != 0 and not 100 <= wert <= 999999999):
+            raise ValueError("Dashboard: Container-Nummer ab 100, 0 = aus.")
         return wert
     if schluessel == "libvirt":
         if wert not in LIBVIRT:

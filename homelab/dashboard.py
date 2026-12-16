@@ -1,0 +1,76 @@
+"""Geräteliste vom eigenen Dashboard lesen (Verbindungsart, Geschwindigkeit, System, Anzeigename aus der FRITZ!Box).
+
+Der Weg ist der, den der Rechner ohnehin zum Dashboard-Container hat: SSH auf den Proxmox-Host (Eintrag in ~/.ssh/config,
+Schlüssel ohne Passwortabfrage), dort `pct exec <Container> -- python -`. Das kleine Skript läuft im Container, benutzt dessen
+vorhandene Konfiguration und gibt NUR die Geräteliste als JSON zurück. Zugangsdaten verlassen den Container nie und stehen
+weder hier noch in den Einstellungen. Nur lesend. Standardmäßig aus; ssh-Ziel und Container-Nummer stehen in den Einstellungen."""
+import ipaddress
+import json
+import re
+import subprocess
+
+SKRIPT = '''import asyncio, json, sys
+sys.path.insert(0, "/opt/dashboard/app")
+import httpx
+import app
+
+async def main():
+    async with httpx.AsyncClient(timeout=8, verify=False) as c:
+        liste = await app.geraete_liste(c)
+    print(json.dumps(liste, ensure_ascii=False))
+asyncio.run(main())
+'''
+MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+
+
+def pruefen(roh: str) -> list[dict]:
+    """JSON → nur bekannte, bereinigte Felder je Gerät. Alles andere (auch unerwartete Zusatzfelder) fällt weg."""
+    try:
+        liste = json.loads(roh)
+    except ValueError as e:
+        raise ValueError("Das Dashboard hat keine lesbare Geräteliste geliefert.") from e
+    if not isinstance(liste, list):
+        raise ValueError("Das Dashboard hat keine lesbare Geräteliste geliefert.")
+    aus = []
+    for e in liste[:500]:
+        try:
+            mac, ip = str(e["mac"]).lower().replace("-", ":"), str(e["ip"])
+            ipaddress.IPv4Address(ip)
+            if not MAC.fullmatch(mac):
+                continue
+            speed = str(e.get("speed", "0"))
+            port = str(e.get("port", "0"))
+            aus.append({
+                "mac": mac, "ip": ip, "online": bool(e.get("online")),
+                "name": re.sub(r"[\x00-\x1f]", "", str(e.get("anzeige") or e.get("name") or ""))[:60],
+                "art": e.get("art") if e.get("art") in ("802.11", "Ethernet") else "",
+                "port": int(port) if port.isdigit() and int(port) < 100 else 0,
+                "speed": int(speed) if speed.isdigit() and int(speed) < 100000 else 0,
+                "system": re.sub(r"[\x00-\x1f]", "", str(e.get("system") or ""))[:60],
+                "gast": bool(e.get("gast")), "gesperrt": bool(e.get("gesperrt")),
+            })
+        except (KeyError, ValueError, TypeError):
+            continue
+    return aus
+
+
+def verbindung(e: dict) -> str:
+    """„WLAN · 72 Mbit/s“, „LAN 4 · 1000 Mbit/s“ – leer, wenn das Gerät nicht verbunden ist."""
+    if not e.get("online") or not e.get("art"):
+        return ""
+    ziel = "WLAN" if e["art"] == "802.11" else f"LAN {e['port']}" if e.get("port") else "LAN"
+    return f"{ziel} · {e['speed']} Mbit/s" if e.get("speed") else ziel
+
+
+def lesen(ssh: str, container: int, run=None, zeit: int = 25) -> list[dict]:
+    """Holt die Liste. `ssh` ist ein Eintrag aus ~/.ssh/config (kein Optionsanfang), `container` die Nummer des Dashboard-Containers."""
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]{0,59}", ssh or "") or not isinstance(container, int) or isinstance(container, bool) or not 100 <= container <= 999999999:
+        raise ValueError("Dashboard-Zugang: SSH-Name und Container-Nummer prüfen.")
+    befehl = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", ssh, f"pct exec {container} -- /opt/dashboard/venv/bin/python -"]
+    try:
+        r = (run or subprocess.run)(befehl, input=SKRIPT, capture_output=True, text=True, timeout=zeit)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError("Das Dashboard ist nicht erreichbar.") from e
+    if r.returncode:
+        raise ValueError("Das Dashboard ist nicht erreichbar (SSH oder Container).")
+    return pruefen(r.stdout)

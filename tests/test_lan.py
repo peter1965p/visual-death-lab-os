@@ -81,7 +81,7 @@ def test_einstufung():
 
 def test_netz_mit_karten_ohne_router_und_fest():
     netze, karten = heimnetz(neigh=NEIGH, avahi=MDNS, lpstat=CUPS).lesen()
-    assert netze == [{"id": "lan:heim", "name": "Heimnetz", "sub": "192.168.178.0/24"}]
+    assert [{k: v for k, v in n.items() if k != "quellen"} for n in netze] == [{"id": "lan:heim", "name": "Heimnetz", "sub": "192.168.178.0/24"}]
     ips = [k["ip"] for k in karten]
     assert "192.168.178.1" not in ips  # der Router steht oben im Plan
     assert ips[0] == "192.168.178.86" and karten[0]["name"] == "tower" and "Dieser Rechner" in karten[0]["art"]
@@ -403,3 +403,85 @@ def test_routername_gewinnt_und_aktive_geraete_ohne_arp_kommen_dazu():
     assert lan.benennen(["x"], bevorzugt="fritz.box")[0] == "x" and lan.benennen([], bevorzugt="Galaxy-A16-5G")[0] == "Galaxy A16 5G"
     assert lan.benennen([], bevorzugt="jvcsmarttvwohnzimmer")[0] == "jvcsmarttvwohnzimmer"
     assert lan.benennen(["I0tMSUP8n14AAA", "Android_4JP0INHF", "Galaxy-A16-5G"])[0] == "Galaxy A16 5G"  # Zufallskennungen mit vielen Ziffern fallen weg  # ohne besseren Namen bleibt er
+
+
+# ---------- Dashboard (Anbindung und System der Geräte) ----------
+import json as _json  # noqa: E402
+
+import pytest  # noqa: E402
+import dashboard  # noqa: E402
+import einstellungen  # noqa: E402
+
+_DASH = [{"name": "jvcsmarttvwohnzimmer", "anzeige": "JVC Smart TV Wohnzimmer", "ip": "192.168.178.64", "mac": "A6:97:F7:76:2C:50", "online": True,
+          "art": "802.11", "port": "0", "speed": "390", "system": "Android TV", "gast": False, "gesperrt": False, "geheim": "NICHT-WEITERGEBEN"},
+         {"name": "x", "ip": "192.168.178.44", "mac": "E8:D8:D1:BA:FD:F8", "online": True, "art": "Ethernet", "port": "2", "speed": "1000"},
+         {"name": "kaputt", "ip": "kein-ip", "mac": "E8:D8:D1:BA:FD:F9"}, {"ip": "192.168.178.9", "mac": "kein-mac"}, "müll"]
+
+
+def test_dashboard_pruefen_behaelt_nur_bekannte_felder():
+    liste = dashboard.pruefen(_json.dumps(_DASH))
+    assert [e["ip"] for e in liste] == ["192.168.178.64", "192.168.178.44"]
+    assert liste[0]["name"] == "JVC Smart TV Wohnzimmer" and liste[0]["mac"] == "a6:97:f7:76:2c:50" and "geheim" not in liste[0]
+    assert dashboard.verbindung(liste[0]) == "WLAN · 390 Mbit/s" and dashboard.verbindung(liste[1]) == "LAN 2 · 1000 Mbit/s"
+    assert dashboard.verbindung({**liste[1], "online": False}) == ""
+    for schlecht in ("kein json", '{"a": 1}'):
+        with pytest.raises(ValueError):
+            dashboard.pruefen(schlecht)
+
+
+def test_dashboard_lesen_ruft_nur_ssh_pct_exec_und_prueft_eingaben():
+    aufrufe = []
+
+    class R:
+        returncode, stdout = 0, _json.dumps(_DASH)
+
+    def run(befehl, **kw):
+        aufrufe.append((befehl, kw))
+        return R()
+    assert len(dashboard.lesen("pve", 102, run)) == 2
+    befehl, kw = aufrufe[0]
+    assert befehl[0] == "ssh" and "BatchMode=yes" in befehl and befehl[-2] == "pve" and befehl[-1].startswith("pct exec 102 -- ")
+    assert "app.geraete_liste" in kw["input"]  # liest nur die Geräteliste
+    for ssh, ct in (("-oProxyCommand=x", 102), ("pve; rm -rf /", 102), ("pve", 5), ("pve", True), ("", 102), ("pve", "102")):
+        with pytest.raises(ValueError):
+            dashboard.lesen(ssh, ct, run)
+
+    class F:
+        returncode, stdout = 255, ""
+    with pytest.raises(ValueError):
+        dashboard.lesen("pve", 102, lambda *a, **k: F())
+
+
+def test_dashboard_einstellungen_validieren(tmp_path):
+    d = tmp_path / "e.json"
+    assert einstellungen.schreiben({"dashboard_ssh": "pve", "dashboard_ct": 102}, d)["dashboard_ct"] == 102
+    for schlecht in ({"dashboard_ssh": "-oX"}, {"dashboard_ssh": "a b"}, {"dashboard_ct": 7}, {"dashboard_ct": True}, {"dashboard_ct": "102"}):
+        with pytest.raises(ValueError):
+            einstellungen.schreiben(schlecht, d)
+    assert einstellungen.schreiben({"dashboard_ssh": "", "dashboard_ct": 0}, d)["dashboard_ssh"] == ""
+
+
+def test_heimnetz_nimmt_anbindung_system_und_fritzbox_aus_dem_dashboard():
+    dash = dashboard.pruefen(_json.dumps(_DASH + [{"name": "fritz.box", "ip": "192.168.178.1", "mac": "D4:24:DD:06:22:26", "online": True, "art": "", "port": "0", "speed": "0", "system": "FRITZ!OS"}]))
+    neigh = ("192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n192.168.178.201 dev br0 lladdr d4:24:dd:06:22:26 STALE\n")
+    run = antworten(neigh=neigh, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: dash, gueltig=0)
+    netze, karten = h.lesen()
+    k = {x["ip"]: x for x in karten}
+    assert k["192.168.178.64"]["verbindung"] == "WLAN · 390 Mbit/s" and k["192.168.178.64"]["system"] == "Android TV" and k["192.168.178.64"]["name"] == "JVC Smart TV Wohnzimmer"
+    assert k["192.168.178.201"]["name"] == "FRITZ!Box" and k["192.168.178.201"]["system"] == "FRITZ!OS"
+    assert {q["name"]: q["ok"] for q in netze[0]["quellen"]}["Dashboard"] is True
+    # Dashboard weg: Erkennung läuft weiter, Quelle steht auf „nicht erreichbar“, nach Fehler zwei Minuten Ruhe
+    zaehler = []
+    zeit = [1000.0]
+
+    def kaputt():
+        zaehler.append(1)
+        raise ValueError("weg")
+    h2 = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=kaputt, jetzt=lambda: zeit[0], gueltig=0)
+    n2, k2 = h2.lesen()
+    h2.lesen()
+    assert len(zaehler) == 1 and {q["name"]: q["ok"] for q in n2[0]["quellen"]}["Dashboard"] is False and any(x["ip"] == "192.168.178.64" for x in k2)
+    zeit[0] += 121
+    h2.lesen()
+    assert len(zaehler) == 2
