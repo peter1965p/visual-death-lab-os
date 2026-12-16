@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QProgressBar, QPushButton,
                              QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
@@ -18,6 +18,24 @@ from itlab.karte import Geraetekarte  # noqa: E402
 from itlab.seite_system import SystemSeite  # noqa: E402
 
 BILDER = Path("/usr/share/itlab")
+
+
+class Vollbild(QWidget):
+    """Bild füllt die ganze Fläche (Seitenverhältnis bleibt, Überstand wird mittig abgeschnitten)."""
+
+    def __init__(self, pfad: Path):
+        super().__init__()
+        self.bild = QPixmap(str(pfad))
+        self.setMinimumSize(200, 120)
+
+    def paintEvent(self, _):
+        if self.bild.isNull():
+            return
+        maler = QPainter(self)
+        maler.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        skaliert = self.bild.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                    Qt.TransformationMode.SmoothTransformation)
+        maler.drawPixmap((self.width() - skaliert.width()) // 2, (self.height() - skaliert.height()) // 2, skaliert)
 SCHRITTE = ["Willkommen", "Region", "System", "Festplatte", "Benutzer", "Software", "Überblick", "Installation"]
 WILLKOMMEN, REGION, SYSTEM, PLATTE, BENUTZER, SOFTWARE, UEBERBLICK, INSTALLATION = range(8)
 SPRACHEN = {"Deutsch": "de_DE", "English": "en_US"}
@@ -49,6 +67,8 @@ QCheckBox { spacing: 12px; } QCheckBox::indicator { width: 44px; height: 24px; b
 QCheckBox::indicator:checked { image: url(SCHALTER_AN); }
 QProgressBar { background: #1d1f26; border: 1px solid #383b47; border-radius: 10px; height: 22px; text-align: center; }
 QProgressBar::chunk { background: #5aa0e6; border-radius: 9px; }
+#klein { background: #1d1f26; border: 0; border-radius: 4px; height: 8px; min-height: 8px; max-height: 8px; }
+#klein::chunk { background: #f5a623; border-radius: 4px; }
 QScrollArea { border: 0; }
 """
 for _k, _f in (("HAKEN", "haken.png"), ("SCHALTER_AUS", "schalter-aus.png"), ("SCHALTER_AN", "schalter-an.png")):
@@ -349,17 +369,22 @@ class Installer(QWidget):
 
     def s_installation(self):
         w, lay = self._blatt()
-        lay.addStretch()
-        self.schritt_text = label("")
-        self.schritt_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.balken = QProgressBar()
-        lay.addWidget(self.schritt_text)
-        lay.addWidget(self.balken)
+        lay.addWidget(Vollbild(BILDER / "wuerfel" / "pinguin.jpg"), 1)   # der Programmer-Pinguin füllt die Fläche
+        unten = QHBoxLayout()
+        unten.setSpacing(12)
         self.k_neustart = QPushButton("Jetzt neu starten", objectName="haupt")
         self.k_neustart.clicked.connect(lambda: subprocess.Popen(["systemctl", "reboot"]))
         self.k_neustart.hide()
-        lay.addWidget(self.k_neustart, alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addStretch()
+        self.schritt_text = label("", umbruch=False)
+        self.schritt_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.balken = QProgressBar(objectName="klein")    # klein und dünn: etwa 5 cm breit, unten rechts
+        self.balken.setTextVisible(False)
+        self.balken.setFixedSize(190, 8)
+        unten.addStretch()
+        unten.addWidget(self.k_neustart)
+        unten.addWidget(self.schritt_text)
+        unten.addWidget(self.balken, alignment=Qt.AlignmentFlag.AlignVCenter)
+        lay.addLayout(unten)
         return w
 
     # ---- Ablauf

@@ -31,7 +31,35 @@ python3 - "$Q/installer/itlab/oberflaeche.py" > "$Z/usr/share/itlab/umzug/stil.p
 import re, sys
 print(re.search(r'^QSS = """.*?"""', open(sys.argv[1], encoding="utf-8").read(), re.S | re.M).group(0))
 PY
+# Visual Death Würfel (Meta+C) mit dem Werkstatt-Pinguin als Hintergrund, vier Arbeitsflächen
+mkdir -p "$Z/usr/share/kwin/effects/vdwuerfel" "$Z/usr/share/itlab/wuerfel" "$Z/etc/xdg"
+cp -r "$Q/wuerfel/contents" "$Q/wuerfel/metadata.json" "$Z/usr/share/kwin/effects/vdwuerfel/"
+cp "$Q/wuerfel/pinguin.jpg" "$Q/wuerfel/LIZENZ" "$Z/usr/share/itlab/wuerfel/"
+printf '%s\n' '[Plugins]' 'cubeEnabled=false' 'vdwuerfelEnabled=true' '' '[Desktops]' 'Number=4' 'Rows=1' '' \
+  '[Effect-vdwuerfel]' 'Hintergrund=/usr/share/itlab/wuerfel/pinguin.jpg' > "$Z/etc/xdg/kwinrc"
+# PlexCloud (nur mit lokal/plexcloud): Vorlage ins System, beim ersten Start in den Benutzerordner, damit sie sich selbst aktualisiert
+if [ -d "$Q/lokal/plexcloud" ]; then
+  P_="$Q/lokal/plexcloud"
+  install -Dm755 "$P_/plexcloud-desktop" "$Z/usr/share/itlab/plexcloud/plexcloud-desktop"
+  install -Dm644 "$P_/LICENSE" "$Z/usr/share/itlab/plexcloud/LICENSE"
+  install -Dm644 "$P_/plexcloud.png" "$Z/usr/share/icons/hicolor/512x512/apps/plexcloud.png"
+  install -d "$Z/usr/share/applications" "$Z/usr/local/bin"
+  sed 's|^Exec=.*|Exec=plexcloud-start|' "$P_/plexcloud.desktop" > "$Z/usr/share/applications/plexcloud.desktop"
+  printf '%s\n' '#!/bin/sh' 'ziel="$HOME/.local/bin/plexcloud-desktop"' \
+    '[ -x "$ziel" ] || install -Dm755 /usr/share/itlab/plexcloud/plexcloud-desktop "$ziel" || exit 1' \
+    'exec "$ziel" "$@"' > "$Z/usr/local/bin/plexcloud-start"
+fi
 find "$Z" -name __pycache__ -prune -exec rm -rf {} +
+# Fernzugriff nur in lokalen Builds: liegt lokal/ssh.pub vor, läuft SSH im Live-System und nach der Installation
+if [ -f "$Q/lokal/ssh.pub" ]; then
+  install -Dm644 "$Q/lokal/ssh.pub" "$Z/etc/ssh/vdlab-keys"
+  mkdir -p "$Z/etc/ssh/sshd_config.d" "$Z/etc/systemd/system/multi-user.target.wants"
+  printf '%s\n' 'AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/vdlab-keys' 'PasswordAuthentication no' \
+    'KbdInteractiveAuthentication no' 'PermitRootLogin no' > "$Z/etc/ssh/sshd_config.d/05-vdlab-fernzugriff.conf"
+  ln -sf /usr/lib/systemd/system/sshd.service "$Z/etc/systemd/system/multi-user.target.wants/sshd.service"
+  # kein Standby: ein schlafender Rechner ist aus der Ferne nicht erreichbar
+  for t in sleep suspend hibernate hybrid-sleep; do ln -sf /dev/null "$Z/etc/systemd/system/$t.target"; done
+fi
 chown -R root:root "$Z"
 chmod -R u=rwX,go=rX "$Z"
 chmod 755 "$Z"/usr/local/bin/*
@@ -60,6 +88,8 @@ sed -i 's/^#Color/Color/' "$P/pacman.conf"
 install -Dm644 "$P/pacman.conf" "$A/usr/share/itlab/pacman.conf"
 (cd "$Q/installer" && python3 -c 'from itlab import katalog; print("\n".join(katalog.GRUND))') > "$P/packages.x86_64"
 printf '%s\n' mkinitcpio-archiso syslinux arch-install-scripts qemu-guest-agent konsole >> "$P/packages.x86_64"
+if [ -f "$Q/lokal/ssh.pub" ]; then echo openssh >> "$P/packages.x86_64"; fi
+if [ -d "$Q/lokal/plexcloud" ]; then printf '%s\n' webkit2gtk-4.1 gtk3 libayatana-appindicator xdg-user-dirs xdg-utils >> "$P/packages.x86_64"; fi
 cat > "$P/profiledef.sh" <<'E'
 #!/usr/bin/env bash
 iso_name="visual-death-lab-os"

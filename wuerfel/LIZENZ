@@ -1,0 +1,2 @@
+Visual Death Würfel (KWin-Effekt). contents/ui/DesktopView.qml stammt aus KWin und steht unter der GPL;
+dieser Ordner wird deshalb unter GPL-2.0-only oder GPL-3.0-only weitergegeben, nicht unter der MIT-Lizenz des übrigen Projekts.
