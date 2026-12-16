@@ -17,3 +17,7 @@ td button{padding:3px 10px;margin-right:4px}
 #einzeln pre span{display:block;padding-right:12px;white-space:pre-wrap}#einzeln pre span:before{counter-increment:z;content:counter(z);display:inline-block;width:46px;text-align:right;margin-right:14px;color:#6b7080}
 :root{color-scheme:dark}:root.hell{color-scheme:light}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--rand);border-radius:5px}::-webkit-scrollbar-track{background:transparent}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:var(--aktiv);color:var(--dim);border:1px solid var(--rand)}
+.badge.ok{color:var(--ok);background:var(--okbg);border-color:transparent}.badge.orange{color:var(--orange);background:#3f3016;border-color:transparent}
+.badge.fehler{color:#ff7b7b;background:#3f1d1d;border-color:transparent}.badge.blau{color:var(--blau);background:#1d2f46;border-color:transparent}
+:root.hell .badge.orange{background:#fbe9c9}:root.hell .badge.fehler{background:#fadcdc;color:#a33}:root.hell .badge.blau{background:#d9e8f8}

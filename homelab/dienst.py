@@ -19,11 +19,33 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import anlegen  # noqa: E402
+import einstellungen  # noqa: E402
+import firewall  # noqa: E402
 import lan  # noqa: E402
 import router  # noqa: E402
+import speicher  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
-VIRSH = ("virsh", "-c", os.environ.get("HOMELAB_LIBVIRT", "qemu:///system"))
+
+
+def virsh() -> tuple:
+    """virsh mit der gewählten Quelle (Einstellungen; die Umgebungsvariable HOMELAB_LIBVIRT geht vor)."""
+    return ("virsh", "-c", einstellungen.libvirt_adresse())
+
+
+def freundlich(art: str, fehler) -> str:
+    """Technische Fehler in einen Satz übersetzen, den man versteht."""
+    t = str(fehler)
+    if art == "docker" and ("docker.sock" in t or "docker API" in t):
+        return "Docker: Der Dienst läuft nicht (auf diesem Rechner nicht gestartet)."
+    if art == "virt" and ("virtqemud-sock" in t or "libvirt-sock" in t or "Failed to connect socket" in t):
+        return (f"Virtuelle Maschinen: libvirt unter {einstellungen.libvirt_adresse()} nicht erreichbar. "
+                "Laufen die VMs unter deinem Benutzer, stell in den Einstellungen auf „Benutzer-Sitzung“ um.")
+    if "ist nicht installiert" in t:
+        return f"{QUELLEN.get(art, art)}: {t}"
+    return f"{QUELLEN.get(art, art)}: {t}"
+
+
 QUELLEN = {"docker": "Docker", "virt": "Virtuelle Maschinen", "lan": "Heimnetz"}
 FEST = {"host", "none"}  # Docker-Netze, in die man nicht live umstecken kann
 
@@ -170,7 +192,7 @@ class Libvirt:
         self._cpu: dict = {}
 
     def _v(self, *a):
-        return self.run(*VIRSH, *a)
+        return self.run(*virsh(), *a)
 
     def _karten(self, dom):
         wurzel = ET.fromstring(self._v("dumpxml", dom))
@@ -275,7 +297,7 @@ class Libvirt:
 class Lab:
     def __init__(self, motoren=None, vms=None, container=None):
         self.motoren = motoren or {"lan": lan.Heimnetz(), "docker": Docker(), "virt": Libvirt()}
-        self.vms = vms or anlegen.VMs(lambda *a: lauf(*VIRSH, *a, zeit=3600))
+        self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
         self.standard_hinweis = ""
@@ -286,12 +308,14 @@ class Lab:
     def stand(self):
         netze, knoten, hinweise = [], [], []
         for art, m in self.motoren.items():
+            if art == "lan" and not einstellungen.lesen()["geraete"]:
+                continue
             try:
                 n, k = m.lesen()
                 netze += n
                 knoten += k
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
-                hinweise.append(f"{QUELLEN.get(art, art)}: {e}")
+                hinweise.append(freundlich(art, e))
         return {"netze": netze, "knoten": knoten, "hinweise": hinweise, "rueckgaengig": len(self.verlauf)}
 
     def uebersicht(self):
@@ -300,7 +324,7 @@ class Lab:
             try:
                 gaeste += m.gaeste()
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
-                hinweise.append(f"{QUELLEN.get(art, art)}: {e}")
+                hinweise.append(freundlich(art, e))
         return {"gaeste": sorted(gaeste, key=lambda g: (not g["laeuft"], g["name"].lower())),
                 "hinweise": hinweise + ([self.standard_hinweis] if self.standard_hinweis else []),
                 "rechner": rechner()}
@@ -425,7 +449,7 @@ class Lab:
             raise Fehler("Nur bei einer laufenden VM.")
         if not shutil.which("virt-viewer"):
             raise Fehler("virt-viewer ist nicht installiert (sudo pacman -S virt-viewer); das kommt mit dem nächsten Update.")
-        subprocess.Popen(["virt-viewer", "-c", VIRSH[2], "--", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        subprocess.Popen(["virt-viewer", "-c", virsh()[2], "--", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
 
 
@@ -465,6 +489,12 @@ def handler(lab: Lab, token: str):
                 return self._antwort(200, lab.verkehr())
             if self.path == "/api/uebersicht":
                 return self._antwort(200, lab.uebersicht())
+            if self.path == "/api/speicher":
+                return self._antwort(200, speicher.stand(lauf, einstellungen.lesen()["sicherungsordner"]))
+            if self.path == "/api/firewall":
+                return self._antwort(200, firewall.stand(lauf))
+            if self.path == "/api/einstellungen":
+                return self._antwort(200, {**einstellungen.lesen(), "libvirt_env": bool(os.environ.get("HOMELAB_LIBVIRT"))})
             weg = urlsplit(self.path)
             if weg.path == "/api/auftrag":
                 try:
@@ -501,6 +531,12 @@ def handler(lab: Lab, token: str):
                 if self.path == "/api/anzeige":
                     lab.anzeige(str(daten.get("id", "")))
                     return self._antwort(200, {})
+                if self.path == "/api/einstellungen":
+                    return self._antwort(200, einstellungen.schreiben(daten))
+                if self.path == "/api/firewall/schalten":
+                    return self._antwort(200, {"meldung": firewall.schalten(daten.get("an"), lauf)})
+                if self.path == "/api/firewall/regeln":
+                    return self._antwort(200, {"text": firewall.regeln_ufw(lauf)})
                 if self.path == "/api/zurueck":
                     lab.zurueck()
                     return self._antwort(200, {})

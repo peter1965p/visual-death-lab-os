@@ -70,8 +70,8 @@ dialog ul{margin:8px 0 8px 18px;line-height:1.6}dialog .leiste{justify-content:f
   <h4>Heim-Lab</h4>
   <a class="an" data-seite="netz">Netzplan <span class="neu">NEU</span></a>
   <a data-seite="alle">Übersicht</a><a data-seite="VM">Virtuelle Maschinen</a><a data-seite="Container">Container</a><a data-seite="Docker">Docker</a>
-  <a class="bald">Speicher &amp; Sicherung <small>bald</small></a>
-  <h4>System</h4><a class="bald">Firewall <small>bald</small></a><a class="bald">Einstellungen <small>bald</small></a>
+  <a data-seite="speicher">Speicher &amp; Sicherung</a>
+  <h4>System</h4><a data-seite="firewall">Firewall</a><a data-seite="einstellungen">Einstellungen</a>
   <div class="stat"><b>itlab-server</b>Demo-Server<div>CPU 18 %</div><div class="balken"><i style="width:18%"></i></div><div>RAM 9,4 / 16 GB</div><div class="balken"><i style="width:59%"></i></div></div>
   <button class="leise" id="thema">☀ Helles Design</button>
   <button class="leise" disabled>Version 0.1 Demo</button>
@@ -323,7 +323,7 @@ let eingepasst = false;
 function echtbetrieb(){
   document.querySelector('.pille').textContent = 'Echtbetrieb · „Anwenden“ ändert wirklich';
   document.querySelector('header p').textContent = 'Karte in ein anderes Netz derselben Art ziehen = umstecken · erst Vorschau, dann Anwenden · Mausrad = Zoom';
-  document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version 0.2';
+  document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version 0.3';
   setzeNetz = (k,n) => { if(k.fest) return sag(`${k.name} hat ein festes Netz.`); if(n && n.split(':')[0]!==k.id.split(':')[0]) return sag('VMs und Docker haben getrennte Netze.'); if(k.weitere.includes(n)) return sag(`${k.name} hängt dort schon.`); k.netz=n; k.ip = alt(k.id).netz===n?alt(k.id).ip:'wird vergeben'; };
   aenderungen = () => { const l=[], folgen=[]; for(const k of plan.knoten){ const a=alt(k.id); if(a.netz===k.netz) continue;
       l.push(`${k.name}: ${a.netz?netz(a.netz).name:'ohne Netz'} → ${k.netz?netz(k.netz).name:'ohne Netz'}`);
@@ -342,6 +342,7 @@ routerZeigen(); zeichnen();
 if(ECHT) echtbetrieb();
 </script>
 <script src="uebersicht.js"></script>
+<script src="system.js"></script>
 <script src="anlegen.js"></script>
 </body>
 </html>
