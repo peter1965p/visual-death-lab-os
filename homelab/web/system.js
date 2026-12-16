@@ -82,7 +82,7 @@ SYS.einstellungen = {titel:'Einstellungen', async zeigen(el){
    <label>Sicherungsordner<br><small style="color:var(--dim)">ein Pfad pro Zeile; Speicher & Sicherung zeigt, wie frisch sie sind</small></label>
    <textarea name="ordner" rows="4" style="width:100%;max-width:560px;font:12px monospace;background:var(--feld);color:var(--text);border:1px solid var(--rand);border-radius:8px;padding:8px" placeholder="/home/peter/Dev/umzug">${esc(e.sicherungsordner.join('\n'))}</textarea>
    <span></span><span style="display:flex;gap:10px;align-items:center"><button class="voll" type="submit">Speichern</button><button type="button" data-sys="ein-standard">Auf Standard</button><small id="einMeld" style="color:var(--dim)"></small></span></form></div>
-  <div class="tafel" style="padding:14px 20px;line-height:1.7"><b>Über</b><br><small style="display:inline">Visual Death HomeLab 0.3 · Geräteerkennung, Netzplan, Übersicht, Speicher & Sicherung, Firewall</small></div>`;
+  <div class="tafel" style="padding:14px 20px;line-height:1.7"><b>Über</b><br><small style="display:inline">Visual Death HomeLab 0.5 · Geräteerkennung, Netzplan, Übersicht, Speicher & Sicherung, Firewall</small></div>`;
   const f = el.querySelector('#einForm');
   f.onsubmit = async ev => { ev.preventDefault(); const m = el.querySelector('#einMeld'), w = new FormData(f);
     const neu = {takt:+w.get('takt'), geraete:w.has('geraete'), suche:w.has('suche'), design:w.get('design'), dashboard_ssh:String(w.get('dash_ssh')||'').trim(), dashboard_ct:+(w.get('dash_ct')||0), sicherungsordner:String(w.get('ordner')||'').split('\n').map(s=>s.trim()).filter(Boolean)};

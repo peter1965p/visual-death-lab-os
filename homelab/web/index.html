@@ -407,7 +407,7 @@ let eingepasst = false;
 function echtbetrieb(){
   document.querySelector('.pille').textContent = 'Echtbetrieb · „Anwenden“ ändert wirklich';
   document.querySelector('header p').textContent = 'Karte in ein anderes Netz derselben Art ziehen = umstecken · erst Vorschau, dann Anwenden · Mausrad = Zoom';
-  $('#pruefen').hidden = false; document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version 0.3';
+  $('#pruefen').hidden = false; document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version 0.5';
   setzeNetz = (k,n) => { if(k.fest) return sag(`${k.name} hat ein festes Netz.`); if(n && n.split(':')[0]!==k.id.split(':')[0]) return sag('VMs und Docker haben getrennte Netze.'); if(k.weitere.includes(n)) return sag(`${k.name} hängt dort schon.`); k.netz=n; k.ip = alt(k.id).netz===n?alt(k.id).ip:'wird vergeben'; };
   aenderungen = () => { const l=[], folgen=[]; for(const k of plan.knoten){ const a=alt(k.id); if(a.netz===k.netz) continue;
       l.push(`${k.name}: ${a.netz?netz(a.netz).name:'ohne Netz'} → ${k.netz?netz(k.netz).name:'ohne Netz'}`);
