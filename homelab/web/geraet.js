@@ -1,9 +1,11 @@
 // Netzplan: Hover (Zugehörigkeit, Verbindung, Änderbares) und Klick (Abbild + Einstellungen)
 (() => {
   const AKTION = {start:'Starten', stopp:'Stoppen', neustart:'Neustart', aus:'Hart ausschalten'};
-  const ARTEN = ['Rechner','Drucker','VM','Handy','Gerät'];
+  const ARTEN = ['Rechner','Drucker','TV','VM','Handy','Gerät'];
   const art_ = k => k.gruppe || String(k.art||'').replace(/^\S+\s/,'').replace('Dieser ','');
   const echt = k => k.id.startsWith('lan:');
+  const vorZeit = ts => { const d = Date.now()/1000 - ts; return d<90 ? 'gerade eben' : d<3600 ? `vor ${Math.round(d/60)} Min.` : d<86400 ? `vor ${Math.round(d/3600)} Std.` : `vor ${Math.round(d/86400)} Tagen`; };
+  const aus = k => k.laeuft===false;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -19,6 +21,10 @@
   #detail label{display:block;font-size:12px;color:var(--dim);margin-top:8px}
   #detail input,#detail select{width:100%;margin-top:3px;background:var(--feld);color:var(--text);border:1px solid var(--rand);border-radius:8px;padding:6px 8px;font:inherit}
   #detail .leiste2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #detail .agenda{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
+  #detail .ag{display:grid;grid-template-columns:12px minmax(0,1fr) 26px;gap:8px;align-items:center;font-size:12px;padding:4px 6px;border-radius:6px;cursor:pointer} #detail .ag:hover{background:var(--aktiv)}
+  #detail .ag .led{width:8px;height:8px;border-radius:50%;background:var(--ok)} #detail .ag .led.aus{background:var(--dim)} #detail .ag .nm small{display:block;color:var(--dim);font-size:11px} #detail .ag .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #detail .ag button{padding:0 6px}
   #detail .nur{font-size:12px;color:var(--dim);margin-top:8px}`;
   document.head.appendChild(css);
   const tipp = Object.assign(document.createElement('div'), {id:'tipp'});
@@ -30,7 +36,9 @@
     const a = art_(k), an = k.laeuft!==false, led = `<circle cx="262" cy="24" r="5" fill="${an?'var(--ok)':'var(--dim)'}"/>`;
     const stroke = 'stroke="var(--blau)" stroke-width="2" fill="none"', dim = 'stroke="var(--rand)" stroke-width="2" fill="none"';
     let g;
-    if(a==='Drucker') g = `<rect x="80" y="48" width="140" height="58" rx="6" ${stroke}/><rect x="100" y="28" width="100" height="22" ${dim}/><rect x="100" y="86" width="100" height="40" fill="var(--karte)" ${stroke}/><line x1="108" y1="100" x2="192" y2="100" ${dim}/><line x1="108" y1="110" x2="170" y2="110" ${dim}/>`;
+    if(a==='TV') g = `<rect x="70" y="22" width="160" height="92" rx="5" ${stroke}/><rect x="80" y="32" width="140" height="72" ${dim}/><line x1="150" y1="114" x2="150" y2="126" ${stroke}/><line x1="120" y1="128" x2="180" y2="128" ${stroke}/><text x="150" y="76" text-anchor="middle" font-size="16" fill="var(--blau)" font-weight="700">TV</text>`;
+    else if(a==='Switch') g = `<rect x="50" y="48" width="200" height="46" rx="6" ${stroke}/>${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${64+i*22}" y="62" width="14" height="14" ${dim}/><circle cx="${71+i*22}" cy="84" r="2" fill="var(--ok)"/>`).join('')}<line x1="150" y1="48" x2="150" y2="26" ${stroke}/>`;
+    else if(a==='Drucker') g = `<rect x="80" y="48" width="140" height="58" rx="6" ${stroke}/><rect x="100" y="28" width="100" height="22" ${dim}/><rect x="100" y="86" width="100" height="40" fill="var(--karte)" ${stroke}/><line x1="108" y1="100" x2="192" y2="100" ${dim}/><line x1="108" y1="110" x2="170" y2="110" ${dim}/>`;
     else if(a==='Handy') g = `<rect x="122" y="14" width="56" height="112" rx="9" ${stroke}/><line x1="142" y1="22" x2="158" y2="22" ${dim}/><circle cx="150" cy="116" r="4" ${dim}/>`;
     else if(a==='VM') g = `<rect x="70" y="20" width="160" height="100" rx="8" stroke-dasharray="6 5" ${stroke}/><rect x="90" y="38" width="120" height="58" rx="4" ${dim}/><text x="150" y="74" text-anchor="middle" font-size="22" fill="var(--orange)" font-weight="700">VM</text><line x1="120" y1="108" x2="180" y2="108" ${dim}/>`;
     else if(a==='Docker') g = `<rect x="86" y="30" width="128" height="80" rx="6" ${stroke}/>${[0,1,2].map(i=>`<rect x="${100+i*38}" y="50" width="28" height="40" ${dim}/>`).join('')}`;
@@ -52,12 +60,18 @@
   const zeile = (a,b) => b ? `<div class="r"><span>${a}</span><span>${esc(b)}</span></div>` : '';
 
   // ---------- Hover ----------
+  function tippSwitch(k){
+    const mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch), an = mit.filter(q=>!aus(q)).length, n = netz(k.netz);
+    return `<h4><b>${esc(k.name)}</b></h4><div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'')}${zeile('Hängt an','Router · Internet')}${zeile('Trägt', `${mit.length} Geräte (${an} online, ${mit.length-an} offline)`)}
+      <div class="z">Änderbar</div><div>• Aktiv suchen an/aus, Geräte aus der Agenda nehmen</div><div class="klick">Klick: Agenda aller Geräte</div>`;
+  }
   function tippKarte(k){
+    if(k.synthetisch) return tippSwitch(k);
     const n = netz(k.netz), h = hostName(k), kinder = plan.knoten.filter(q=>q.host===k.id).map(q=>q.name);
     const hang = h ? `${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})` : n ? `${n.name} direkt` : 'keinem Netz';
     return `<h4><b>${esc(k.name)}</b> · ${esc(art_(k))}</h4>
       <div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'keinem Netz')}${zeile('Hängt an', hang)}${zeile('Trägt', kinder.join(', '))}
-      <div class="z">Verbindung</div>${zeile('Adresse', k.ip)}${zeile('MAC', k.mac)}${zeile('Hersteller', k.hersteller)}${zeile('Status', k.laeuft===false?'aus':'läuft / erreichbar')}
+      <div class="z">Verbindung</div>${zeile('Adresse', k.ip)}${zeile('MAC', k.mac)}${zeile('Hersteller', k.hersteller)}${zeile('Status', aus(k)?`offline · zuletzt gesehen ${vorZeit(k.zuletzt)}`:'online / erreichbar')}
       <div class="z">Änderbar</div>${wasAendern(k).map(t=>`<div>• ${esc(t)}</div>`).join('')}
       <div class="klick">Klick: Abbild und Einstellungen</div>`;
   }
@@ -94,6 +108,7 @@
   }
   function zeigeDetail(id){
     const k = jetzt(id); if(!k) return schliessen();
+    if(k.synthetisch) return zeigeAgenda(id);
     const n = netz(k.netz), h = hostName(k), kinder = plan.knoten.filter(q=>q.host===k.id).map(q=>q.name), o = EIN.geraeteinfo?.[id] || {};
     let form = '';
     if(echt(k)){
@@ -103,7 +118,7 @@
         <label>Anzeigename<input id="gd-name" maxlength="40" placeholder="${esc(autoName)}" value="${esc(o.name||'')}"></label>
         <label>Art<select id="gd-art"><option value="">automatisch (${esc(autoArt)})</option>${ARTEN.map(a=>`<option${o.art===a?' selected':''}>${a}</option>`).join('')}</select></label>
         <label>Läuft auf<select id="gd-host"><option value="__auto">automatisch${autoHost?` (${esc(jetzt(autoHost)?.name||'?')})`:' (direkt am Netz)'}</option><option value=""${'host' in o&&!o.host?' selected':''}>direkt am Netz</option>${hosts.map(q=>`<option value="${esc(q.id)}"${o.host===q.id?' selected':''}>${esc(q.name)}</option>`).join('')}</select></label>
-        <div class="leiste2"><button class="voll" id="gd-ok">Speichern</button><button id="gd-zu">Zurücksetzen</button><button id="gd-pos">Position zurück</button></div>
+        <div class="leiste2"><button class="voll" id="gd-ok">Speichern</button><button id="gd-zu">Zurücksetzen</button><button id="gd-pos">Position zurück</button>${aus(k)?`<button id="gd-vergessen" title="Nimmt das Gerät aus der Agenda – kommt es wieder ins Netz, wird es neu aufgenommen">Aus Agenda nehmen</button>`:''}</div>
         <div class="nur">Die Geräteerkennung liest nur passiv mit – am Gerät selbst ändert sich nichts. Name, Art und Zuordnung gelten nur in HomeLab.</div>`;
     } else {
       const akt = (k.aktionen||[]).map(a=>`<button data-akt="${a}">${AKTION[a]||a}</button>`).join('');
@@ -113,7 +128,7 @@
       <div class="abbild">${abbild(k)}</div>
       <div class="tab"><span>Adresse</span><span>${esc(k.ip||'–')}</span>${k.mac?`<span>MAC</span><span>${esc(k.mac)}</span>`:''}${k.hersteller?`<span>Hersteller</span><span>${esc(k.hersteller)}</span>`:''}
       <span>Netz</span><span>${esc(n?`${n.name} · ${n.sub}`:'keinem Netz')}</span><span>Hängt an</span><span>${esc(h?`${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})`:(n?n.name+' direkt':'–'))}</span>
-      ${kinder.length?`<span>Trägt</span><span>${esc(kinder.join(', '))}</span>`:''}<span>Status</span><span>${k.laeuft===false?'aus':'läuft / erreichbar'}</span></div>${form}`;
+      ${kinder.length?`<span>Trägt</span><span>${esc(kinder.join(', '))}</span>`:''}<span>Status</span><span>${aus(k)?'offline':'online / erreichbar'}</span>${aus(k)&&k.zuletzt?`<span>Zuletzt</span><span>${vorZeit(k.zuletzt)}</span>`:''}</div>${form}`;
     detail.style.display = 'block'; detail.dataset.id = id;
     detail.querySelector('#gd-x').onclick = schliessen;
     const ok = detail.querySelector('#gd-ok');
@@ -122,14 +137,37 @@
         if(name && name !== (k.name_auto ?? k.name)) neu.name = name; if(art) neu.art = art; if(host !== '__auto') neu.host = host;
         sichern(id, Object.keys(neu).length ? neu : null); };
       detail.querySelector('#gd-zu').onclick = () => sichern(id, null);
+      const verg = detail.querySelector('#gd-vergessen'); if(verg) verg.onclick = () => vergessen(id);
       detail.querySelector('#gd-pos').onclick = async () => { const p = {...EIN.positionen}; delete p[id]; EIN.positionen = p; try{ if(ECHT) await api('einstellungen',{positionen:p}); await laden(); zeigeDetail(id); }catch(f){ sag('⛔ '+f.message); } };
     }
     detail.querySelectorAll('[data-akt]').forEach(b => b.onclick = async () => { const a = b.dataset.akt;
       if(['stopp','aus','neustart'].includes(a) && !confirm(`${AKTION[a]}: ${k.name}?`)) return;
       try{ await api('aktion',{id, aktion:a}); sag(`${AKTION[a]||a}: ${k.name} – erledigt.`); await laden(); zeigeDetail(id); }catch(f){ sag('⛔ '+f.message); } });
   }
+  async function vergessen(id, danach){
+    try{ await api('agenda/vergessen',{id}); await laden(); sag('Aus der Agenda genommen.'); danach ? danach() : zeigeDetail(id); }catch(f){ sag('⛔ '+f.message); }
+  }
+  function zeigeAgenda(id){
+    const k = jetzt(id); if(!k) return schliessen();
+    const n = netz(k.netz), mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch).sort((a,b)=>(!aus(b))-(!aus(a))||a.name.localeCompare(b.name)), an = mit.filter(q=>!aus(q)).length;
+    const zeilen = mit.map(q=>`<div class="ag" data-gehe="${esc(q.id)}"><i class="led${aus(q)?' aus':''}"></i><span class="nm">${esc(q.name)}<small>${esc(q.ip)} · ${aus(q)?'offline, zuletzt '+vorZeit(q.zuletzt):'online'}</small></span>${aus(q)?`<button data-vergessen="${esc(q.id)}" title="Aus der Agenda nehmen">✕</button>`:'<span></span>'}</div>`).join('');
+    detail.innerHTML = `<button class="zu" id="gd-x" aria-label="Schließen">✕</button><h3>${esc(k.name)}</h3><small style="color:var(--dim)">Agenda: alle Geräte, die dieses Netz gesehen hat</small>
+      <div class="abbild">${abbild(k)}</div>
+      <div class="tab"><span>Netz</span><span>${esc(n?n.sub:'')}</span><span>Hängt an</span><span>Router · Internet</span><span>Online</span><span>${an}</span><span>Offline</span><span>${mit.length-an}</span></div>
+      <h5>Agenda</h5><div class="agenda">${zeilen||'<div class="nur">Noch keine Geräte gesehen.</div>'}</div>
+      <h5>Suche</h5><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="gd-suche" style="width:auto;margin:0"${EIN.suche!==false?' checked':''}> aktiv suchen (ein Ping an jede Adresse im eigenen Netz, höchstens 1× pro Minute)</label>
+      <div class="leiste2"><button class="voll" id="gd-neu">Jetzt suchen</button></div>
+      <div class="nur">Geräte, die ausgehen, bleiben hier stehen und tauchen automatisch wieder in der Map auf, sobald sie im Netz sind. Nach 90 Tagen ohne Sichtung fallen sie heraus.</div>`;
+    detail.style.display = 'block'; detail.dataset.id = id;
+    detail.querySelector('#gd-x').onclick = schliessen;
+    detail.querySelectorAll('[data-vergessen]').forEach(b => b.onclick = e => { e.stopPropagation(); vergessen(b.dataset.vergessen, () => zeigeAgenda(id)); });
+    detail.querySelectorAll('[data-gehe]').forEach(r => r.onclick = () => zeigeDetail(r.dataset.gehe));
+    detail.querySelector('#gd-suche').onchange = async e => { try{ EIN = await api('einstellungen',{suche:e.target.checked}); sag(e.target.checked?'Aktive Suche an.':'Aktive Suche aus – nur noch passiv.'); }catch(f){ sag('⛔ '+f.message); } };
+    detail.querySelector('#gd-neu').onclick = async () => { try{ sag('Suche läuft …'); await api('agenda/suchen',{}); await laden(); sag('Suche fertig.'); zeigeAgenda(id); }catch(f){ sag('⛔ '+f.message); } };
+  }
   function schliessen(){ detail.style.display = 'none'; delete detail.dataset.id; }
   addEventListener('keydown', e => { if(e.key==='Escape') schliessen(); });
   document.querySelectorAll('aside a[data-seite]').forEach(a => a.addEventListener('click', schliessen));
-  window.GERAET = {klick:id => { tipp.style.display = 'none'; zeigeDetail(id); }, schliessen};
+  window.GERAET = {klick:id => { tipp.style.display = 'none'; zeigeDetail(id); }, schliessen,
+    neu: () => { const id = detail.dataset.id; if(id && !detail.contains(document.activeElement)) zeigeDetail(id); }};
 })();

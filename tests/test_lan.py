@@ -152,3 +152,103 @@ def test_domaenen_und_host_verknuepfung():
     karten2 = [karte("192.168.178.86", "aa:aa:aa:00:00:01", "Rechner", True), karte("192.168.178.212", "bc:24:11:00:00:02", "VM")]
     lan.verknuepfen(karten2, {})
     assert "host" not in karten2[1]
+
+
+# ---------- Rundruf, Fernseher, Agenda ----------
+def test_fernseher_werden_erkannt():
+    assert lan.bestimmen("a6:97:f7:76:2c:50", {"_googlecast._tcp"}, "", "") == "TV"
+    assert lan.bestimmen("00:11:22:33:44:55", set(), "", "Sony-BRAVIA-4K") == "TV"
+    assert lan.bestimmen("00:11:22:33:44:55", set(), "", "Wohnzimmer TV") == "TV"
+    assert lan.bestimmen("a6:97:f7:76:2c:50", set(), "", "Pixel-8") == "Handy"  # Handy bleibt Handy
+    assert lan.bestimmen("00:11:22:33:44:55", {"_ipp._tcp"}, "", "TV-Drucker") == "Drucker"
+
+
+def test_rundruf_pingt_das_eigene_netz_ohne_router_und_ohne_grosse_netze():
+    import ipaddress
+    gerufen = []
+    lan.rundruf(ipaddress.ip_network("192.168.178.0/24"), lambda *b, zeit=0: gerufen.append(b[-1]), ausser=("192.168.178.1",))
+    ips = {g for g in gerufen}
+    assert len(ips) == 253 and "192.168.178.1" not in ips and "192.168.178.0" not in ips and "192.168.178.255" not in ips
+    gerufen.clear()
+    lan.rundruf(ipaddress.ip_network("10.0.0.0/16"), lambda *b, zeit=0: gerufen.append(b), ())
+    assert gerufen == []  # kein Rundruf durch ein riesiges Netz
+    lan.rundruf(ipaddress.ip_network("192.168.178.0/24"), lambda *b, zeit=0: (_ for _ in ()).throw(ValueError("keine Antwort")), ())  # Fehler stören nicht
+
+
+def test_suche_nur_wenn_an_und_hoechstens_einmal_pro_minute():
+    zeit, pings = [0.0], []
+
+    def run(*befehl, zeit=0):
+        if befehl[0] == "ping":
+            pings.append(befehl[-1])
+        return antworten(neigh=NEIGH, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
+    kw = dict(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="t", jetzt=lambda: zeit[0], gueltig=20)
+    lan.Heimnetz(**kw).lesen()
+    assert pings == []  # Standard: aus
+    h = lan.Heimnetz(suche=lambda: True, **kw)
+    h.lesen()
+    erst = len(pings)
+    assert erst > 200
+    zeit[0] = 30
+    h.lesen()
+    assert len(pings) == erst  # Nachbartabelle neu gelesen, aber kein neuer Rundruf
+    zeit[0] = 70
+    h.lesen()
+    assert len(pings) == 2 * erst
+    h.neu_suchen()
+    h.lesen()
+    assert len(pings) == 3 * erst
+
+
+def test_agenda_offline_wiederkehr_und_vergessen(tmp_path):
+    datei, uhr, neigh = tmp_path / "bekannt.json", [1_000_000], [NEIGH]
+
+    def run(*befehl, zeit=0):
+        return antworten(neigh=neigh[0], avahi=MDNS, lpstat=CUPS, addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle=HERSTELLER, name="tower", agenda=datei, uhr=lambda: uhr[0], gueltig=0)
+    _, karten = h.lesen()
+    assert {k["ip"] for k in karten} >= {"192.168.178.64", "192.168.178.47"} and all(k["laeuft"] for k in karten)
+    assert oct(datei.stat().st_mode & 0o777) == "0o600"
+    # das Handy geht aus: Karte bleibt, offline, mit letzter Sichtung
+    uhr[0] += 3600
+    neigh[0] = NEIGH.replace("192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", "")
+    _, karten = h.lesen()
+    k = {x["ip"]: x for x in karten}
+    assert k["192.168.178.64"]["laeuft"] is False and k["192.168.178.64"]["zuletzt"] == 1_000_000 and k["192.168.178.64"]["fest"]
+    assert k["192.168.178.47"]["laeuft"] is True
+    # neue Instanz (Neustart von HomeLab) kennt es weiterhin aus der Datei
+    h2 = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle=HERSTELLER, name="tower", agenda=datei, uhr=lambda: uhr[0], gueltig=0)
+    assert {x["ip"]: x for x in h2.lesen()[1]}["192.168.178.64"]["laeuft"] is False
+    # es kommt zurück (sogar mit neuer Adresse): wieder online, keine Doppelkarte
+    neigh[0] = NEIGH.replace("192.168.178.64", "192.168.178.77")
+    karten = h2.lesen()[1]
+    assert [x["ip"] for x in karten].count("192.168.178.64") == 0 and {x["ip"]: x for x in karten}["192.168.178.77"]["laeuft"] is True
+    # vergessen nimmt ein ausgeschaltetes Gerät aus der Agenda
+    neigh[0] = NEIGH.replace("192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", "")
+    assert {x["ip"] for x in h2.lesen()[1]} >= {"192.168.178.77"}
+    h2.vergessen("lan:192.168.178.77")
+    assert "192.168.178.77" not in {x["ip"] for x in h2.lesen()[1]}
+    import pytest
+    with pytest.raises(ValueError):
+        h2.vergessen("lan:../../etc")
+
+
+def test_agenda_alte_und_kaputte_eintraege(tmp_path):
+    import json
+    datei, uhr = tmp_path / "b.json", [1_000_000_000]
+    datei.write_text(json.dumps({"x": {"ip": "192.168.178.80", "mac": "aa", "name": "alt", "gruppe": "Handy", "zuerst": 1, "zuletzt": 1},
+                                 "y": {"ip": "kein-ip", "name": "kaputt", "gruppe": "Handy", "zuerst": 1, "zuletzt": 1},
+                                 "z": {"ip": "192.168.178.81", "mac": "bb", "name": "jung", "gruppe": "Toaster", "zuerst": 1, "zuletzt": 1_000_000_000 - 5}}))
+    h = lan.Heimnetz(run=antworten(neigh=NEIGH, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n"), gateway=lambda: ("192.168.178.1", "br0"),
+                     tabelle={}, name="t", agenda=datei, uhr=lambda: uhr[0])
+    k = {x["ip"]: x for x in h.lesen()[1]}
+    assert "192.168.178.80" not in k and "kein-ip" not in str(k)  # 90 Tage weg → vergessen, kaputt → ignoriert
+    assert k["192.168.178.81"]["laeuft"] is False and k["192.168.178.81"]["gruppe"] == "Gerät"  # unbekannte Art → Gerät
+    assert set(json.loads(datei.read_text())) >= {"z"} and "x" not in json.loads(datei.read_text())
+
+
+def test_tv_mit_kryptischem_namen_heisst_tv_nummer():
+    mdns = ("=;br0;IPv4;Wohnzimmer;_googlecast._tcp;local;Android_c8d59a67729b413b9e19f8cd910b2a77.local;192.168.178.64;8009;\n")
+    h = heimnetz(neigh="192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", avahi=mdns, lpstat="")
+    k = {x["ip"]: x for x in h.lesen()[1]}["192.168.178.64"]
+    assert k["gruppe"] == "TV" and k["name"] == "TV · 64" and k["art"].endswith("TV")

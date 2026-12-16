@@ -1,8 +1,11 @@
-"""Geräte im Heimnetz entdecken – nur passiv und lesend: Nachbartabelle, mDNS, Hersteller-Liste, CUPS.
+"""Geräte im Heimnetz entdecken: Nachbartabelle, mDNS, Hersteller-Liste, CUPS und – abschaltbar – ein Ping-Rundruf im
+eigenen /24-Netz, damit auch Geräte im Standby (Fernseher, Handys) in der Nachbartabelle stehen.
 
-Kein Portscan, keine Zugangsdaten. Was der Rechner ohnehin im Netz sieht, kommt als eigenes Netz „Heimnetz“
-mit einer Karte je Gerät in den Netzplan. Die Karten sind fest (nicht umsteckbar)."""
+Kein Portscan, keine Zugangsdaten. Jedes gesehene Gerät kommt in die Agenda (bekannt.json im Benutzerordner):
+was ausgeht, bleibt als „offline“ stehen und wird beim Wiederkommen automatisch wieder aufgenommen.
+Die Karten sind fest (nicht umsteckbar)."""
 import ipaddress
+import json
 import os
 import re
 import subprocess
@@ -11,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NETZ = "lan:heim"
+BEKANNT = Path.home() / ".config" / "visual-death-homelab" / "bekannt.json"
+VERGESSEN_NACH = 90 * 86400  # Geräte, die so lange fehlen, fallen aus der Agenda
 OUI = (Path("/usr/share/hwdata/oui.txt"), Path("/usr/share/ieee-data/oui.txt"))
 # Adressbereiche, an denen man virtuelle Maschinen und Container sofort erkennt
 VIRTUELL = {"52:54:00": "QEMU/KVM", "bc:24:11": "Proxmox", "02:42:ac": "Docker"}
@@ -18,7 +23,9 @@ DRUCKER = {"_ipp._tcp", "_ipps._tcp", "_printer._tcp", "_pdl-datastream._tcp", "
 RECHNER = {"_workstation._tcp", "_ssh._tcp", "_sftp-ssh._tcp", "_smb._tcp"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-", re.I)
 HANDY = re.compile(r"android|iphone|ipad|galaxy|pixel|oneplus|xiaomi|redmi|huawei|samsung-sm|sm-[a-z]\d", re.I)
-SYMBOL = {"Rechner": "🖥", "Drucker": "🖨", "VM": "▣", "Handy": "📱", "Gerät": "◈"}
+TV = {"_googlecast._tcp", "_androidtvremote2._tcp", "_amzn-wplay._tcp"}
+FERNSEHER = re.compile(r"(^|[-_ ])tv([-_ ]|$)|bravia|chromecast|shield|fire[-_ ]?tv|fernseher|androidtv|smarttv", re.I)
+SYMBOL = {"Rechner": "🖥", "Drucker": "🖨", "TV": "📺", "VM": "▣", "Handy": "📱", "Gerät": "◈"}
 
 
 def lauf(*befehl, zeit: int = 6) -> str:
@@ -110,6 +117,8 @@ def bestimmen(mac, dienste, drucker_name, name="") -> str:
         return "Drucker"
     if mac and any(mac.startswith(v) for v in ("52:54:00", "bc:24:11", "02:42:ac")):
         return "VM"
+    if dienste & TV or FERNSEHER.search(name):
+        return "TV"
     if HANDY.search(name) or (mac and zufaellig(mac) and not dienste & RECHNER):
         return "Handy"
     if dienste & RECHNER or name:
@@ -155,8 +164,51 @@ def verknuepfen(karten: list[dict], vm_macs: dict) -> None:
                 k["host"], k["host_gewiss"] = proxmox[0], False
 
 
+def rundruf(netz, run, ausser=()) -> None:
+    """Ein Ping an jede Adresse des eigenen kleinen Netzes. Es zählt nicht die Antwort, sondern dass der Rechner dabei
+    per ARP nach dem Gerät fragt und es danach in der Nachbartabelle steht – auch wenn es Pings verwirft."""
+    if netz.num_addresses > 1024:  # größer als /22: nicht im Haus-Maßstab, nichts durchprobieren
+        return
+
+    def ein(ip):
+        try:
+            run("ping", "-c", "1", "-W", "1", "-n", ip, zeit=4)
+        except Exception:  # noqa: BLE001 – unbeantwortete Adressen sind der Normalfall
+            pass
+    with ThreadPoolExecutor(max_workers=100) as pool:
+        list(pool.map(ein, [str(h) for h in netz.hosts() if str(h) not in ausser]))
+
+
+def agenda_lesen(datei) -> dict:
+    try:
+        roh = json.loads(Path(datei).read_text())
+    except (OSError, ValueError, TypeError):
+        return {}
+    ok = {}
+    for k, e in (roh.items() if isinstance(roh, dict) else ()):
+        try:
+            ipaddress.ip_address(e["ip"])
+            ok[str(k)] = {"ip": e["ip"], "mac": str(e.get("mac", "")), "name": str(e["name"])[:60], "gruppe": e["gruppe"] if e["gruppe"] in SYMBOL else "Gerät",
+                          "hersteller": str(e.get("hersteller", ""))[:60], "zuerst": int(e["zuerst"]), "zuletzt": int(e["zuletzt"])}
+        except (KeyError, ValueError, TypeError):
+            continue
+    return ok
+
+
+def agenda_schreiben(datei, daten: dict) -> None:
+    ziel = Path(datei)
+    try:
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ziel.with_suffix(".tmp")
+        tmp.write_text(json.dumps(daten, indent=1, ensure_ascii=False))
+        os.chmod(tmp, 0o600)
+        tmp.replace(ziel)
+    except OSError:
+        pass  # schreibgeschütztes Home: die Agenda gilt dann nur bis zum Beenden
+
+
 def sortiert(k: dict):
-    rang = {"Rechner": 1, "Drucker": 2, "VM": 3, "Handy": 4, "Gerät": 5}
+    rang = {"Rechner": 1, "Drucker": 2, "TV": 3, "VM": 4, "Handy": 5, "Gerät": 6}
     return (not k["ich"], rang.get(k["art"], 9), ipaddress.ip_address(k["ip"]))
 
 
@@ -164,8 +216,10 @@ class Heimnetz:
     """Entdeckt Geräte im Netz der Standardroute. Ergebnis kurz zwischengespeichert (mDNS braucht ein, zwei Sekunden)."""
     aktionen: tuple = ()
 
-    def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0):
+    def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
+                 suche=False, agenda=None, uhr=time.time):
         self.run = run or lauf
+        self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
         self.gateway = gateway
         self.tabelle = tabelle
         self.name = name or os.uname().nodename
@@ -176,6 +230,49 @@ class Heimnetz:
             return self.run(*befehl, zeit=zeit)
         except Exception:  # noqa: BLE001 – fehlende Werkzeuge dürfen die Karte nie verhindern
             return ""
+
+    def _offline(self, karten, netz) -> list:
+        """Agenda fortschreiben und die Geräte als „offline“-Karten liefern, die gerade nicht im Netz sind."""
+        jetzt = int(self.uhr())
+        bekannt = self._bekannt if self._bekannt is not None else (agenda_lesen(self.agenda) if self.agenda else {})
+        alt = json.dumps(bekannt, sort_keys=True)
+        gesehen = set()
+        for k in karten:
+            schl = k["mac"] or "ip:" + k["ip"]
+            gesehen.add(schl)
+            e = bekannt.get(schl)
+            k["zuletzt"] = jetzt
+            bekannt[schl] = {"ip": k["ip"], "mac": k["mac"], "name": k["name"], "gruppe": k["gruppe"], "hersteller": k["hersteller"],
+                             "zuerst": e["zuerst"] if e else jetzt, "zuletzt": e["zuletzt"] if e and jetzt - e["zuletzt"] < 300 and e["ip"] == k["ip"] and e["name"] == k["name"] else jetzt}
+        for schl in [s for s, e in bekannt.items() if s not in gesehen and jetzt - e["zuletzt"] > VERGESSEN_NACH]:
+            del bekannt[schl]
+        vorhanden = {k["id"] for k in karten}
+        aus = []
+        for schl, e in bekannt.items():
+            if schl in gesehen or f"lan:{e['ip']}" in vorhanden or not self._im_netz(e["ip"], netz):
+                continue
+            aus.append({"id": f"lan:{e['ip']}", "name": e["name"], "art": f"{SYMBOL[e['gruppe']]} {e['gruppe']}", "laeuft": False, "netz": NETZ,
+                        "weitere": [], "ip": e["ip"], "fest": True, "mac": e["mac"], "hersteller": e["hersteller"], "gruppe": e["gruppe"], "zuletzt": e["zuletzt"]})
+        self._bekannt = bekannt
+        if self.agenda and json.dumps(bekannt, sort_keys=True) != alt:
+            agenda_schreiben(self.agenda, bekannt)
+        return aus
+
+    def vergessen(self, kennung: str) -> None:
+        """Nimmt ein Gerät aus der Agenda (kommt es wieder ins Netz, wird es neu aufgenommen)."""
+        ip = str(kennung).removeprefix("lan:")
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError as e:
+            raise ValueError("Das ist keine Geräteadresse.") from e
+        bekannt = self._bekannt if self._bekannt is not None else (agenda_lesen(self.agenda) if self.agenda else {})
+        self._bekannt = {s: e for s, e in bekannt.items() if e["ip"] != ip}
+        if self.agenda:
+            agenda_schreiben(self.agenda, self._bekannt)
+        self._merk = None
+
+    def neu_suchen(self) -> None:
+        self._merk = self._rundruf = None
 
     def _vm_macs(self) -> dict:
         """MACs lokaler libvirt-VMs (eingestellte Quelle, Benutzer-Sitzung und System); ohne libvirt leer."""
@@ -214,6 +311,9 @@ class Heimnetz:
         netz = ipaddress.ip_interface(f"{eigene}/24").network if eigene else ipaddress.ip_network(f"{tor}/24", strict=False)
         if self.tabelle is None:
             self.tabelle = lade_hersteller()
+        if (self.suche() if callable(self.suche) else self.suche) and (self._rundruf is None or self.jetzt() - self._rundruf >= 60):
+            rundruf(netz, self._versuch, ausser=(tor,))  # höchstens einmal pro Minute
+            self._rundruf = self.jetzt()
         with ThreadPoolExecutor(max_workers=3) as pool:  # die drei Abfragen laufen gleichzeitig
             f_nach = pool.submit(self._versuch, "ip", "-4", "neigh")
             f_mdns = pool.submit(self._versuch, "avahi-browse", "-a", "-t", "-r", "-p", "-k")
@@ -237,18 +337,21 @@ class Heimnetz:
             ich = ip == eigene
             hers = hersteller(mac, self.tabelle) if mac else ""
             echt = self.name if ich else (druck.get(ip) or m["host"] or (m["namen"][0] if m["namen"] else "") or dns.get(ip, ""))
-            if UUID.match(echt or ""):
+            if UUID.match(echt or "") or re.search(r"[0-9a-f]{16,}", echt or ""):
                 echt = ""  # kryptische Kennung statt eines Namens
             art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), echt)
-            ersatz = f"{kurz(hers)} · {ip.rsplit('.', 1)[-1]}" if hers else ("Handy · " + ip.rsplit(".", 1)[-1] if mac and zufaellig(mac) else f"Gerät · {ip.rsplit('.', 1)[-1]}")
+            ersatz = f"TV · {ip.rsplit('.', 1)[-1]}" if art == "TV" else f"{kurz(hers)} · {ip.rsplit('.', 1)[-1]}" if hers else (f"{art} · {ip.rsplit('.', 1)[-1]}" if art == "TV" else "Handy · " + ip.rsplit(".", 1)[-1] if mac and zufaellig(mac) else f"Gerät · {ip.rsplit('.', 1)[-1]}")
             karten.append({"id": f"lan:{ip}", "name": echt or ersatz,
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
                            "mac": mac, "hersteller": hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
+        for k in karten:
+            k.pop("ich"), k.pop("_art")
+        karten += self._offline(karten, netz)
         verknuepfen(karten, self._vm_macs())
         for k in karten:
-            k.pop("ich"), k.pop("_art"), k.pop("_ich")
+            k.pop("_ich", None)
         return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz)}], karten
 
     @staticmethod

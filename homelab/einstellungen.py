@@ -8,9 +8,9 @@ from pathlib import Path
 DATEI = Path.home() / ".config" / "visual-death-homelab" / "einstellungen.json"
 LIBVIRT = ("qemu:///system", "qemu:///session")
 DESIGN = ("dunkel", "hell")
-ARTEN = ("Rechner", "Drucker", "VM", "Handy", "Gerät")
+ARTEN = ("Rechner", "Drucker", "TV", "VM", "Handy", "Gerät")
 KENNUNG = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
-STANDARD = {"takt": 3, "geraete": True, "libvirt": "qemu:///system", "design": "dunkel", "sicherungsordner": [],
+STANDARD = {"takt": 3, "geraete": True, "suche": True, "libvirt": "qemu:///system", "design": "dunkel", "sicherungsordner": [],
             "positionen": {}, "geraeteinfo": {}}
 
 
@@ -23,6 +23,10 @@ def _pruefen(schluessel, wert):
     if schluessel == "geraete":
         if not isinstance(wert, bool):
             raise ValueError("Geräteerkennung: nur an oder aus.")
+        return wert
+    if schluessel == "suche":
+        if not isinstance(wert, bool):
+            raise ValueError("Aktive Suche: nur an oder aus.")
         return wert
     if schluessel == "libvirt":
         if wert not in LIBVIRT:
