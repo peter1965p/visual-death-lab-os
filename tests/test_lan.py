@@ -538,3 +538,14 @@ def test_router_ist_wurzel_zweite_adresse_ist_keine_karte_und_nicht_in_der_agend
     assert netze[0]["router"] == {"ip": "192.168.178.1", "weitere": ["192.168.178.201"], "modell": "FRITZ!Box 6850 LTE", "hersteller": "AVM"}
     assert [k["ip"] for k in karten if not k["ip"].endswith(".86")] == ["192.168.178.47"]  # keine Karte für den Router selbst, auch nicht als „offline“
     assert "d4:24:dd:06:22:26" not in _json.loads(ag.read_text())
+
+
+def test_dashboard_proxmox_gaeste_ohne_fritzbox_eintrag_nur_ueber_mac():
+    roh = _json.dumps({"geraete": [{"name": "x", "ip": "192.168.178.44", "mac": "E8:D8:D1:BA:FD:F8", "online": True}],
+                       "gaeste": {"BC:24:11:00:00:04": ["Debian", "CT 104 dbstudio-web"], "E8:D8:D1:BA:FD:F8": ["Debian", "CT 999 doppelt"],
+                                  "kaputt": ["Debian", "CT 1 x"], "BC:24:11:00:00:09": ["Debian", "Schrott; rm -rf /"]}})
+    liste = dashboard.pruefen(roh)
+    assert [(e["mac"], e["name"], e["gast_name"]) for e in liste if not e["ip"]] == [("bc:24:11:00:00:04", "dbstudio-web", "CT 104 dbstudio-web")]
+    run = antworten(neigh="192.168.178.215 dev br0 lladdr bc:24:11:00:00:04 STALE\n", avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
+    k = {x["ip"]: x for x in lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: liste, gueltig=0).lesen()[1]}
+    assert k["192.168.178.215"]["name"] == "dbstudio-web" and k["192.168.178.215"]["modell"] == "Container 104"
