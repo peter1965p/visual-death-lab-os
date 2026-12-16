@@ -325,6 +325,48 @@ def fritz_hosts(tor: str, post=None, maximal: int = 400) -> list[dict]:
         return [e for e in pool.map(eintrag, range(gesamt)) if e]
 
 
+def fritz_modell(tor: str, hole=None) -> str:
+    """Modellname des eigenen Routers aus seiner öffentlichen Beschreibung (z. B. „FRITZ!Box 6850 LTE“); leer, wenn nicht lesbar."""
+    try:
+        if not ipaddress.ip_address(tor).is_private:
+            return ""
+        if hole is None:
+            with urllib.request.urlopen(f"http://{tor}:49000/tr64desc.xml", timeout=2) as a:
+                text = a.read(131072).decode("utf-8", "replace")
+        else:
+            text = hole(tor)
+        m = re.search(r"<modelName>([^<]{1,60})</modelName>", text)
+        return re.sub(r"[\x00-\x1f]", "", html.unescape(m.group(1))).strip() if m else ""
+    except (ValueError, OSError):
+        return ""
+
+
+MARKEN = (  # (Muster im Gerätenamen, Hersteller) – nur Dinge, die der Name selbst sagt
+    (r"galaxy|samsung|(^|[ -_])sm[-_ ]?[a-z]\d{3}|^[as]\d{2}( |$)", "Samsung"), (r"pixel", "Google"), (r"iphone|ipad|apple[-_ ]?tv", "Apple"),
+    (r"jvc", "JVC"), (r"bravia|sony", "Sony"), (r"philips", "Philips"), (r"panasonic", "Panasonic"), (r"\blg\b|webos", "LG"),
+    (r"xiaomi|redmi", "Xiaomi"), (r"oneplus", "OnePlus"), (r"huawei", "Huawei"), (r"roku", "Roku"), (r"chromecast|nest", "Google"),
+)
+
+
+def modell_aus_namen(art: str, namen: str, bisher: str = "") -> tuple[str, str]:
+    """(Hersteller, Modell) aus dem, was Name und Kennungen eines Handys oder Fernsehers selbst verraten – nichts erfunden.
+    „Galaxy A16 5G“ → Samsung Galaxy A16 5G, „A16 von Peter“ → Samsung Galaxy A16, „JVC Smart TV …“ → JVC."""
+    if art not in ("Handy", "TV"):
+        return "", ""
+    text = re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", namen)).strip()
+    marke = next((h for p, h in MARKEN if re.search(p, text, re.I)), "")
+    modell = ""
+    if art == "Handy":
+        g = re.search(r"galaxy ([a-z]\d{1,3}(?: ?(?:5g|plus|ultra|fe))?)", text, re.I) or re.match(r"([as]\d{2})(?: |$)", text, re.I)
+        if g and marke == "Samsung":
+            modell = f"Samsung Galaxy {g.group(1).upper()}"
+        elif (p := re.search(r"pixel ?(\d{1,2}[a-z]?(?: pro)?)", text, re.I)) and marke == "Google":
+            modell = f"Google Pixel {p.group(1)}"
+    if not modell and bisher:
+        modell = bisher
+    return marke, modell
+
+
 def ohne_domain(n: str) -> str:
     """„Galaxy-A16-5G.fritz.box“ → „Galaxy-A16-5G“; Adressen und Namen mit Leerzeichen bleiben."""
     return n if re.fullmatch(r"[0-9.]+", n) or " " in n or "." not in n else n.split(".")[0]
@@ -433,10 +475,11 @@ class Heimnetz:
     aktionen: tuple = ()
 
     def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
-                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None, dashboard=None):
+                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None, dashboard=None, routermodell=None):
         self.run = run or lauf
         self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
         self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk, self.fritz = ptr, ssdp, {}, None, {}, fritz
+        self.routermodell, self._rmodell = routermodell, None  # (Zeit, Name)
         self.dashboard, self._dash = dashboard, None  # (Zeit, Daten oder None bei Fehler)
         self.gateway = gateway
         self.tabelle = tabelle
@@ -492,6 +535,20 @@ class Heimnetz:
     def neu_suchen(self) -> None:
         self._merk = self._rundruf = self._ssdp_zeit = self._dash = None
         self._ptr_merk = {}
+
+    def _router_modell(self, tor: str) -> str:
+        """Modellname des Routers, eine Stunde zwischengespeichert (leer = unbekannt, nach 10 Minuten neuer Versuch)."""
+        if not self.routermodell:
+            return ""
+        t = self.jetzt()
+        if self._rmodell and t - self._rmodell[0] < (3600 if self._rmodell[1] else 600):
+            return self._rmodell[1]
+        try:
+            name = self.routermodell(tor) or ""
+        except Exception:  # noqa: BLE001
+            name = ""
+        self._rmodell = (t, name)
+        return name
 
     def _dashboard_lesen(self):
         """Geräteliste des Dashboards, eine Minute zwischengespeichert; bei Fehler zwei Minuten Ruhe, None = nicht erreichbar/aus."""
@@ -614,18 +671,27 @@ class Heimnetz:
                 echt, modell, kennungen = benennen(kand, m["txt"], b, fh.get("name", ""))
                 if not echt and d.get("system") == "FRITZ!OS":
                     echt = "FRITZ!Box"  # der Router selbst, auch unter einer zweiten Adresse (gleiche MAC)
+                if d.get("system") == "FRITZ!OS" and not modell:
+                    modell = self._router_modell(tor)
                 gm = re.fullmatch(r"(CT|VM) (\d{3,9}) (.{1,50})", d.get("gast_name", ""))
                 if gm:  # Proxmox kennt den Gast beim Namen: „adguard“ statt „PC 192 168 178 212“
                     echt, modell = gm.group(3).strip(), modell or f"{'Container' if gm.group(1) == 'CT' else 'VM'} {gm.group(2)}"
                 alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", ""), d.get("system", "")])
             art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), alle, b.get("hersteller") or hers)
+            marke, aus_name = ("", "") if ich else modell_aus_namen(art, alle)
+            if aus_name and (not modell or modell == "Android"):
+                modell = aus_name
+            if d.get("system") == "Proxmox VE" and not modell:
+                modell = "Proxmox VE"
+            if d.get("system") == "FRITZ!OS":
+                marke = marke or "AVM"
             nr = ip.rsplit(".", 1)[-1]
             ersatz = f"TV · {nr}" if art == "TV" else f"{kurz(hers)} · {nr}" if hers else ("Handy · " + nr if mac and zufaellig(mac) else f"Gerät · {nr}")
             karten.append({"id": f"lan:{ip}", "name": echt or ersatz, "modell": modell, "kennungen": kennungen,
                            "verbindung": _verbindung(d), "system": d.get("system", ""), "gast": d.get("gast", False),
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
-                           "mac": mac, "hersteller": b.get("hersteller") or hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
+                           "mac": mac, "hersteller": b.get("hersteller") or marke or hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
         for k in karten:
             k.pop("ich"), k.pop("_art")
