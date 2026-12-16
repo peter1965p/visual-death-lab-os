@@ -31,7 +31,7 @@ Die **Releases** enthalten den Quelltext (Installer, Lab-Zentrale, HomeLab mit G
 Ein eigenes Linux auf Arch-Basis mit eigenem grafischem Installer (PyQt6), KDE Plasma, COSMIC-Anmeldung und dem Heim-Lab.
 
 - **Installer** (`installer/`): grafisch von Anfang bis Ende, Festplattenkarte, Btrfs mit Schnappschüssen, Limine. Erkennt vorhandene Systeme (Windows, Linux), kann Daten und Programme übernehmen, ein System umbauen oder ein abgebrochenes reparieren.
-- **Heim-Lab** (`homelab/`): Netzplan mit **Geräteerkennung** (Router, dieser Rechner, Rechner, Drucker, Handys und Gäste im Heimnetz, nur passiv und lesend), virtuelle Maschinen, Container und Docker.
+- **Heim-Lab** (`homelab/`): Netzplan mit **Geräteerkennung** (Router, dieser Rechner, Rechner, Drucker, Handys und Gäste im Heimnetz, nur passiv und lesend), virtuelle Maschinen, Container und Docker, **Speicher & Sicherung** (Platten, Belegung, Docker-Platz, Alter der Sicherungen), **Firewall** (Schutz, offene Ports, Ein/Aus per polkit) und **Einstellungen**.
 - **Lab-Zentrale** (`zentrale/`), **Umzug** (`umzug/`), **Overlay** und **Theme**.
 - **Bauen** (`build/`): ISO mit archiso in einer Arch-VM (`build/iso.sh`), Testlauf in QEMU (`build/test-vm.py`).
 - **Doku** (`docs/`): Pflichtenheft, Testprotokoll und die Anleitung „Betriebssystem selbst bauen“.

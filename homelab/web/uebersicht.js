@@ -3,6 +3,7 @@
 const MB = b => b >= 1073741824 ? (b/1073741824).toFixed(1).replace('.',',')+' GB' : Math.round(b/1048576)+' MB';
 const TITEL = {alle:'Übersicht', VM:'Virtuelle Maschinen', Container:'Container', Docker:'Docker'};
 const liste = document.querySelector('#liste'), netzseite = document.querySelector('main:not(#liste)');
+let sysGezeigt = null, sysZeit = 0;
 let seite = null, daten = null, wahl = null, protokoll = '', vorherTicks = null, cpuRechner = null, meldung = '', uhr = null;
 const verlauf = {};
 // Beispielwerte, wenn die Seite ohne Dienst geöffnet wird
@@ -24,7 +25,7 @@ function statuskarte(){
   k.innerHTML = `<b>${esc(r.name)}</b>${ECHT?'Dieser Rechner':'Demo-Server'}<div>CPU ${Math.round(c)} %</div><div class="balken"><i style="width:${c}%"></i></div><div>RAM ${MB(r.ram)} / ${MB(r.ram_max)}</div><div class="balken"><i style="width:${r.ram/r.ram_max*100}%"></i></div>`;
 }
 function zeigen(){
-  if(!daten || !seite) return;
+  if(!daten || !seite || (window.SYS && SYS[seite])) return;
   const passt = x => seite==='alle' || (seite==='Container' ? x.art==='Container'||x.art==='Docker' : seite==='Docker' ? x.art==='Docker'&&x.laeuft : x.art===seite);
   const g = daten.gaeste.filter(passt), an = g.filter(x=>x.laeuft), r = daten.rechner;
   const alt = liste.querySelector('pre'), unten = alt ? alt.scrollTop : 0, hoch = liste.scrollTop;
@@ -56,7 +57,11 @@ async function holen(){
     statuskarte(); zeigen();
   }catch(e){ meldung = '⛔ '+e.message; zeigen(); }
 }
-async function takt(){ clearTimeout(uhr); if(ECHT||seite) await holen(); uhr = setTimeout(takt, 3000); }
+async function takt(){ clearTimeout(uhr); if(ECHT||seite) await holen();
+  const sp = window.SYS && SYS[seite];  // Speicher, Firewall, Einstellungen: eigene Seiten (system.js)
+  if(sp && (sysGezeigt!==seite || (sp.alle && Date.now()-sysZeit > sp.alle))){ sysGezeigt = seite; sysZeit = Date.now();
+    try{ await sp.zeigen(liste); }catch(e){ liste.innerHTML = `<header><div><h1>${esc(sp.titel)}</h1></div></header><div class="hinweis" style="margin:0">⛔ ${esc(e.message)}</div>`; } }
+  uhr = setTimeout(takt, (window.HLTAKT||3)*1000); }
 liste.addEventListener('click', async e => {
   const nn = e.target.closest('[data-neu-art]'); if(nn) return window.homelabNeu(nn.dataset.neuArt);
   const an_ = e.target.closest('[data-anzeige]');
@@ -72,7 +77,7 @@ liste.addEventListener('click', async e => {
 });
 document.querySelectorAll('aside a[data-seite]').forEach(a => a.onclick = () => {
   document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an', x===a));
-  const netz_ = a.dataset.seite==='netz'; seite = netz_?null:a.dataset.seite; meldung=''; wahl=null;
+  const netz_ = a.dataset.seite==='netz'; seite = netz_?null:a.dataset.seite; meldung=''; wahl=null; sysGezeigt = null;
   netzseite.hidden = !netz_; liste.hidden = netz_;
   if(netz_){ if(ECHT && !aenderungen().l.length) laden(); anpassen(); } else takt();
 });
