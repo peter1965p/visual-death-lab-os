@@ -67,6 +67,18 @@
       const p = (q.verbindung||'ohne Angabe').split(' · ')[0]; (m.get(p)||m.set(p,[]).get(p)).push(q.name); }
     return [...m].sort((a,b)=>a[0].localeCompare(b[0],'de',{numeric:true}));
   }
+  // Ping-Ergebnis zu einer Adresse als Text (aus der gemeinsamen Ablage der Karte)
+  const pingText = ip => { const p = pr(ip); if(!p) return 'Noch nicht geprüft.';
+    if(!p.ok) return '⛔ Keine Antwort (100 % Paketverlust).';
+    return `✓ Erreichbar${p.avg!=null?` · Ø ${msText(p.avg)} (min ${msText(p.min)}, max ${msText(p.max)})${p.verlust?` · ${p.verlust} % Verlust`:''}`:p.ms!=null?' · '+msText(p.ms):''}`; };
+  const pruefBlock = k => ECHT && k.ip && /^(lan|router):/.test(k.id) ? `<h5>Prüfen</h5><div class="leiste2"><button id="gd-ping">Ping (4×)</button>${k.synthetisch?'<button id="gd-alle">Alle Verbindungen prüfen</button>':''}</div><div class="nur" id="gd-pingerg">${esc(pingText(k.ip))}</div>` : '';
+  function pingKnoepfe(k){
+    const b = detail.querySelector('#gd-ping'), a = detail.querySelector('#gd-alle'), erg = detail.querySelector('#gd-pingerg');
+    if(b) b.onclick = async () => { b.disabled = true; erg.textContent = 'Ping läuft …';
+      try{ const r = await api('ping',{ip:k.ip}); PRUEF[k.ip] = {...r, ms:r.avg, t:Date.now()}; erg.textContent = pingText(k.ip); zeichnen(); }
+      catch(f){ erg.textContent = '⛔ '+f.message; } b.disabled = false; };
+    if(a) a.onclick = () => pruefeAlle();
+  }
   const anschlussZeilen = k => anschluesse(k).map(([p,l])=>zeile(p, l.join(', '))).join('');
   function tippRouter(k){
     const mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch), an = mit.filter(q=>!aus(q)).length, n = netz(k.netz);
@@ -137,9 +149,10 @@
       <div class="abbild">${abbild(k)}</div>
       <div class="tab">${k.modell?`<span>Modell</span><span>${esc(k.modell)}</span>`:''}${k.verbindung?`<span>Anbindung</span><span>${esc(k.verbindung)}${k.gast?' · Gastnetz':''}</span>`:''}${k.system?`<span>System</span><span>${esc(k.system)}</span>`:''}<span>Adresse</span><span>${esc(k.ip||'–')}</span>${k.mac?`<span>MAC</span><span>${esc(k.mac)}</span>`:''}${k.hersteller?`<span>Hersteller</span><span>${esc(k.hersteller)}</span>`:''}${(k.kennungen||[]).length?`<span>Kennungen</span><span>${esc(k.kennungen.join(', '))}</span>`:''}
       <span>Netz</span><span>${esc(n?`${n.name} · ${n.sub}`:'keinem Netz')}</span><span>Hängt an</span><span>${esc(h?`${h} (${k.host_gewiss?'bestätigt':'abgeleitet'})`:(n?n.name+' direkt':'–'))}</span>
-      ${kinder.length?`<span>Trägt</span><span>${esc(kinder.join(', '))}</span>`:''}<span>Status</span><span>${aus(k)?'offline':'online / erreichbar'}</span>${aus(k)&&k.zuletzt?`<span>Zuletzt</span><span>${vorZeit(k.zuletzt)}</span>`:''}</div>${form}`;
+      ${kinder.length?`<span>Trägt</span><span>${esc(kinder.join(', '))}</span>`:''}<span>Status</span><span>${aus(k)?'offline':'online / erreichbar'}</span>${aus(k)&&k.zuletzt?`<span>Zuletzt</span><span>${vorZeit(k.zuletzt)}</span>`:''}</div>${pruefBlock(k)}${form}`;
     detail.style.display = 'block'; detail.dataset.id = id;
     detail.querySelector('#gd-x').onclick = schliessen;
+    pingKnoepfe(k);
     const ok = detail.querySelector('#gd-ok');
     if(ok){
       ok.onclick = () => { const name = detail.querySelector('#gd-name').value.trim(), art = detail.querySelector('#gd-art').value, host = detail.querySelector('#gd-host').value, neu = {};
@@ -164,12 +177,14 @@
       <div class="abbild">${abbild(k)}</div>
       <div class="tab"><span>Netz</span><span>${esc(n?n.sub:'')}</span><span>Hängt an</span><span>Internet · ${esc(INTERNET.art||'')}</span>${k.modell?`<span>Modell</span><span>${esc(k.modell)}</span>`:''}<span>Adresse</span><span>${esc([k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}</span><span>Online</span><span>${an}</span><span>Offline</span><span>${mit.length-an}</span></div>
       <h5>Anschlüsse</h5><div class="tab">${anschluesse(k).map(([p,l])=>`<span>${esc(p)}</span><span>${esc(l.join(', '))}</span>`).join('')}</div>
+      ${pruefBlock(k)}
       <h5>Agenda</h5><div class="agenda">${zeilen||'<div class="nur">Noch keine Geräte gesehen.</div>'}</div>
       <h5>Suche</h5><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="gd-suche" style="width:auto;margin:0"${EIN.suche!==false?' checked':''}> aktiv suchen (ein Ping an jede Adresse im eigenen Netz, höchstens 1× pro Minute)</label>
       <div class="leiste2"><button class="voll" id="gd-neu">Jetzt suchen</button></div>
       <div class="nur">Geräte, die ausgehen, bleiben hier stehen und tauchen automatisch wieder in der Map auf, sobald sie im Netz sind. Nach 90 Tagen ohne Sichtung fallen sie heraus.</div>`;
     detail.style.display = 'block'; detail.dataset.id = id;
     detail.querySelector('#gd-x').onclick = schliessen;
+    pingKnoepfe(k);
     detail.querySelectorAll('[data-vergessen]').forEach(b => b.onclick = e => { e.stopPropagation(); vergessen(b.dataset.vergessen, () => zeigeAgenda(id)); });
     detail.querySelectorAll('[data-gehe]').forEach(r => r.onclick = () => zeigeDetail(r.dataset.gehe));
     detail.querySelector('#gd-suche').onchange = async e => { try{ EIN = await api('einstellungen',{suche:e.target.checked}); sag(e.target.checked?'Aktive Suche an.':'Aktive Suche aus – nur noch passiv.'); }catch(f){ sag('⛔ '+f.message); } };
