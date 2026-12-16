@@ -23,6 +23,7 @@ import dashboard  # noqa: E402
 import einstellungen  # noqa: E402
 import firewall  # noqa: E402
 import lan  # noqa: E402
+import pruefen  # noqa: E402
 import router  # noqa: E402
 import speicher  # noqa: E402
 
@@ -445,6 +446,21 @@ class Lab:
             raise Fehler("Das geht so nicht: " + "; ".join(p["text"] for p in pruef["punkte"] if p["stufe"] == "fehler"))
         return self.auftraege.starten(lambda melden: z.anlegen(a, melden))
 
+    def _bekannte_adressen(self) -> set:
+        st = self.stand()
+        ips = {k["ip"] for k in st["knoten"] if k.get("ip")}
+        for n in st["netze"]:
+            r = n.get("router") or {}
+            ips |= {i for i in [r.get("ip"), *r.get("weitere", [])] if i}
+        return ips
+
+    def ping(self, ip):
+        return pruefen.ping(ip, self._bekannte_adressen())
+
+    def ping_alle(self):
+        ips = self._bekannte_adressen()
+        return pruefen.alle([i for i in ips if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", i)], ips)
+
     def agenda(self, aktion, kennung=None):
         """Agenda der Geräteerkennung: „vergessen“ nimmt ein Gerät heraus, „suchen“ liest sofort neu ein."""
         motor = self.motoren.get("lan")
@@ -546,6 +562,10 @@ def handler(lab: Lab, token: str):
                 if self.path in ("/api/agenda/vergessen", "/api/agenda/suchen"):
                     lab.agenda(self.path.rsplit("/", 1)[1], daten.get("id"))
                     return self._antwort(200, {})
+                if self.path == "/api/ping":
+                    return self._antwort(200, lab.ping(daten.get("ip")))
+                if self.path == "/api/ping/alle":
+                    return self._antwort(200, {"zeit": int(time.time()), "ergebnis": lab.ping_alle()})
                 if self.path == "/api/anzeige":
                     lab.anzeige(str(daten.get("id", "")))
                     return self._antwort(200, {})
