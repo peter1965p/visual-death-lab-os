@@ -246,7 +246,7 @@ function zeichnen(){
   s += '<g id="funken"></g>';
   for(const k of plan.knoten){
     const a=alt(k.id), g=!a||a.netz!==k.netz||a.speicher!==k.speicher||a.nutzt.join()!==k.nutzt.join();
-    s += `<g class="knoten${g?' neuplan':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${k.art}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?k.ip:'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':'var(--fehler)'}"/><circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/></g>`;
+    s += `<g class="knoten${g?' neuplan':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${k.art}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?k.ip:'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':'var(--fehler)'}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
   }
   if(zug?.art==='port'){ const k=jetzt(zug.id); s += `<path class="linie plan" d="M${k.x+B-16} ${k.y+H-15}L${zug.x} ${zug.y}"/>`; }
   welt.innerHTML = s;
@@ -293,8 +293,9 @@ function loslassen(){
     else { const n=NETZE.find(n=>drin(k.x+B/2,k.y+H/2,n,n.b,n.h)); if(!n&&k.netz){ const a=netz(k.netz); k.x=a.x+55; k.y=a.y+90; } }
     const a=alt(k.id); if(a&&a.netz===k.netz) a.x=k.x, a.y=k.y;
     if(a&&k.id.startsWith('lan:')) speichernPos(k.id,k.x,k.y); }
+  else if(zug.art==='port'&&jetzt(zug.id)?.fest){ /* erkannte Geräte haben nichts zum Verbinden */ }
   else if(zug.art==='port'){ const z=zielBei(zug.x,zug.y,zug.id), k=jetzt(zug.id);
-    if(z?.art==='speicher') k.speicher=z.id; else if(z?.art==='netz') setzeNetz(k,z.id), k.x=netz(z.id).x+55, k.y=netz(z.id).y+netz(z.id).h-H-20;
+    if(z?.art==='speicher') k.speicher=z.id; else if(z?.art==='netz'){ const vor=k.netz; setzeNetz(k,z.id); if(k.netz!==vor) k.x=netz(z.id).x+55, k.y=netz(z.id).y+netz(z.id).h-H-20; }
     else if(z?.art==='nutzt'&&!k.nutzt.includes(z.id)&&!jetzt(z.id).nutzt.includes(k.id)) k.nutzt.push(z.id); }
   zug=null; zeichnen();
 }
