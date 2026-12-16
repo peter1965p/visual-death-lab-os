@@ -73,6 +73,8 @@ SYS.einstellungen = {titel:'Einstellungen', async zeigen(el){
    <label>Geräteerkennung<br><small style="color:var(--dim)">Rechner, Drucker und Handys im Heimnetz anzeigen (nur passiv)</small></label>
    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="geraete"${e.geraete?' checked':''}> im Netzplan zeigen</label>
    <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="suche"${e.suche?' checked':''}> aktiv suchen (ein Ping an jede Adresse im eigenen Netz, höchstens 1× pro Minute)</label>
+   <label>Dashboard<br><small style="color:var(--dim)">Anbindung (WLAN/LAN, Mbit/s) und System der Geräte vom Päffgen-Dashboard; die Zugangsdaten bleiben im Container</small></label>
+   <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input name="dash_ssh" value="${(e.dashboard_ssh||'').replace(/[^A-Za-z0-9_.@-]/g,'')}" placeholder="SSH-Name, z. B. pve" style="width:200px"> Container <input name="dash_ct" type="number" min="0" value="${e.dashboard_ct||''}" placeholder="102" style="width:90px"> <small style="color:var(--dim)">leer = aus</small></span>
    <label>Quelle der virtuellen Maschinen<br><small style="color:var(--dim)">${e.libvirt_env?'Die Umgebungsvariable HOMELAB_LIBVIRT ist gesetzt und geht vor.':'System = libvirtd, Benutzer-Sitzung = VMs, die unter deinem Konto laufen'}</small></label>
    <select name="libvirt" style="max-width:360px"${e.libvirt_env?' disabled':''}><option value="qemu:///system"${e.libvirt==='qemu:///system'?' selected':''}>System (qemu:///system)</option><option value="qemu:///session"${e.libvirt==='qemu:///session'?' selected':''}>Benutzer-Sitzung (qemu:///session)</option></select>
    <label>Design</label>
@@ -83,7 +85,7 @@ SYS.einstellungen = {titel:'Einstellungen', async zeigen(el){
   <div class="tafel" style="padding:14px 20px;line-height:1.7"><b>Über</b><br><small style="display:inline">Visual Death HomeLab 0.3 · Geräteerkennung, Netzplan, Übersicht, Speicher & Sicherung, Firewall</small></div>`;
   const f = el.querySelector('#einForm');
   f.onsubmit = async ev => { ev.preventDefault(); const m = el.querySelector('#einMeld'), w = new FormData(f);
-    const neu = {takt:+w.get('takt'), geraete:w.has('geraete'), suche:w.has('suche'), design:w.get('design'), sicherungsordner:String(w.get('ordner')||'').split('\n').map(s=>s.trim()).filter(Boolean)};
+    const neu = {takt:+w.get('takt'), geraete:w.has('geraete'), suche:w.has('suche'), design:w.get('design'), dashboard_ssh:String(w.get('dash_ssh')||'').trim(), dashboard_ct:+(w.get('dash_ct')||0), sicherungsordner:String(w.get('ordner')||'').split('\n').map(s=>s.trim()).filter(Boolean)};
     if(!e.libvirt_env) neu.libvirt = w.get('libvirt');
     try{ const r = ECHT ? await api('einstellungen', neu) : {...DEMO_EIN, ...neu}; anwenden(r); m.style.color='var(--ok)'; m.textContent='Gespeichert.';
       if(ECHT && typeof laden==='function') laden(); }catch(x){ m.style.color='var(--fehler)'; m.textContent='⛔ '+x.message; } };
@@ -93,7 +95,7 @@ SYS.einstellungen = {titel:'Einstellungen', async zeigen(el){
 document.querySelector('#liste').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-sys]'); if(!b) return; const a = b.dataset.sys;
   if(a==='zu-einstellungen') return document.querySelector('aside a[data-seite="einstellungen"]').click();
-  if(a==='ein-standard'){ const f=document.querySelector('#einForm'); f.takt.value=3; f.geraete.checked=true; f.suche.checked=true; f.design.value='dunkel'; f.ordner.value=''; if(!f.libvirt.disabled) f.libvirt.value='qemu:///system'; return; }
+  if(a==='ein-standard'){ const f=document.querySelector('#einForm'); f.takt.value=3; f.geraete.checked=true; f.suche.checked=true; f.design.value='dunkel'; f.ordner.value=''; f.dash_ssh.value=''; f.dash_ct.value=''; if(!f.libvirt.disabled) f.libvirt.value='qemu:///system'; return; }
   if(a==='fw-regeln'){ if(!ECHT){ fwRegeln='Demo: hier stünden die Regeln von ufw.'; return SYS.firewall.zeigen(document.querySelector('#liste')); }
     try{ sag('Passwort wird abgefragt …'); await SYS.firewall.zeigen(document.querySelector('#liste')); fwRegeln = (await api('firewall/regeln',{})).text; sag(''); }catch(x){ sag('⛔ '+x.message); }
     return SYS.firewall.zeigen(document.querySelector('#liste')); }

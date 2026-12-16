@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import anlegen  # noqa: E402
+import dashboard  # noqa: E402
 import einstellungen  # noqa: E402
 import firewall  # noqa: E402
 import lan  # noqa: E402
@@ -296,7 +297,7 @@ class Libvirt:
 
 class Lab:
     def __init__(self, motoren=None, vms=None, container=None):
-        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts), "docker": Docker(), "virt": Libvirt()}
+        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
@@ -562,6 +563,12 @@ def handler(lab: Lab, token: str):
                 self._antwort(400, {"fehler": str(e)})
 
     return H
+
+
+def _dashboard_liste():
+    """Geräteliste des Dashboards, sobald SSH-Name und Container in den Einstellungen stehen; sonst nichts."""
+    e = einstellungen.lesen()
+    return dashboard.lesen(e["dashboard_ssh"], e["dashboard_ct"]) if e["dashboard_ssh"] and e["dashboard_ct"] else []
 
 
 def _versuch(f):

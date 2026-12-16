@@ -29,7 +29,7 @@ RECHNER = {"_workstation._tcp", "_ssh._tcp", "_sftp-ssh._tcp", "_smb._tcp"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-", re.I)
 HANDY = re.compile(r"android|iphone|ipad|galaxy|pixel|oneplus|xiaomi|redmi|huawei|samsung-sm|sm-[a-z]\d", re.I)
 TV = {"_googlecast._tcp", "_androidtvremote2._tcp", "_amzn-wplay._tcp"}
-FERNSEHER = re.compile(r"(^|[-_ ])tv([-_ ]|$)|bravia|chromecast|shield|fire[-_ ]?tv|fernseher|androidtv|smarttv", re.I)
+FERNSEHER = re.compile(r"(^|[-_ ])tv([-_ ]|$)|bravia|chromecast|shield|fire[-_ ]?tv|fernseher|android[-_ ]?tv|smarttv", re.I)
 TXT_FELDER = {"md", "fn", "model", "ty", "am", "product", "usb_mdl", "mdl", "manufacturer"}  # Modell/Anzeigename aus den mDNS-Textfeldern
 # Namen, die nichts über das Gerät sagen
 ALLGEMEIN = re.compile(r"^(android([-_ ]?\d+)?|android[-_ ]?[0-9a-z]{6,}|localhost|unknown|esp[-_]?[0-9a-f]{4,}|fritz|(?=.*\d.*\d.*\d)[a-z0-9]{12,})$|[0-9a-f]{16,}", re.I)
@@ -406,6 +406,14 @@ def agenda_schreiben(datei, daten: dict) -> None:
         pass  # schreibgeschütztes Home: die Agenda gilt dann nur bis zum Beenden
 
 
+def _verbindung(d: dict) -> str:
+    """„WLAN · 72 Mbit/s“ / „LAN 4 · 1000 Mbit/s“ aus einem Dashboard-Eintrag; leer ohne Angabe."""
+    if not d or not d.get("online") or not d.get("art"):
+        return ""
+    ziel = "WLAN" if d["art"] == "802.11" else f"LAN {d['port']}" if d.get("port") else "LAN"
+    return f"{ziel} · {d['speed']} Mbit/s" if d.get("speed") else ziel
+
+
 def geraetemodell() -> str:
     """Modell dieses Rechners aus der Firmware-Tabelle (DMI), z. B. „HP EliteDesk 700 G1 MT“."""
     try:
@@ -425,10 +433,11 @@ class Heimnetz:
     aktionen: tuple = ()
 
     def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
-                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None):
+                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None, dashboard=None):
         self.run = run or lauf
         self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
         self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk, self.fritz = ptr, ssdp, {}, None, {}, fritz
+        self.dashboard, self._dash = dashboard, None  # (Zeit, Daten oder None bei Fehler)
         self.gateway = gateway
         self.tabelle = tabelle
         self.name = name or os.uname().nodename
@@ -461,7 +470,7 @@ class Heimnetz:
             if schl in gesehen or f"lan:{e['ip']}" in vorhanden or not self._im_netz(e["ip"], netz):
                 continue
             aus.append({"id": f"lan:{e['ip']}", "name": e["name"], "art": f"{SYMBOL[e['gruppe']]} {e['gruppe']}", "laeuft": False, "netz": NETZ,
-                        "weitere": [], "ip": e["ip"], "fest": True, "mac": e["mac"], "hersteller": e["hersteller"], "modell": e["modell"], "kennungen": e["kennungen"], "gruppe": e["gruppe"], "zuletzt": e["zuletzt"]})
+                        "weitere": [], "ip": e["ip"], "fest": True, "mac": e["mac"], "hersteller": e["hersteller"], "modell": e["modell"], "kennungen": e["kennungen"], "gruppe": e["gruppe"], "zuletzt": e["zuletzt"], "verbindung": "", "system": "", "gast": False})
         self._bekannt = bekannt
         if self.agenda and json.dumps(bekannt, sort_keys=True) != alt:
             agenda_schreiben(self.agenda, bekannt)
@@ -481,8 +490,22 @@ class Heimnetz:
         self._merk = None
 
     def neu_suchen(self) -> None:
-        self._merk = self._rundruf = self._ssdp_zeit = None
+        self._merk = self._rundruf = self._ssdp_zeit = self._dash = None
         self._ptr_merk = {}
+
+    def _dashboard_lesen(self):
+        """Geräteliste des Dashboards, eine Minute zwischengespeichert; bei Fehler zwei Minuten Ruhe, None = nicht erreichbar/aus."""
+        if not self.dashboard:
+            return None
+        t = self.jetzt()
+        if self._dash and t - self._dash[0] < (60 if self._dash[1] is not None else 120):
+            return self._dash[1]
+        try:
+            daten = self.dashboard() or None
+        except Exception:  # noqa: BLE001 – ohne Dashboard geht es mit den anderen Quellen weiter
+            daten = None
+        self._dash = (t, daten)
+        return daten
 
     def _ssdp_lesen(self, netz) -> dict:
         """UPnP-Beschreibungen (Modellnamen), höchstens einmal pro Minute, nur bei eingeschalteter aktiver Suche."""
@@ -544,12 +567,15 @@ class Heimnetz:
             nach = {n["ip"]: n for n in nachbarn(f_nach.result())}
             namen, druck = mdns(f_mdns.result()), cups(f_cups.result())
             beschr = f_ssdp.result()
+        dash = self._dashboard_lesen()
         router = []
         if self.fritz:
             try:
                 router = self.fritz(tor)
             except Exception:  # noqa: BLE001 – ohne Router-Liste geht es ohne
                 router = []
+        router += [{"name": e["name"], "ip": e["ip"], "mac": e["mac"], "aktiv": e["online"]} for e in (dash or [])]  # Dashboard zuletzt: sein Anzeigename gewinnt
+        d_mac = {e["mac"]: e for e in (dash or [])}
         r_mac = {}
         for h_ in sorted(router, key=lambda h_: h_["aktiv"]):  # aktive Einträge gewinnen vor alten gleicher MAC
             r_mac[h_["mac"]] = h_
@@ -580,16 +606,20 @@ class Heimnetz:
             ich = ip == eigene
             hers = hersteller(mac, self.tabelle) if mac else ""
             b = beschr.get(ip, {})
+            d = d_mac.get(mac, {})
             if ich:
                 echt, modell, kennungen, alle = self.name, geraetemodell(), [], self.name
             else:
                 kand = [druck.get(ip, "")] + ptr.get(ip, []) + [m["host"]] + m["namen"] + [dns.get(ip, "")]
                 echt, modell, kennungen = benennen(kand, m["txt"], b, "" if druck.get(ip) else fh.get("name", ""))
-                alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", "")])
+                if not echt and d.get("system") == "FRITZ!OS":
+                    echt = "FRITZ!Box"  # der Router selbst, auch unter einer zweiten Adresse (gleiche MAC)
+                alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", ""), d.get("system", "")])
             art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), alle, b.get("hersteller") or hers)
             nr = ip.rsplit(".", 1)[-1]
             ersatz = f"TV · {nr}" if art == "TV" else f"{kurz(hers)} · {nr}" if hers else ("Handy · " + nr if mac and zufaellig(mac) else f"Gerät · {nr}")
             karten.append({"id": f"lan:{ip}", "name": echt or ersatz, "modell": modell, "kennungen": kennungen,
+                           "verbindung": _verbindung(d), "system": d.get("system", ""), "gast": d.get("gast", False),
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
                            "mac": mac, "hersteller": b.get("hersteller") or hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
@@ -600,7 +630,11 @@ class Heimnetz:
         verknuepfen(karten, self._vm_macs())
         for k in karten:
             k.pop("_ich", None)
-        return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz)}], karten
+        quellen = [{"name": "Nachbartabelle", "ok": bool(nach)}, {"name": "mDNS", "ok": bool(namen)},
+                   {"name": "Router-Liste", "ok": bool(router) if self.fritz else None},
+                   {"name": "Dashboard", "ok": (dash is not None) if self.dashboard else None},
+                   {"name": "Ping-Rundruf", "ok": True if self._rundruf is not None else None}, {"name": "UPnP", "ok": bool(beschr) if self.ssdp else None}]
+        return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz), "quellen": quellen}], karten
 
     @staticmethod
     def _im_netz(ip, netz) -> bool:
