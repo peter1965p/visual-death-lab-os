@@ -490,3 +490,35 @@ def test_heimnetz_nimmt_anbindung_system_und_fritzbox_aus_dem_dashboard():
     zeit[0] += 121
     h2.lesen()
     assert len(zaehler) == 2
+
+
+# ---------- Modell aus dem, was Gerät und Router selbst verraten ----------
+def test_modell_aus_namen_nur_was_der_name_sagt():
+    assert lan.modell_aus_namen("Handy", "Galaxy A16 5G Galaxy-A16-5G") == ("Samsung", "Samsung Galaxy A16 5G")
+    assert lan.modell_aus_namen("Handy", "A16 von Peter A16-von-Peter") == ("Samsung", "Samsung Galaxy A16")
+    assert lan.modell_aus_namen("Handy", "Pixel 8 Pro") == ("Google", "Google Pixel 8 Pro")
+    assert lan.modell_aus_namen("Handy", "Handy irgendwer") == ("", "")  # nichts erfunden
+    assert lan.modell_aus_namen("TV", "JVC Smart TV Wohnzimmer Android TV") == ("JVC", "")
+    assert lan.modell_aus_namen("Rechner", "Galaxy") == ("", "")
+
+
+def test_fritz_modell_liest_nur_beim_eigenen_router():
+    xml = "<root><device><modelName>FRITZ!Box 6850 LTE</modelName></device></root>"
+    assert lan.fritz_modell("192.168.178.1", lambda tor: xml) == "FRITZ!Box 6850 LTE"
+    assert lan.fritz_modell("8.8.8.8", lambda tor: xml) == "" and lan.fritz_modell("192.168.178.1", lambda tor: "kaputt") == ""
+    assert lan.fritz_modell("192.168.178.1", lambda tor: (_ for _ in ()).throw(OSError("weg"))) == ""
+
+
+def test_heimnetz_setzt_router_und_handymodell():
+    dash = dashboard.pruefen(_json.dumps([{"name": "fritz.box", "ip": "192.168.178.1", "mac": "D4:24:DD:06:22:26", "online": True, "system": "FRITZ!OS"},
+                                          {"name": "Galaxy-A16-5G", "ip": "192.168.178.89", "mac": "46:A6:C8:4C:39:64", "online": True, "art": "802.11", "speed": "58", "system": "Android"}]))
+    run = antworten(neigh="192.168.178.201 dev br0 lladdr d4:24:dd:06:22:26 STALE\n192.168.178.89 dev br0 lladdr 46:a6:c8:4c:39:64 STALE\n", avahi="", lpstat="",
+                    addr="2: br0    inet 192.168.178.86/24\n")
+    aufrufe = []
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: dash, gueltig=0,
+                     routermodell=lambda tor: aufrufe.append(tor) or "FRITZ!Box 6850 LTE")
+    k = {x["ip"]: x for x in h.lesen()[1]}
+    assert k["192.168.178.201"]["modell"] == "FRITZ!Box 6850 LTE" and k["192.168.178.201"]["hersteller"] == "AVM"
+    assert k["192.168.178.89"]["modell"] == "Samsung Galaxy A16 5G" and k["192.168.178.89"]["hersteller"] == "Samsung"
+    h.lesen()
+    assert aufrufe == ["192.168.178.1"]  # zwischengespeichert

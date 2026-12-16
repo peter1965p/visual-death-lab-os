@@ -297,7 +297,7 @@ class Libvirt:
 
 class Lab:
     def __init__(self, motoren=None, vms=None, container=None):
-        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste), "docker": Docker(), "virt": Libvirt()}
+        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste, routermodell=lan.fritz_modell), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()
