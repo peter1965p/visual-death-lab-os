@@ -45,7 +45,7 @@ svg{width:100%;height:100%;display:block}
 .linie.abh{stroke:var(--orange)}
 .linie.plan{stroke:var(--orange);stroke-width:2.4;stroke-dasharray:8 6;animation:lauf .8s linear infinite}
 .linie.host{stroke:var(--orange);stroke-width:1.8}.linie.host.vermutet{stroke-dasharray:3 5;opacity:.8}
-.kb rect{fill:var(--karte);stroke:var(--orange);stroke-width:1}.kb text{fill:var(--orange);font-size:9.5px;pointer-events:none}.kb{pointer-events:none}
+.kb rect{fill:var(--karte);stroke:var(--orange);stroke-width:1}.kb text{fill:var(--orange);font-size:9.5px;pointer-events:none}.kb.an rect{stroke:var(--blau)}.kb.an text{fill:var(--text)}.kb{pointer-events:none}
 .linie.weg{stroke:var(--fehler);stroke-dasharray:2 5;opacity:.85}
 .kabel{fill:none;stroke:var(--blau);stroke-width:1.3;opacity:.55}.rx{fill:var(--ok)}.tx{fill:var(--orange)}.knoten text.rate{font-size:10px}.rate .r{fill:var(--ok)}.rate .t{fill:var(--orange)}
 #funken{pointer-events:none}
@@ -173,7 +173,7 @@ function aenderungen(){
 
 let INTERNET = {art:'Glasfaser', erkannt:'Glasfaser', sicher:true, modell:'Demo-Router', gateway:'10.0.10.1', down:1000, up:500, von_hand:false,
   arten:['Glasfaser','DSL','Kabel','LTE / 5G','T1 / Standleitung','Satellit','Sonstiges']};
-const anschluss = () => `${INTERNET.art}${INTERNET.sicher?'':' ?'}${INTERNET.modell?' · '+INTERNET.modell:''}`.slice(0,30);
+const anschluss = () => `${INTERNET.art}${INTERNET.sicher?'':' ?'}`.slice(0,30);
 function routerZeigen(){
   const i = INTERNET, k = $('#router'), mb = v => v?String(v).replace('.',',')+' MBit/s':'unbekannt';
   k.innerHTML = `<b>🌐 ${esc(i.modell||'Router')}</b><br><span class="i">${esc(i.gateway||'kein Gateway')} · ↓ ${mb(i.down)} · ↑ ${mb(i.up)}</span><br>
@@ -212,6 +212,7 @@ function funken(zeit){
 }
 const PHASE = {};
 const mitte = k => [k.x+B/2, k.y+H/2];
+const kurzV = v => v.replace(/(\d+) Mbit\/s/, (m,z)=>z>=1000 ? (z/1000).toString().replace('.',',')+' Gbit/s' : m);
 function kurve(x1,y1,x2,y2){ const m=(y1+y2)/2; return `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
 function zeichnen(){
   let s = '';
@@ -224,14 +225,15 @@ function zeichnen(){
       const d = von(k,h), x1=h?h.x+B/2:sx, y1=h?h.y+H:sy, mx=(x1+k.x+B/2)/2, my=(y1+k.y)/2;
       s += `<path class="griff" data-e="${esc(k.id)}" data-kante="${anSwitch?'netz':'host'}" d="${d}"/>`;
       s += !anSwitch ? `<path class="linie host${k.host_gewiss?'':' vermutet'}" d="${d}"/><g class="kb"><rect x="${mx-28}" y="${my-9}" width="56" height="18" rx="9"/><text x="${mx}" y="${my+4}" text-anchor="middle">läuft auf</text></g>`
-             : `<path class="kabel${k.laeuft===false?' aus':''}" data-fluss="${k.id}" data-art="kabel" d="${d}"/>`; }
+             : `<path class="kabel${k.laeuft===false?' aus':''}" data-fluss="${k.id}" data-art="kabel" d="${d}"/>`
+               + (k.verbindung&&k.laeuft!==false ? (t=>{ const px=k.x+B/2, py=k.y-20; return `<g class="kb an"><rect x="${px-t.length*3.1-8}" y="${py-9}" width="${t.length*6.2+16}" height="18" rx="9"/><text x="${px}" y="${py+4}" text-anchor="middle">${esc(t)}</text></g>`; })(kurzV(k.verbindung)) : ''); }
   }
   const linie = (d,kl,art,von,zu,fl) => s += `<g>${art?`<path class="griff" d="${d}" data-art="${art}" data-von="${von}" data-zu="${zu}"/>`:''}<path class="linie ${kl}" d="${d}"${fl?` data-fluss="${fl}" data-art="${art||'alt'}${zu||''}"`:''}/></g>`;
   for(const n of NETZE){ const [sx,sy]=schalter(n); s+=`<path class="kabel" data-fluss="netz:${n.id}" data-art="router" d="M${ROUTER.x+B/2} ${ROUTER.y+56}C${ROUTER.x+B/2} ${sy-50} ${sx} ${ROUTER.y+80} ${sx} ${sy}"/><circle cx="${sx}" cy="${sy}" r="5" fill="var(--blau)"/>`; }
   for(const k of plan.knoten){ const a=alt(k.id);
     if(a&&a.netz){ const bleibt=a.netz===k.netz; if(bleibt) s+=`<path class="kabel" data-fluss="${k.id}" data-art="kabel" d="${kabelweg(k,netz(a.netz))}"/>`; }
     }
-  s+=`<g class="speicher"><rect x="${ROUTER.x}" y="${ROUTER.y}" width="${B}" height="56"/><text x="${ROUTER.x+14}" y="${ROUTER.y+23}" font-weight="700" font-size="12.5">🌐 Router · Internet</text><text class="dim" x="${ROUTER.x+14}" y="${ROUTER.y+43}">${esc(anschluss())}</text></g>`;
+  s+=`<g class="speicher"><rect x="${ROUTER.x}" y="${ROUTER.y}" width="${B}" height="56"/><text x="${ROUTER.x+14}" y="${ROUTER.y+23}" font-weight="700" font-size="12.5">🌐 Internet</text><text class="dim" x="${ROUTER.x+14}" y="${ROUTER.y+43}">${esc(anschluss())}</text></g>`;
   for(const k of plan.knoten){
     const a = alt(k.id);
     if(k.speicher){ const p=speicher(k.speicher); linie(kurve(k.x+B/2,k.y+H,p.x+B/2,p.y), a&&a.speicher===k.speicher?'':'plan','speicher',k.id,k.speicher, a&&a.speicher===k.speicher?k.id:null); }
@@ -294,7 +296,7 @@ function loslassen(){
   if(zug.art==='karte'){ const k=jetzt(zug.id); if(zug.ziel) setzeNetz(k,zug.ziel);
     else { const n=NETZE.find(n=>drin(k.x+B/2,k.y+H/2,n,n.b,n.h)); if(!n&&k.netz){ const a=netz(k.netz); k.x=a.x+55; k.y=a.y+90; } }
     const a=alt(k.id); if(a&&a.netz===k.netz) a.x=k.x, a.y=k.y;
-    if(a&&/^(lan|switch):/.test(k.id)) speichernPos(k.id,k.x,k.y); }
+    if(a&&/^(lan|router):/.test(k.id)) speichernPos(k.id,k.x,k.y); }
   else if(zug.art==='port'&&jetzt(zug.id)?.fest){ /* erkannte Geräte haben nichts zum Verbinden */ }
   else if(zug.art==='port'){ const z=zielBei(zug.x,zug.y,zug.id), k=jetzt(zug.id);
     if(z?.art==='speicher') k.speicher=z.id; else if(z?.art==='netz'){ const vor=k.netz; setzeNetz(k,z.id); if(k.netz!==vor) k.x=netz(z.id).x+55, k.y=netz(z.id).y+netz(z.id).h-H-20; }
@@ -323,21 +325,21 @@ async function api(weg, daten){
   const r = await fetch('/api/'+weg, {method:daten?'POST':'GET', headers:{'X-HomeLab-Token':TOKEN,'Content-Type':'application/json'}, body:daten?JSON.stringify(daten):undefined});
   const a = await r.json(); if(!r.ok) throw new Error(a.fehler||r.status); return a;
 }
-const REIHE=['Switch','Rechner','Drucker','TV','VM','Docker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
+const REIHE=['Router','Rechner','Drucker','TV','VM','Docker','Handy','Gerät'], GNAME={Rechner:'Rechner',VM:'Virtuelle Maschinen',Docker:'Container',Drucker:'Drucker',Handy:'Handys','Gerät':'Weitere Geräte'};
 function baum(drin, x0){
   const ids = new Set(drin.map(k=>k.id)), kinder = {'':[]}, W = B+30, breite = {}, pos = {}, sw = drin.find(k=>k.synthetisch);
   const rang = k => { const i = REIHE.indexOf(gruppeVon(k)); return i<0?9:i; };
   for(const k of drin){ const h = ids.has(k.host)&&k.host!==k.id ? k.host : (sw&&k!==sw ? sw.id : ''); (kinder[h]=kinder[h]||[]).push(k); }
   for(const h in kinder) kinder[h].sort((p,q)=>rang(p)-rang(q));
-  const blatt = k => !(kinder[k.id]||[]).length, spalten = n => Math.min(4, n);
+  const blatt = k => !(kinder[k.id]||[]).length, spalten = (n,k) => Math.min(sw&&k.id===sw.id ? 9 : 4, n);  // am Router eine breite Reihe, damit keine Leitung durch andere Karten läuft
   const mass = (k,t=0) => { const ks = t>8 ? [] : (kinder[k.id]||[]);
-    return breite[k.id] = Math.max(W, ks.filter(c=>!blatt(c)).reduce((sum,c)=>sum+mass(c,t+1),0) + (ks.some(blatt) ? spalten(ks.filter(blatt).length)*W : 0)); };
+    return breite[k.id] = Math.max(W, ks.filter(c=>!blatt(c)).reduce((sum,c)=>sum+mass(c,t+1),0) + (ks.some(blatt) ? spalten(ks.filter(blatt).length,k)*W : 0)); };
   let cx = 0, tief = 0;
   // Zweige nebeneinander, alle Blätter (Geräte ohne eigene Gäste) in einem Raster mit höchstens 4 Spalten daneben bzw. darunter
   const platz = (k,links,d) => { pos[k.id]={x:x0+links+(breite[k.id]-B)/2, y:150+d*140}; tief=Math.max(tief,d); if(d>=8) return;
     const ks = kinder[k.id]||[], bs = ks.filter(c=>!blatt(c)), ls = ks.filter(blatt); let l = links;
     for(const c of bs){ platz(c,l,d+1); l+=breite[c.id]; }
-    const sp = spalten(ls.length);
+    const sp = spalten(ls.length,k);
     ls.forEach((c,i)=>{ const r = d+1+Math.floor(i/sp); pos[c.id]={x:x0+l+(i%sp)*W+(W-B)/2, y:150+r*140}; tief=Math.max(tief,r); }); };
   for(const w of kinder['']){ mass(w); platz(w,cx,0); cx+=breite[w.id]; }
   return {pos, b:Math.max(320,cx-30), h:150+tief*140+H+40};
@@ -350,7 +352,8 @@ async function laden(){
   const s = await api('stand');
   if(ECHT){ try{ EIN = await api('einstellungen'); }catch(e){ EIN = {positionen:{},geraeteinfo:{}}; } }
   for(const n of s.netze.filter(n=>n.id.startsWith('lan:'))){ const mit = s.knoten.filter(k=>k.netz===n.id&&!k.synthetisch), an = mit.filter(k=>k.laeuft!==false).length;
-    s.knoten.push({id:'switch:'+n.id, name:'Switch · '+n.name, art:'⇄ Switch', gruppe:'Switch', ip:'', info:`${an} online · ${mit.length-an} offline`, netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
+    const r = n.router || {};   // der echte Router (Gateway) – Wurzel des Heimnetzes, kein erfundener Switch
+    s.knoten.push({id:'router:'+n.id, name:r.modell||'Router', art:'⇄ Router', gruppe:'Router', ip:r.ip||'', modell:r.modell||'', hersteller:r.hersteller||'', weitere_ip:r.weitere||[], info:`${an} online · ${mit.length-an} offline`, netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
   for(const k of s.knoten){ const o = EIN.geraeteinfo?.[k.id]; if(!o) continue;   // eigene Namen, Arten und Zuordnungen
     k.name_auto = k.name; k.art_auto = k.art; k.host_auto = k.host; k.hat_ueber = true;
     if(o.name) k.name = o.name;
@@ -371,7 +374,7 @@ async function laden(){
   stand = {knoten: s.knoten.map(k=>{
     const p = k.netz && pos[k.id] ? pos[k.id] : {x:20+(ohne.indexOf(k)%5)*(B+30), y:hoch+60+Math.floor(ohne.indexOf(k)/5)*110};
     return {...k, speicher:null, nutzt:[], ...p}; })};
-  for(const k of stand.knoten){ const p = /^(lan|switch):/.test(k.id) && EIN.positionen?.[k.id]; if(p){ k.x = p[0]; k.y = p[1]; hoch = Math.max(hoch, p[1]+H-130); x = Math.max(x, p[0]+B+60); } }
+  for(const k of stand.knoten){ const p = /^(lan|router):/.test(k.id) && EIN.positionen?.[k.id]; if(p){ k.x = p[0]; k.y = p[1]; hoch = Math.max(hoch, p[1]+H-130); x = Math.max(x, p[0]+B+60); } }
   SPEICHER = []; BREITE = Math.max(900,x); HOEHE = 130+hoch+(ohne.length?60+Math.ceil(ohne.length/5)*110:40); ROUTER.x = BREITE/2-B/2;
   plan = kopie(stand); verlauf = Array(s.rueckgaengig).fill(null);
   sag(s.hinweise.length ? s.hinweise.join(' · ') : `${s.knoten.length} Karten in ${s.netze.length} Netzen`);
