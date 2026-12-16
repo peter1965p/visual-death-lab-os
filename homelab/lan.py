@@ -7,7 +7,10 @@ Die Karten sind fest (nicht umsteckbar)."""
 import ipaddress
 import json
 import os
+import random
 import re
+import socket
+import struct
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +28,13 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-", re.I)
 HANDY = re.compile(r"android|iphone|ipad|galaxy|pixel|oneplus|xiaomi|redmi|huawei|samsung-sm|sm-[a-z]\d", re.I)
 TV = {"_googlecast._tcp", "_androidtvremote2._tcp", "_amzn-wplay._tcp"}
 FERNSEHER = re.compile(r"(^|[-_ ])tv([-_ ]|$)|bravia|chromecast|shield|fire[-_ ]?tv|fernseher|androidtv|smarttv", re.I)
+TXT_FELDER = {"md", "fn", "model", "ty", "am", "product", "usb_mdl", "mdl", "manufacturer"}  # Modell/Anzeigename aus den mDNS-Textfeldern
+# Namen, die nichts über das Gerät sagen
+ALLGEMEIN = re.compile(r"^(android([-_ ]?\d+)?|android[-_ ]?[0-9a-z]{6,}|localhost|unknown|esp[-_]?[0-9a-f]{4,}|[a-z0-9]{12,}=*)$|[0-9a-f]{16,}", re.I)
+# Namen, die ein Modell oder einen Gerätetyp verraten
+MODELL = re.compile(r"galaxy|pixel|iphone|ipad|\bsm[-_ ]?[a-z]\d|redmi|xiaomi|oneplus|huawei|bravia|smart[-_ ]?tv|chromecast|shield|fire[-_ ]?tv|webos|samsung|jvc|philips|sony|roku|apple[-_ ]?tv|macbook|thinkpad|playstation|xbox|echo|alexa|repeater|fritz", re.I)
+RECHNERNAME = re.compile(r"(^|[-_ ])(pc|desktop|laptop|notebook|server|host|tower|nuc|lab|mac|win\d*|windows)([-_ ]|$)|book|cachyos|arch|ubuntu|debian|fedora|manjaro|linux|proxmox|workstation|thinkpad|elitedesk|optiplex|imac", re.I)
+RECHNERHERSTELLER = re.compile(r"\b(hp inc|dell|lenovo|intel|asustek|asrock|giga-?byte|micro-star|acer|apple|supermicro|fujitsu|beelink|minisforum)", re.I)
 SYMBOL = {"Rechner": "🖥", "Drucker": "🖨", "TV": "📺", "VM": "▣", "Handy": "📱", "Gerät": "◈"}
 
 
@@ -63,7 +73,10 @@ def mdns(text: str) -> dict[str, dict]:
         f = z.split(";")
         if len(f) < 8 or f[0] != "=" or f[2] != "IPv4":
             continue
-        g = geraete.setdefault(f[7], {"host": "", "namen": [], "dienste": set()})
+        g = geraete.setdefault(f[7], {"host": "", "namen": [], "dienste": set(), "txt": {}})
+        for schl, wert in re.findall(r'"([^"=]+)=([^"]*)"', ";".join(f[9:])):
+            if schl.lower() in TXT_FELDER and wert and schl.lower() not in g["txt"]:
+                g["txt"][schl.lower()] = wert
         host = entmaskieren(f[6]).removesuffix(".local")
         g["host"] = g["host"] or host
         g["dienste"].add(f[4])
@@ -112,7 +125,7 @@ def kurz(name: str) -> str:
     return wort.strip(".")
 
 
-def bestimmen(mac, dienste, drucker_name, name="") -> str:
+def bestimmen(mac, dienste, drucker_name, name="", hersteller="") -> str:
     if drucker_name or dienste & DRUCKER:
         return "Drucker"
     if mac and any(mac.startswith(v) for v in ("52:54:00", "bc:24:11", "02:42:ac")):
@@ -121,7 +134,7 @@ def bestimmen(mac, dienste, drucker_name, name="") -> str:
         return "TV"
     if HANDY.search(name) or (mac and zufaellig(mac) and not dienste & RECHNER):
         return "Handy"
-    if dienste & RECHNER or name:
+    if dienste & RECHNER or RECHNERNAME.search(name) or RECHNERHERSTELLER.search(hersteller):
         return "Rechner"
     return "Gerät"
 
@@ -164,6 +177,149 @@ def verknuepfen(karten: list[dict], vm_macs: dict) -> None:
                 k["host"], k["host_gewiss"] = proxmox[0], False
 
 
+def _dnsname(paket: bytes, pos: int):
+    teile, sprung, ende = [], 0, None
+    while True:
+        if pos >= len(paket) or sprung > 20:
+            raise ValueError("kaputte DNS-Antwort")
+        n = paket[pos]
+        if n == 0:
+            return ".".join(teile), (ende if ende is not None else pos + 1)
+        if n & 0xC0 == 0xC0:
+            if ende is None:
+                ende = pos + 2
+            pos, sprung = ((n & 0x3F) << 8) | paket[pos + 1], sprung + 1
+            continue
+        teile.append(paket[pos + 1:pos + 1 + n].decode("utf-8", "replace"))
+        pos += 1 + n
+
+
+def ptr_namen(ip: str, server: str, zeit: float = 1.2, versuche: int = 2, port: int = 53) -> list[str]:
+    """Alle Namen, die der Router (FRITZ!Box) für eine Adresse kennt – er merkt sich die Gerätenamen aus dem DHCP,
+    z. B. „Galaxy-A16-5G“. Eigene kleine DNS-Abfrage, damit kein Zusatzprogramm nötig ist."""
+    try:
+        ipaddress.IPv4Address(ip), ipaddress.IPv4Address(server)
+    except ValueError:
+        return []
+    frage = ".".join(reversed(ip.split("."))) + ".in-addr.arpa"
+    kennung = random.randrange(65536)
+    paket = struct.pack(">HHHHHH", kennung, 0x0100, 1, 0, 0, 0) + b"".join(bytes([len(t)]) + t.encode() for t in frage.split(".")) + b"\x00" + struct.pack(">HH", 12, 1)
+    for _ in range(versuche):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as so:
+            so.settimeout(zeit)
+            try:
+                so.sendto(paket, (server, port))
+                antwort = so.recv(4096)
+            except OSError:
+                continue
+        try:
+            kopf = struct.unpack(">HHHHHH", antwort[:12])
+            if kopf[0] != kennung or kopf[1] & 0xF:
+                return []
+            pos = 12
+            for _ in range(kopf[2]):
+                pos = _dnsname(antwort, pos)[1] + 4
+            namen = []
+            for _ in range(kopf[3]):
+                _, pos = _dnsname(antwort, pos)
+                art, _, _, laenge = struct.unpack(">HHIH", antwort[pos:pos + 10])
+                if art == 12:
+                    n = _dnsname(antwort, pos + 10)[0]
+                    if n and n not in namen:
+                        namen.append(n)
+                pos += 10 + laenge
+            return namen
+        except (ValueError, struct.error, IndexError):
+            return []
+    return []
+
+
+def ssdp_suche(netz, zeit: float = 2.0, holen=None) -> dict[str, dict]:
+    """UPnP/SSDP: Geräte im Netz antworten auf einen Rundruf mit der Adresse ihrer Beschreibung (Name, Modell,
+    Hersteller). Es wird nur die Beschreibung genau des antwortenden Geräts abgeholt (gleiche Adresse, http, höchstens 64 KB)."""
+    anfrage = 'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: upnp:rootdevice\r\n\r\n'
+    orte: dict[str, str] = {}
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as so:
+            so.settimeout(0.4)
+            so.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+            so.sendto(anfrage.encode(), ("239.255.255.250", 1900))
+            ende = time.monotonic() + zeit
+            while time.monotonic() < ende:
+                try:
+                    daten, (quelle, _) = so.recvfrom(4096)
+                except socket.timeout:
+                    continue
+                m = re.search(r"^location:\s*(\S+)", daten.decode("latin-1"), re.I | re.M)
+                if m and quelle not in orte and ipaddress.ip_address(quelle) in netz:
+                    orte[quelle] = m.group(1)
+    except OSError:
+        return {}
+
+    def abholen(ip, url):
+        m = re.match(r"^http://([0-9.]+)(?::(\d{1,5}))?(/\S*)?$", url)
+        if not m or m.group(1) != ip:
+            return None  # nur die Beschreibung des antwortenden Geräts, keine fremden Ziele
+        try:
+            text = (holen or _http_holen)(ip, int(m.group(2) or 80), m.group(3) or "/")
+        except Exception:  # noqa: BLE001
+            return None
+        def feld(t):
+            g = re.search(rf"<{t}>\s*([^<]{{1,80}}?)\s*</{t}>", text)
+            return g.group(1) if g else ""
+        return {"name": feld("friendlyName"), "modell": feld("modelName"), "hersteller": feld("manufacturer")}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        erg = dict(zip(orte, pool.map(lambda kv: abholen(*kv), orte.items())))
+    return {ip: d for ip, d in erg.items() if d and (d["name"] or d["modell"])}
+
+
+def _http_holen(ip: str, port: int, pfad: str) -> str:
+    with socket.create_connection((ip, port), timeout=1.5) as so:
+        so.settimeout(1.5)
+        so.sendall(f"GET {pfad} HTTP/1.0\r\nHost: {ip}\r\nConnection: close\r\n\r\n".encode())
+        teile, gesamt = [], 0
+        while gesamt < 65536:
+            d = so.recv(8192)
+            if not d:
+                break
+            teile.append(d)
+            gesamt += len(d)
+    return b"".join(teile).decode("utf-8", "replace")
+
+
+def ohne_domain(n: str) -> str:
+    """„Galaxy-A16-5G.fritz.box“ → „Galaxy-A16-5G“; Adressen und Namen mit Leerzeichen bleiben."""
+    return n if re.fullmatch(r"[0-9.]+", n) or " " in n or "." not in n else n.split(".")[0]
+
+
+def schoen(n: str) -> str:
+    """„Galaxy-A16-5G.fritz.box“ → „Galaxy A16 5G“; ein angehängtes „von <Name>“ fällt weg."""
+    n = re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", ohne_domain(n))).strip()
+    return re.sub(r"\s+(von|vom)\s+.*$", "", n, flags=re.I)
+
+
+def benennen(kandidaten: list[str], txt: dict | None = None, beschreibung: dict | None = None) -> tuple[str, str, list[str]]:
+    """Wählt aus allen Namen, die ein Gerät im Netz trägt, einen Anzeigenamen und ein Modell.
+    Rückgabe: (Name, Modell, alle brauchbaren Kennungen). Leerer Name = nichts Brauchbares (Rückfall auf Hersteller · Nummer)."""
+    txt, beschreibung = txt or {}, beschreibung or {}
+    alle = []
+    for n in kandidaten:
+        n = (n or "").strip()
+        n = ohne_domain(n)
+        if n and n not in alle:
+            alle.append(n)
+    brauchbar = [n for n in alle if not ALLGEMEIN.search(n)]
+    freundlich = txt.get("fn") or beschreibung.get("name") or ""
+    name = freundlich or next((n for n in brauchbar if MODELL.search(n)), "") or (brauchbar[0] if brauchbar else "")
+    modell_txt = txt.get("md") or txt.get("model") or txt.get("ty") or beschreibung.get("modell") or txt.get("product") or txt.get("usb_mdl") or ""
+    modell = next((n for n in brauchbar if MODELL.search(n) and n != name), "") if not modell_txt else modell_txt
+    if not modell and name and MODELL.search(name) and not freundlich:
+        modell = ""  # der Name ist selbst das Modell – nicht doppelt anzeigen
+    name, modell = schoen(name) if name and not freundlich else name, schoen(modell) if modell and "." not in modell and " " not in modell else modell
+    kennungen = [n for n in alle if n not in (name,)][:8]
+    return name, ("" if modell == name else modell), kennungen
+
+
 def rundruf(netz, run, ausser=()) -> None:
     """Ein Ping an jede Adresse des eigenen kleinen Netzes. Es zählt nicht die Antwort, sondern dass der Rechner dabei
     per ARP nach dem Gerät fragt und es danach in der Nachbartabelle steht – auch wenn es Pings verwirft."""
@@ -189,7 +345,7 @@ def agenda_lesen(datei) -> dict:
         try:
             ipaddress.ip_address(e["ip"])
             ok[str(k)] = {"ip": e["ip"], "mac": str(e.get("mac", "")), "name": str(e["name"])[:60], "gruppe": e["gruppe"] if e["gruppe"] in SYMBOL else "Gerät",
-                          "hersteller": str(e.get("hersteller", ""))[:60], "zuerst": int(e["zuerst"]), "zuletzt": int(e["zuletzt"])}
+                          "hersteller": str(e.get("hersteller", ""))[:60], "modell": str(e.get("modell", ""))[:60], "kennungen": [str(x)[:80] for x in e.get("kennungen", [])][:8] if isinstance(e.get("kennungen", []), list) else [], "zuerst": int(e["zuerst"]), "zuletzt": int(e["zuletzt"])}
         except (KeyError, ValueError, TypeError):
             continue
     return ok
@@ -207,6 +363,15 @@ def agenda_schreiben(datei, daten: dict) -> None:
         pass  # schreibgeschütztes Home: die Agenda gilt dann nur bis zum Beenden
 
 
+def geraetemodell() -> str:
+    """Modell dieses Rechners aus der Firmware-Tabelle (DMI), z. B. „HP EliteDesk 700 G1 MT“."""
+    try:
+        t = Path("/sys/class/dmi/id/product_name").read_text().strip()
+        return "" if t.lower() in ("", "to be filled by o.e.m.", "system product name", "default string") else t[:60]
+    except OSError:
+        return ""
+
+
 def sortiert(k: dict):
     rang = {"Rechner": 1, "Drucker": 2, "TV": 3, "VM": 4, "Handy": 5, "Gerät": 6}
     return (not k["ich"], rang.get(k["art"], 9), ipaddress.ip_address(k["ip"]))
@@ -217,9 +382,10 @@ class Heimnetz:
     aktionen: tuple = ()
 
     def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
-                 suche=False, agenda=None, uhr=time.time):
+                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None):
         self.run = run or lauf
         self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
+        self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk = ptr, ssdp, {}, None, {}
         self.gateway = gateway
         self.tabelle = tabelle
         self.name = name or os.uname().nodename
@@ -242,7 +408,7 @@ class Heimnetz:
             gesehen.add(schl)
             e = bekannt.get(schl)
             k["zuletzt"] = jetzt
-            bekannt[schl] = {"ip": k["ip"], "mac": k["mac"], "name": k["name"], "gruppe": k["gruppe"], "hersteller": k["hersteller"],
+            bekannt[schl] = {"ip": k["ip"], "mac": k["mac"], "name": k["name"], "gruppe": k["gruppe"], "hersteller": k["hersteller"], "modell": k["modell"], "kennungen": k["kennungen"],
                              "zuerst": e["zuerst"] if e else jetzt, "zuletzt": e["zuletzt"] if e and jetzt - e["zuletzt"] < 300 and e["ip"] == k["ip"] and e["name"] == k["name"] else jetzt}
         for schl in [s for s, e in bekannt.items() if s not in gesehen and jetzt - e["zuletzt"] > VERGESSEN_NACH]:
             del bekannt[schl]
@@ -252,7 +418,7 @@ class Heimnetz:
             if schl in gesehen or f"lan:{e['ip']}" in vorhanden or not self._im_netz(e["ip"], netz):
                 continue
             aus.append({"id": f"lan:{e['ip']}", "name": e["name"], "art": f"{SYMBOL[e['gruppe']]} {e['gruppe']}", "laeuft": False, "netz": NETZ,
-                        "weitere": [], "ip": e["ip"], "fest": True, "mac": e["mac"], "hersteller": e["hersteller"], "gruppe": e["gruppe"], "zuletzt": e["zuletzt"]})
+                        "weitere": [], "ip": e["ip"], "fest": True, "mac": e["mac"], "hersteller": e["hersteller"], "modell": e["modell"], "kennungen": e["kennungen"], "gruppe": e["gruppe"], "zuletzt": e["zuletzt"]})
         self._bekannt = bekannt
         if self.agenda and json.dumps(bekannt, sort_keys=True) != alt:
             agenda_schreiben(self.agenda, bekannt)
@@ -272,7 +438,20 @@ class Heimnetz:
         self._merk = None
 
     def neu_suchen(self) -> None:
-        self._merk = self._rundruf = None
+        self._merk = self._rundruf = self._ssdp_zeit = None
+        self._ptr_merk = {}
+
+    def _ssdp_lesen(self, netz) -> dict:
+        """UPnP-Beschreibungen (Modellnamen), höchstens einmal pro Minute, nur bei eingeschalteter aktiver Suche."""
+        if not self.ssdp or not (self.suche() if callable(self.suche) else self.suche):
+            return self._ssdp_daten
+        if self._ssdp_zeit is None or self.jetzt() - self._ssdp_zeit >= 60:
+            try:
+                self._ssdp_daten = self.ssdp(netz)
+            except Exception:  # noqa: BLE001
+                pass
+            self._ssdp_zeit = self.jetzt()
+        return self._ssdp_daten
 
     def _vm_macs(self) -> dict:
         """MACs lokaler libvirt-VMs (eingestellte Quelle, Benutzer-Sitzung und System); ohne libvirt leer."""
@@ -314,21 +493,31 @@ class Heimnetz:
         if (self.suche() if callable(self.suche) else self.suche) and (self._rundruf is None or self.jetzt() - self._rundruf >= 60):
             rundruf(netz, self._versuch, ausser=(tor,))  # höchstens einmal pro Minute
             self._rundruf = self.jetzt()
-        with ThreadPoolExecutor(max_workers=3) as pool:  # die drei Abfragen laufen gleichzeitig
+        with ThreadPoolExecutor(max_workers=4) as pool:  # die Abfragen laufen gleichzeitig
+            f_ssdp = pool.submit(self._ssdp_lesen, netz)
             f_nach = pool.submit(self._versuch, "ip", "-4", "neigh")
             f_mdns = pool.submit(self._versuch, "avahi-browse", "-a", "-t", "-r", "-p", "-k")
             f_cups = pool.submit(self._versuch, "lpstat", "-v")
             nach = {n["ip"]: n for n in nachbarn(f_nach.result())}
             namen, druck = mdns(f_mdns.result()), cups(f_cups.result())
+            beschr = f_ssdp.result()
         adressen = set(nach) | set(namen) | set(druck)
         if eigene:
             adressen.add(eigene)
         adressen.discard(tor)  # der Router steht oben im Plan
         adressen = [ip for ip in adressen if self._im_netz(ip, netz)]
-        leer = {"host": "", "namen": [], "dienste": set()}
-        ohne_namen = [ip for ip in adressen if ip != eigene and not druck.get(ip) and not namen.get(ip, leer)["host"]
+        leer = {"host": "", "namen": [], "dienste": set(), "txt": {}}
+        ptr = {}
+        if self.ptr and tor:  # alle Namen, die der Router für ein Gerät kennt (DHCP-Hostnamen)
+            jetzt = self.jetzt()
+            offen = [ip for ip in adressen if ip not in self._ptr_merk or jetzt - self._ptr_merk[ip][0] > (600 if self._ptr_merk[ip][1] else 120)]
+            with ThreadPoolExecutor(max_workers=16) as pool:  # nur neue oder abgelaufene Adressen; Namen ändern sich selten
+                for ip, namen_ in zip(offen, pool.map(lambda ip: self.ptr(ip, tor), offen)):
+                    self._ptr_merk[ip] = (jetzt, namen_)
+            ptr = {ip: self._ptr_merk[ip][1] for ip in adressen if ip in self._ptr_merk}
+        ohne_namen = [ip for ip in adressen if ip != eigene and not ptr.get(ip) and not druck.get(ip) and not namen.get(ip, leer)["host"]
                       and not namen.get(ip, leer)["namen"]]
-        with ThreadPoolExecutor(max_workers=8) as pool:  # DNS-Rückfrage nur für Geräte ohne mDNS-Namen
+        with ThreadPoolExecutor(max_workers=8) as pool:  # System-DNS nur für Geräte, die sonst keinen Namen haben
             dns = dict(zip(ohne_namen, pool.map(self._rueckwaerts, ohne_namen)))
         karten = []
         for ip in adressen:
@@ -336,15 +525,20 @@ class Heimnetz:
             mac = n.get("mac", "")
             ich = ip == eigene
             hers = hersteller(mac, self.tabelle) if mac else ""
-            echt = self.name if ich else (druck.get(ip) or m["host"] or (m["namen"][0] if m["namen"] else "") or dns.get(ip, ""))
-            if UUID.match(echt or "") or re.search(r"[0-9a-f]{16,}", echt or ""):
-                echt = ""  # kryptische Kennung statt eines Namens
-            art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), echt)
-            ersatz = f"TV · {ip.rsplit('.', 1)[-1]}" if art == "TV" else f"{kurz(hers)} · {ip.rsplit('.', 1)[-1]}" if hers else (f"{art} · {ip.rsplit('.', 1)[-1]}" if art == "TV" else "Handy · " + ip.rsplit(".", 1)[-1] if mac and zufaellig(mac) else f"Gerät · {ip.rsplit('.', 1)[-1]}")
-            karten.append({"id": f"lan:{ip}", "name": echt or ersatz,
+            b = beschr.get(ip, {})
+            if ich:
+                echt, modell, kennungen, alle = self.name, geraetemodell(), [], self.name
+            else:
+                kand = [druck.get(ip, "")] + ptr.get(ip, []) + [m["host"]] + m["namen"] + [dns.get(ip, "")]
+                echt, modell, kennungen = benennen(kand, m["txt"], b)
+                alle = " ".join([echt, modell, *kennungen, m["txt"].get("md", ""), b.get("modell", ""), b.get("name", "")])
+            art = "Rechner" if ich else bestimmen(mac, m["dienste"], druck.get(ip, ""), alle, b.get("hersteller") or hers)
+            nr = ip.rsplit(".", 1)[-1]
+            ersatz = f"TV · {nr}" if art == "TV" else f"{kurz(hers)} · {nr}" if hers else ("Handy · " + nr if mac and zufaellig(mac) else f"Gerät · {nr}")
+            karten.append({"id": f"lan:{ip}", "name": echt or ersatz, "modell": modell, "kennungen": kennungen,
                            "art": f"{SYMBOL[art]} {'Dieser Rechner' if ich else art}",
                            "laeuft": True, "netz": NETZ, "weitere": [], "ip": ip, "fest": True,
-                           "mac": mac, "hersteller": hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
+                           "mac": mac, "hersteller": b.get("hersteller") or hers, "gruppe": art, "ich": ich, "_ich": ich, "_art": art})
         karten.sort(key=lambda k: sortiert({**k, "art": k["_art"]}))
         for k in karten:
             k.pop("ich"), k.pop("_art")

@@ -72,7 +72,10 @@ def test_einstufung():
     assert lan.bestimmen("bc:24:11:9d:22:4a", set(), "", "dns") == "VM"
     assert lan.bestimmen("a6:97:f7:76:2c:50", set(), "") == "Handy"
     assert lan.bestimmen("00:e0:4c:b8:36:ef", set(), "", "Android_J6880") == "Handy"
-    assert lan.bestimmen("e8:d8:d1:ba:fd:f8", set(), "", "itlab") == "Rechner"
+    assert lan.bestimmen("e8:d8:d1:ba:fd:f8", set(), "", "cachyos-x8664") == "Rechner"
+    assert lan.bestimmen("e8:d8:d1:ba:fd:f8", {"_workstation._tcp"}, "", "itlab") == "Rechner"
+    assert lan.bestimmen("e8:d8:d1:ba:fd:f8", set(), "", "itlab", "HP Inc.") == "Rechner"  # Hersteller von Rechnern
+    assert lan.bestimmen("e8:d8:d1:ba:fd:f8", set(), "", "Steckdose-Flur") == "Gerät"  # ein Name allein macht noch keinen Rechner
     assert lan.bestimmen("e8:d8:d1:ba:fd:f8", set(), "") == "Gerät"
 
 
@@ -251,4 +254,106 @@ def test_tv_mit_kryptischem_namen_heisst_tv_nummer():
     mdns = ("=;br0;IPv4;Wohnzimmer;_googlecast._tcp;local;Android_c8d59a67729b413b9e19f8cd910b2a77.local;192.168.178.64;8009;\n")
     h = heimnetz(neigh="192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", avahi=mdns, lpstat="")
     k = {x["ip"]: x for x in h.lesen()[1]}["192.168.178.64"]
-    assert k["gruppe"] == "TV" and k["name"] == "TV · 64" and k["art"].endswith("TV")
+    assert k["gruppe"] == "TV" and k["name"] == "Wohnzimmer" and k["art"].endswith("TV")  # der Anzeigename aus mDNS gewinnt
+    h = heimnetz(neigh="192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", avahi=mdns.replace("Wohnzimmer", "Android-TV-46fb2e690d430eb36018ad291a594e89"), lpstat="")
+    k = {x["ip"]: x for x in h.lesen()[1]}["192.168.178.64"]
+    assert k["gruppe"] == "TV" and k["name"] == "TV · 64"  # nur Hex-Kennungen → TV · Nummer
+
+
+# ---------- Namen und Modelle ----------
+def test_ptr_antwort_wird_gelesen():
+    import socket
+    import struct
+    import threading
+
+    def name(*teile):
+        return b"".join(bytes([len(t)]) + t.encode() for t in teile) + b"\x00"
+    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    server.bind(("127.0.0.1", 0))
+    anfragen = []
+
+    def antworten_():
+        daten, adr = server.recvfrom(512)
+        anfragen.append(daten)
+        kopf = struct.pack(">HHHHHH", struct.unpack(">H", daten[:2])[0], 0x8180, 1, 2, 0, 0)
+        frage = daten[12:]
+        rr = lambda n: b"\xc0\x0c" + struct.pack(">HHIH", 12, 1, 60, len(n)) + n
+        server.sendto(kopf + frage + rr(name("Galaxy-A16-5G", "fritz", "box")) + rr(name("Android-2", "fritz", "box")), adr)
+    threading.Thread(target=antworten_, daemon=True).start()
+    assert lan.ptr_namen("192.168.178.89", "127.0.0.1", port=server.getsockname()[1]) == ["Galaxy-A16-5G.fritz.box", "Android-2.fritz.box"]
+    assert struct.unpack(">HH", anfragen[0][-4:]) == (12, 1) and b"\x0289\x03178\x03168\x03192\x07in-addr\x04arpa" in anfragen[0]  # PTR-Frage für die richtige Adresse
+    assert lan.ptr_namen("999.1.1.1", "127.0.0.1") == [] and lan.ptr_namen("192.168.178.5", "kein-server") == []  # ungültige Eingaben: leer, kein Netzzugriff
+    server.close()
+
+
+def test_benennen_waehlt_modell_vor_allgemeinem():
+    assert lan.benennen(["Galaxy-A16-5G.fritz.box", "Android-2.fritz.box", "Android_4JP0INHF.fritz.box"]) == ("Galaxy A16 5G", "", ["Galaxy-A16-5G", "Android-2", "Android_4JP0INHF"])
+    assert lan.benennen(["Android", "46fb2e69-0d43-0eb3-6018-ad291a594e89", "jvcsmarttvwohnzimmer"], {"fn": "Fernseher im Wohnzimmer", "md": "Android TV"})[:2] == ("Fernseher im Wohnzimmer", "Android TV")
+    assert lan.benennen(["Android_c8d59a67729b413b9e19f8cd91073343", "Android"])[0] == ""  # nichts Brauchbares
+    assert lan.benennen(["Galaxy-S24-von-Anna"])[0] == "Galaxy S24"  # „von <Name>“ fällt weg
+    assert lan.benennen(["", None, "  "]) == ("", "", [])
+    n, m, _ = lan.benennen(["SyPe122022.fritz.box"], {"ty": "HP LaserJet 400 MFP M425dn"})
+    assert n == "SyPe122022" and m == "HP LaserJet 400 MFP M425dn"
+
+
+def test_mdns_textfelder_und_namen_aus_dem_router_in_der_karte():
+    mdns_ = '=;br0;IPv4;Fernseher\\032im\\032Wohnzimmer;_googlecast._tcp;local;Android_c8.local;192.168.178.64;8009;"md=Android TV" "fn=Fernseher im Wohnzimmer" "ic=/x"\n'
+    assert lan.mdns(mdns_)["192.168.178.64"]["txt"] == {"md": "Android TV", "fn": "Fernseher im Wohnzimmer"}
+    ptr = {"192.168.178.89": ["Galaxy-A16-5G.fritz.box", "Android-2.fritz.box"], "192.168.178.64": ["jvcsmarttvwohnzimmer.fritz.box"]}
+    aufrufe = []
+
+    def holen(ip, tor):
+        aufrufe.append(ip)
+        return ptr.get(ip, [])
+    run = antworten(neigh="192.168.178.89 dev br0 lladdr 9a:11:22:33:44:55 STALE\n192.168.178.64 dev br0 lladdr a6:97:f7:76:2c:50 STALE\n", avahi=mdns_, lpstat="",
+                    addr="2: br0    inet 192.168.178.86/24\n")
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", ptr=holen, gueltig=0)
+    k = {x["ip"]: x for x in h.lesen()[1]}
+    assert k["192.168.178.89"]["name"] == "Galaxy A16 5G" and k["192.168.178.89"]["gruppe"] == "Handy"
+    assert k["192.168.178.64"]["name"] == "Fernseher im Wohnzimmer" and k["192.168.178.64"]["modell"] == "Android TV" and k["192.168.178.64"]["gruppe"] == "TV"
+    erst = len(aufrufe)
+    h.lesen()
+    assert len(aufrufe) == erst  # Namen werden zwischengespeichert, nicht bei jedem Lesen neu erfragt
+
+
+def test_ssdp_holt_nur_die_beschreibung_des_antwortenden_geraets(monkeypatch):
+    import ipaddress
+    import socket
+
+    class So:
+        def __init__(self, *a, **k):
+            self.n = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def settimeout(self, t):
+            pass
+
+        def setsockopt(self, *a):
+            pass
+
+        def sendto(self, *a):
+            pass
+
+        def recvfrom(self, n):
+            self.n += 1
+            if self.n == 1:
+                return b"HTTP/1.1 200 OK\r\nLOCATION: http://192.168.178.201:49000/desc.xml\r\n\r\n", ("192.168.178.201", 1900)
+            if self.n == 2:  # fremdes Ziel in der Antwort: wird nicht abgeholt
+                return b"HTTP/1.1 200 OK\r\nLOCATION: http://10.9.9.9/x.xml\r\n\r\n", ("192.168.178.77", 1900)
+            if self.n == 3:  # Adresse außerhalb des Netzes
+                return b"HTTP/1.1 200 OK\r\nLOCATION: http://8.8.8.8/x.xml\r\n\r\n", ("8.8.8.8", 1900)
+            raise socket.timeout()
+    monkeypatch.setattr(lan.socket, "socket", So)
+    geholt = []
+
+    def holen(ip, port, pfad):
+        geholt.append((ip, port, pfad))
+        return "<root><device><friendlyName>FRITZ!Repeater 1200</friendlyName><manufacturer>AVM</manufacturer><modelName>FRITZ!Repeater 1200 AX</modelName></device></root>"
+    r = lan.ssdp_suche(ipaddress.ip_network("192.168.178.0/24"), zeit=0.01, holen=holen)
+    assert geholt == [("192.168.178.201", 49000, "/desc.xml")]
+    assert r == {"192.168.178.201": {"name": "FRITZ!Repeater 1200", "modell": "FRITZ!Repeater 1200 AX", "hersteller": "AVM"}}
