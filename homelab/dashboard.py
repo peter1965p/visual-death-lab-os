@@ -24,7 +24,8 @@ async def main():
             except Exception:
                 pass
         liste = await app.geraete_liste(c)  # ... und liest danach das Ergebnis
-    print(json.dumps(liste, ensure_ascii=False))
+    gaeste = {m: list(w) for m, w in app.erkennung._pve.items()}  # Proxmox: MAC -> (System, "CT 101 name")
+    print(json.dumps({"geraete": liste, "gaeste": gaeste}, ensure_ascii=False))
 asyncio.run(main())
 '''
 MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
@@ -33,9 +34,11 @@ MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 def pruefen(roh: str) -> list[dict]:
     """JSON → nur bekannte, bereinigte Felder je Gerät. Alles andere (auch unerwartete Zusatzfelder) fällt weg."""
     try:
-        liste = json.loads(roh)
+        daten = json.loads(roh)
     except ValueError as e:
         raise ValueError("Das Dashboard hat keine lesbare Geräteliste geliefert.") from e
+    gaeste = daten.get("gaeste") if isinstance(daten, dict) else None
+    liste = daten.get("geraete") if isinstance(daten, dict) else daten
     if not isinstance(liste, list):
         raise ValueError("Das Dashboard hat keine lesbare Geräteliste geliefert.")
     aus = []
@@ -59,6 +62,18 @@ def pruefen(roh: str) -> list[dict]:
             })
         except (KeyError, ValueError, TypeError):
             continue
+    # Proxmox-Gäste, die die FRITZ!Box nicht kennt (feste Adresse, nie Verkehr über die Box): nur über die MAC zuzuordnen
+    bekannt = {e["mac"] for e in aus}
+    for mac, w in list(gaeste.items() if isinstance(gaeste, dict) else [])[:500]:
+        try:
+            mac = str(mac).lower().replace("-", ":")
+            system, wer = str(w[0]), str(w[1])
+        except (IndexError, TypeError):
+            continue
+        g = re.fullmatch(r"(CT|VM) (\d{3,9}) ([\w .-]{1,50})", wer)
+        if MAC.fullmatch(mac) and mac not in bekannt and g:
+            aus.append({"mac": mac, "ip": "", "online": False, "name": g.group(3), "art": "", "port": 0, "speed": 0, "system": re.sub(r"[^\w .-]", "", system)[:60],
+                        "gast_name": wer, "gast": False, "gesperrt": False})
     return aus
 
 
