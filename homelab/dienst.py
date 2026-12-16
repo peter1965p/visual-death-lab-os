@@ -313,6 +313,8 @@ class Lab:
             try:
                 n, k = m.lesen()
                 netze += n
+                for x in k:
+                    x["aktionen"] = list(getattr(m, "aktionen", ()))
                 knoten += k
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
                 hinweise.append(freundlich(art, e))
