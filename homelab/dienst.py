@@ -23,6 +23,7 @@ import dashboard  # noqa: E402
 import einstellungen  # noqa: E402
 import firewall  # noqa: E402
 import lan  # noqa: E402
+import proxmox  # noqa: E402
 import pruefen  # noqa: E402
 import router  # noqa: E402
 import speicher  # noqa: E402
@@ -189,12 +190,23 @@ class Docker:
 
 
 class Libvirt:
-    def __init__(self, run=lauf):
+    def __init__(self, run=lauf, adresse=None, kennung="virt"):
         self.run = run
+        self.adresse, self.kennung = adresse, kennung  # adresse: feste Quelle (Funktion); sonst die aus den Einstellungen
         self._cpu: dict = {}
 
+    def befehl(self) -> tuple:
+        return ("virsh", "-c", self.adresse()) if self.adresse else virsh()
+
     def _v(self, *a):
-        return self.run(*virsh(), *a)
+        return self.run(*self.befehl(), *a)
+
+    def erreichbar(self) -> bool:
+        try:
+            self._v("list", "--name")
+            return True
+        except Fehler:
+            return False
 
     def _karten(self, dom):
         wurzel = ET.fromstring(self._v("dumpxml", dom))
@@ -216,14 +228,20 @@ class Libvirt:
             im_netz = [i.find("source").get("network") for i in karten if i.get("type") == "network"]
             adresse = ""
             if laeuft:
-                try:
-                    teile = self._v("domifaddr", dom).split()
-                    adresse = next((t.split("/")[0] for t in teile if "/" in t and "." in t), "")
-                except Fehler:
-                    pass
+                # Brücken-VMs kennt libvirt nicht über DHCP; dann hilft die Nachbartabelle des Rechners
+                for weg in ((), ("--source", "arp")):
+                    try:
+                        teile = self._v("domifaddr", dom, *weg).split()
+                        adresse = next((t.split("/")[0] for t in teile if "/" in t and "." in t), "")
+                    except Fehler:
+                        pass
+                    if adresse:
+                        break
             knoten.append({"id": f"virt:{dom}", "name": dom, "art": "VM", "laeuft": laeuft,
                            "netz": f"virt:{im_netz[0]}" if im_netz else None, "weitere": [f"virt:{n}" for n in im_netz[1:]],
-                           "ip": adresse, "fest": not im_netz})
+                           "ip": adresse, "fest": not im_netz,
+                           "bruecken": [i.find("source").get("bridge") for i in karten if i.get("type") == "bridge"],
+                           "macs": [i.find("mac").get("address", "").lower() for i in karten if i.find("mac") is not None]})
         return netze, knoten
 
     def zaehler(self):
@@ -265,9 +283,9 @@ class Libvirt:
                         alt_ns, alt_t = self._cpu[dom]
                         cpu = max(0.0, min(100.0, (ns - alt_ns) / 1e9 / max(0.1, jetzt - alt_t) / kerne * 100))
                     self._cpu[dom] = (ns, jetzt)
-            liste.append({"id": kennung, "name": dom, "art": "VM", "laeuft": k["laeuft"], "cpu": cpu,
+            liste.append({"id": f"{self.kennung}:{dom}", "name": dom, "art": "VM", "macs": k["macs"], "laeuft": k["laeuft"], "cpu": cpu,
                           "ram": kib("Used memory") if k["laeuft"] else 0, "ram_max": kib("Max memory"), "ip": k["ip"],
-                          "netze": [n.split(":", 1)[1] for n in [k["netz"], *k["weitere"]] if n],
+                          "netze": [n.split(":", 1)[1] for n in [k["netz"], *k["weitere"]] if n] + k["bruecken"],
                           "info": f"{info.get('CPU(s)', '?').strip()} vCPU"})
         return liste
 
@@ -297,7 +315,11 @@ class Libvirt:
 
 
 class Lab:
-    def __init__(self, motoren=None, vms=None, container=None):
+    def __init__(self, motoren=None, vms=None, container=None, mehr=None):
+        if mehr is None:
+            mehr = {} if motoren else _weitere_quellen()
+        self.mehr = mehr  # nur für die Listen (VMs, Container), nicht für den Netzplan
+        self._mac_ip: dict = {}
         self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste, routermodell=lan.fritz_modell), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
@@ -314,31 +336,49 @@ class Lab:
                 continue
             try:
                 n, k = m.lesen()
+                if art == "lan":
+                    self._mac_ip = {str(x["mac"]).lower(): x["ip"] for x in k if x.get("mac") and x.get("ip")}
                 netze += n
                 for x in k:
                     x["aktionen"] = list(getattr(m, "aktionen", ()))
                 knoten += k
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
+                if art == "virt" and "sitzung" in self.mehr and self.mehr["sitzung"].erreichbar():
+                    continue  # die VMs laufen in der anderen libvirt-Quelle
                 hinweise.append(freundlich(art, e))
         return {"netze": netze, "knoten": knoten, "hinweise": hinweise, "rueckgaengig": len(self.verlauf)}
 
     def uebersicht(self):
-        gaeste, hinweise = [], []
-        for art, m in self.motoren.items():
+        gaeste, hinweise, fehler, da = [], [], {}, set()
+        for art, m in {**self.motoren, **self.mehr}.items():
             try:
                 gaeste += m.gaeste()
+                da.add(art)
             except (Fehler, ValueError, KeyError, ET.ParseError) as e:
-                hinweise.append(freundlich(art, e))
+                fehler[art] = e
+        for art, e in fehler.items():
+            if art == "sitzung" or (art == "virt" and "sitzung" in da):
+                continue  # eine der beiden libvirt-Quellen reicht
+            hinweise.append(str(e) if art == "pve" else freundlich(art, e))
+        self._adressen_ergaenzen(gaeste)
         return {"gaeste": sorted(gaeste, key=lambda g: (not g["laeuft"], g["name"].lower())),
                 "hinweise": hinweise + ([self.standard_hinweis] if self.standard_hinweis else []),
                 "rechner": rechner()}
 
+    def _adressen_ergaenzen(self, gaeste):
+        """VMs an einer Brücke kennt libvirt nicht mit Adresse; die Geräteerkennung hat sie über die MAC gefunden.
+        Genommen wird der letzte Netzplan-Stand, damit die Listen nie auf eine Netzsuche warten."""
+        for g in gaeste:
+            if g.get("laeuft") and not g.get("ip"):
+                g["ip"] = next((self._mac_ip[m] for m in g.get("macs", ()) if m in self._mac_ip), "")
+
     def _gast(self, kennung):
         """Motor und Name – nur für Gäste, die es wirklich gibt."""
-        if not any(k["id"] == kennung for k in self.stand()["knoten"]):
+        art, _, name = str(kennung).partition(":")
+        liste = self.mehr[art].gaeste() if art in self.mehr else self.stand()["knoten"]
+        if not any(k["id"] == kennung for k in liste):
             raise Fehler("Diesen Gast gibt es nicht.")
-        art, name = kennung.split(":", 1)
-        return self.motoren[art], name
+        return self.mehr.get(art) or self.motoren[art], name
 
     def aktion(self, kennung, aktion):
         with self.schloss:
@@ -475,13 +515,24 @@ class Lab:
 
     def anzeige(self, kennung):
         """Öffnet den Bildschirm einer laufenden VM mit virt-viewer."""
-        art, name = kennung.split(":", 1)
-        if art != "virt" or not any(k["id"] == kennung and k["laeuft"] for k in self.stand()["knoten"]):
+        art, _, name = kennung.partition(":")
+        motor = self.mehr.get(art) if art == "sitzung" else self.motoren.get(art) if art == "virt" else None
+        liste = motor.gaeste() if art == "sitzung" and motor else self.stand()["knoten"]
+        if motor is None or not any(k["id"] == kennung and k["laeuft"] for k in liste):
             raise Fehler("Nur bei einer laufenden VM.")
         if not shutil.which("virt-viewer"):
             raise Fehler("virt-viewer ist nicht installiert (sudo pacman -S virt-viewer); das kommt mit dem nächsten Update.")
-        subprocess.Popen(["virt-viewer", "-c", virsh()[2], "--", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        subprocess.Popen(["virt-viewer", "-c", motor.befehl()[2] if hasattr(motor, "befehl") else virsh()[2], "--", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
+
+
+def _weitere_quellen() -> dict:
+    """Zweite libvirt-Quelle (System ↔ Benutzer-Sitzung) und die Gäste des Proxmox-Hosts."""
+    q = {"pve": proxmox.Gaeste(lambda: einstellungen.lesen()["dashboard_ssh"])}
+    if not os.environ.get("HOMELAB_LIBVIRT"):
+        andere = lambda: next(a for a in einstellungen.LIBVIRT if a != einstellungen.libvirt_adresse())
+        q["sitzung"] = Libvirt(adresse=andere, kennung="sitzung")
+    return q
 
 
 def handler(lab: Lab, token: str):
@@ -605,6 +656,7 @@ def starten(port: int = 0):
     server = ThreadingHTTPServer(("127.0.0.1", port), handler(lab, token))
     threading.Thread(target=lab.standard, daemon=True).start()
     threading.Thread(target=lambda: _versuch(lab.stand), daemon=True).start()  # Geräteerkennung vorwärmen: der erste Rundruf dauert einige Sekunden
+    threading.Thread(target=lambda: _versuch(lab.uebersicht), daemon=True).start()  # und die VM-Listen samt Proxmox
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/index.html#{token}"
 
