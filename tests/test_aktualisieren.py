@@ -122,3 +122,13 @@ def test_automatik_ueberschreibt_vorhandene_einstellung_nicht(tmp_path):
     (tmp_path / "etc/auto-update.conf").write_text("ENABLED=0\n")
     akt.automatik_sicherstellen(tmp_path, Lauf())
     assert (tmp_path / "etc/auto-update.conf").read_text() == "ENABLED=0\n"
+
+
+def test_alle_homelab_module_kommen_mit():
+    wurzel = Path(__file__).resolve().parents[1]
+    skript = (wurzel / "overlay/usr/local/bin/itlab-aktualisieren").read_text()
+    raum = {"__name__": "aktualisieren"}
+    exec(compile(skript, "itlab-aktualisieren", "exec"), raum)
+    geholt = {str(n) for _, n in raum["dateien"](wurzel)}
+    for modul in (wurzel / "homelab").glob("*.py"):
+        assert f"usr/share/itlab/homelab/{modul.name}" in geholt, modul.name
