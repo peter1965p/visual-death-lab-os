@@ -32,17 +32,20 @@ function zeigen(){
   const knopf = (x,a,t,titel) => `<button data-id="${esc(x.id)}" data-aktion="${a}" title="${titel}">${t}</button>`;
   const w = daten.gaeste.find(x=>x.id===wahl);
   const knopfNeu = {VM:['vm','+ Neue VM'], Container:['container','+ Neuer Container']}[seite];
+  const fremd = {VM:/^Docker:/, Container:g.length?/^Docker:/:null, Docker:/^(Virtuelle Maschinen:|Proxmox)/}[seite];
+  const hinweise = daten.hinweise.filter(h=>!fremd || !fremd.test(h));
+  const hier = an.filter(x=>!x.fern);  // Proxmox-Gäste stecken schon im RAM ihrer VM
   liste.innerHTML = `<header><div><h1>${TITEL[seite]}</h1><p>${seite==='Docker'?'Alle laufenden Container auf einen Blick · Zeile anklicken für Verlauf und Protokoll':'Zeile anklicken für Verlauf und Protokoll'}</p></div>
   ${knopfNeu?`<button class="voll" data-neu-art="${knopfNeu[0]}" style="margin-left:auto">${knopfNeu[1]}</button>`:''}<span class="pille"${knopfNeu?' style="margin-left:0"':''}>${ECHT?'Echtbetrieb':'Demo · ändert nichts am System'}</span></header>
-  ${meldung||daten.hinweise.length?`<div class="hinweis" style="margin:0">${esc([meldung,...daten.hinweise].filter(Boolean).join(' · '))}</div>`:''}
+  ${meldung||hinweise.length?`<div class="hinweis" style="margin:0">${esc([meldung,...hinweise].filter(Boolean).join(' · '))}</div>`:''}
   <div class="kacheln"><div class="kachel"><small>Laufen</small><b style="color:var(--ok)">${an.length}<small> von ${g.length}</small></b></div>
    <div class="kachel"><small>CPU des Rechners · ${r.kerne} Kerne</small><b>${cpuRechner===null?'–':Math.round(cpuRechner)+' %'}</b><div class="balken"><i style="width:${cpuRechner||0}%"></i></div></div>
    <div class="kachel"><small>Arbeitsspeicher</small><b>${MB(r.ram)}</b><div class="balken"><i style="width:${r.ram/r.ram_max*100}%"></i></div><small>von ${MB(r.ram_max)}</small></div>
-   <div class="kachel"><small>Davon in Gästen</small><b style="color:var(--blau)">${MB(an.reduce((s,x)=>s+x.ram,0))}</b></div></div>
+   <div class="kachel"><small>Davon in Gästen</small><b style="color:var(--blau)">${MB((hier.length?hier:an).reduce((s,x)=>s+x.ram,0))}</b></div></div>
   <div class="tafel"><table><thead><tr><th>Name</th>${seite==='Docker'?'<th>Läuft seit</th><th>Ports</th>':'<th>Art</th>'}<th>CPU</th><th>RAM</th><th>Netz</th><th>Adresse</th><th></th></tr></thead><tbody>
   ${g.map(x=>`<tr data-wahl="${esc(x.id)}" class="${x.id===wahl?'wahl':''}"><td><span class="punkt ${x.laeuft?'an':''}"></span><b>${esc(x.name)}</b><small>${esc(x.info)}</small></td>${seite==='Docker'?`<td>${esc(seit(x.gestartet))}${x.neustarts?`<small>${x.neustarts}× neu gestartet</small>`:''}</td><td>${esc((x.ports||[]).join(', ')||'–')}</td>`:`<td>${esc(x.art)}</td>`}
    <td>${balken(x.cpu, x.cpu===null?'–':x.cpu.toFixed(1).replace('.',',')+' %')}</td><td>${balken(x.ram_max?x.ram/x.ram_max*100:0, x.laeuft?MB(x.ram)+(x.ram_max?' / '+MB(x.ram_max):''):'–')}</td>
-   <td>${esc(x.netze.join(', '))}</td><td>${esc(x.ip||'–')}</td><td style="text-align:right">${x.laeuft?knopf(x,'neustart','⟳','Neu starten')+knopf(x,'stopp','■','Herunterfahren')+(x.art==='VM'?`<button data-anzeige="${esc(x.id)}" title="Bildschirm öffnen">Anzeige</button>`+knopf(x,'aus','⏻','Sofort ausschalten'):''):knopf(x,'start','▶','Starten')}</td></tr>`).join('') || `<tr><td colspan="8" style="color:var(--dim)">${seite==='Docker'?'Gerade läuft kein Container.':'Hier ist noch nichts.'}</td></tr>`}
+   <td>${esc(x.netze.join(', '))}</td><td>${esc(x.ip||'–')}</td><td style="text-align:right">${x.laeuft?knopf(x,'neustart','⟳','Neu starten')+knopf(x,'stopp','■','Herunterfahren')+(x.art==='VM'&&!x.fern?`<button data-anzeige="${esc(x.id)}" title="Bildschirm öffnen">Anzeige</button>`+knopf(x,'aus','⏻','Sofort ausschalten'):''):knopf(x,'start','▶','Starten')}</td></tr>`).join('') || `<tr><td colspan="8" style="color:var(--dim)">${seite==='Docker'?'Gerade läuft kein Container.':'Hier ist noch nichts.'}</td></tr>`}
   </tbody></table></div>
   ${w&&g.includes(w)?`<div class="tafel" id="einzeln"><h2>${esc(w.name)}</h2><div><small class="i">CPU in den letzten Minuten</small>${kurve((verlauf[w.id]||[]).map(v=>v[0]),100,'var(--orange)')}</div><div><small class="i">Arbeitsspeicher</small>${kurve((verlauf[w.id]||[]).map(v=>v[1]),w.ram_max||1,'var(--blau)')}</div>${w.art==='Docker'?`<pre>${(protokoll||'Noch keine Ausgaben.').replace(/\n$/,'').split('\n').map(z=>`<span>${esc(z)}</span>`).join('')}</pre>`:''}</div>`:''}`;
   liste.scrollTop = hoch; const neu = liste.querySelector('pre'); if(neu) neu.scrollTop = unten || neu.scrollHeight;
@@ -79,6 +82,7 @@ document.querySelectorAll('aside a[data-seite]').forEach(a => a.onclick = () => 
   document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an', x===a));
   const netz_ = a.dataset.seite==='netz'; seite = netz_?null:a.dataset.seite; meldung=''; wahl=null; sysGezeigt = null;
   netzseite.hidden = !netz_; liste.hidden = netz_;
+  if(!netz_ && !(window.SYS && SYS[seite])){ if(daten) zeigen(); else liste.innerHTML = `<header><div><h1>${TITEL[seite]}</h1><p>Lädt …</p></div></header>`; }
   if(netz_){ if(ECHT && !aenderungen().l.length) laden(); anpassen(); } else takt();
 });
 if(ECHT) takt();
