@@ -20,7 +20,9 @@ REPO = os.environ.get("ITLAB_REPO", "peter1965p/visual-death-lab-os")
 WURZEL = Path(os.environ.get("ITLAB_WURZEL", "/"))
 ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je angefasst
     ("homelab/web", "usr/share/itlab/homelab/web"),
-    *[(f"homelab/{d}", f"usr/share/itlab/homelab/{d}") for d in ("desktop.py", "dienst.py", "anlegen.py", "router.py")],
+    *[(f"homelab/{d}", f"usr/share/itlab/homelab/{d}") for d in (
+        "desktop.py", "dienst.py", "anlegen.py", "router.py", "dashboard.py", "einstellungen.py", "firewall.py",
+        "lan.py", "proxmox.py", "pruefen.py", "speicher.py")],
     ("zentrale/web", "usr/share/itlab/zentrale/web"),
     *[(f"zentrale/{d}", f"usr/share/itlab/zentrale/{d}") for d in ("dienst.py", "desktop.py")],
     *[(f"umzug/{d}", f"usr/share/itlab/umzug/{d}") for d in ("kern.py", "fenster.py")],

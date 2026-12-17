@@ -23,10 +23,14 @@ import dashboard  # noqa: E402
 import einstellungen  # noqa: E402
 import firewall  # noqa: E402
 import lan  # noqa: E402
-import proxmox  # noqa: E402
 import pruefen  # noqa: E402
 import router  # noqa: E402
 import speicher  # noqa: E402
+
+try:
+    import proxmox  # noqa: E402
+except ImportError:  # fehlt beim ersten Lauf eines alten Updaters; HomeLab muss trotzdem starten
+    proxmox = None
 
 WEB = Path(__file__).resolve().parent / "web"
 
@@ -528,7 +532,7 @@ class Lab:
 
 def _weitere_quellen() -> dict:
     """Zweite libvirt-Quelle (System ↔ Benutzer-Sitzung) und die Gäste des Proxmox-Hosts."""
-    q = {"pve": proxmox.Gaeste(lambda: einstellungen.lesen()["dashboard_ssh"])}
+    q = {"pve": proxmox.Gaeste(lambda: einstellungen.lesen()["dashboard_ssh"])} if proxmox else {}
     if not os.environ.get("HOMELAB_LIBVIRT"):
         andere = lambda: next(a for a in einstellungen.LIBVIRT if a != einstellungen.libvirt_adresse())
         q["sitzung"] = Libvirt(adresse=andere, kennung="sitzung")
