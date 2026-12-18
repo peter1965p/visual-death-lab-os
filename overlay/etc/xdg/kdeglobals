@@ -1,6 +1,9 @@
 [General]
-ColorScheme=ITLabDunkel
-AccentColor=245,166,35
+ColorScheme=BreezeDark
 
 [Icons]
 Theme=breeze-dark
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+AnimationDurationFactor=0.25

@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aktualisieren  # noqa: E402
 import anlegen  # noqa: E402
 import dashboard  # noqa: E402
 import einstellungen  # noqa: E402
@@ -29,10 +30,11 @@ import speicher  # noqa: E402
 
 try:
     import proxmox  # noqa: E402
-except ImportError:  # fehlt beim ersten Lauf eines alten Updaters; HomeLab muss trotzdem starten
+except ImportError:  # fehlt beim ersten Lauf eines alten Updaters; HomeNet muss trotzdem starten
     proxmox = None
 
 WEB = Path(__file__).resolve().parent / "web"
+NEUSTART = None  # setzt das Desktop-Programm: nach einem Update neu starten
 
 
 def virsh() -> tuple:
@@ -571,6 +573,8 @@ def handler(lab: Lab, token: str):
                 return self._antwort(200, lab.stand())
             if self.path == "/api/router":
                 return self._antwort(200, router.erkennen())
+            if self.path == "/api/update":
+                return self._antwort(200, aktualisieren.pruefen())
             if self.path == "/api/verkehr":
                 return self._antwort(200, lab.verkehr())
             if self.path == "/api/uebersicht":
@@ -630,6 +634,11 @@ def handler(lab: Lab, token: str):
                     return self._antwort(200, {"meldung": firewall.schalten(daten.get("an"), lauf)})
                 if self.path == "/api/firewall/regeln":
                     return self._antwort(200, {"text": firewall.regeln_ufw(lauf)})
+                if self.path == "/api/update/einspielen":
+                    aktualisieren.einspielen()
+                    if NEUSTART:
+                        threading.Timer(1.5, NEUSTART).start()
+                    return self._antwort(200, {"neustart": bool(NEUSTART)})
                 if self.path == "/api/zurueck":
                     lab.zurueck()
                     return self._antwort(200, {})
@@ -658,7 +667,6 @@ def starten(port: int = 0):
     token = secrets.token_urlsafe(32)
     lab = Lab()
     server = ThreadingHTTPServer(("127.0.0.1", port), handler(lab, token))
-    threading.Thread(target=lab.standard, daemon=True).start()
     threading.Thread(target=lambda: _versuch(lab.stand), daemon=True).start()  # Geräteerkennung vorwärmen: der erste Rundruf dauert einige Sekunden
     threading.Thread(target=lambda: _versuch(lab.uebersicht), daemon=True).start()  # und die VM-Listen samt Proxmox
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -667,5 +675,5 @@ def starten(port: int = 0):
 
 if __name__ == "__main__":
     server, adresse = starten(int(sys.argv[1]) if len(sys.argv) > 1 else 8480)
-    print(f"HomeLab läuft. Diese Adresse im Browser öffnen (gilt bis zum Beenden):\n{adresse}", flush=True)
+    print(f"HomeNet läuft. Diese Adresse im Browser öffnen (gilt bis zum Beenden):\n{adresse}", flush=True)
     threading.Event().wait()

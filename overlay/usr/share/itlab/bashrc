@@ -1,4 +1,4 @@
-# Visual Death Lab OS – Bash mit Design (Orange und Blau). Eigene Anpassungen gehören in ~/.bashrc darunter.
+# Visual Death OS – Bash mit Design (Orange und Blau). Eigene Anpassungen gehören in ~/.bashrc darunter.
 [[ $- != *i* ]] && return
 
 HISTSIZE=50000

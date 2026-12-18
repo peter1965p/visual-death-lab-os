@@ -85,11 +85,11 @@ def konsole():
     teile = [f"[Background]\nColor={rgb('16181d')}\n", f"[Foreground]\nColor={rgb(DUNKEL['text'])}\n"]
     for i, (a, b) in enumerate(zip(farben, grell)):
         teile += [f"[Color{i}]\nColor={rgb(a)}\n", f"[Color{i}Intense]\nColor={rgb(b)}\n"]
-    teile.append("[General]\nDescription=Visual Death Lab\nOpacity=1\n")
+    teile.append("[General]\nDescription=Visual Death\nOpacity=1\n")
     ordner = O / "usr/share/konsole"
     ordner.mkdir(parents=True, exist_ok=True)
     (ordner / "ITLab.colorscheme").write_text("\n".join(teile))
-    (ordner / "ITLab.profile").write_text("[Appearance]\nColorScheme=ITLab\n\n[General]\nName=Visual Death Lab\nParent=FALLBACK/\n")
+    (ordner / "ITLab.profile").write_text("[Appearance]\nColorScheme=ITLab\n\n[General]\nName=Visual Death\nParent=FALLBACK/\n")
     (O / "etc/xdg").mkdir(parents=True, exist_ok=True)
     for ziel in (O / "etc/xdg/konsolerc", O / "etc/skel/.config/konsolerc"):
         ziel.parent.mkdir(parents=True, exist_ok=True)
@@ -98,8 +98,8 @@ def konsole():
 
 konsole()
 anmeldung()
-schema("ITLabDunkel", "Visual Death Lab Dunkel", DUNKEL)
-schema("ITLabHell", "Visual Death Lab Hell", HELL)
+schema("ITLabDunkel", "Visual Death Dunkel", DUNKEL)
+schema("ITLabHell", "Visual Death Hell", HELL)
 logo = W / "homelab/web/logo-hell.png"
 share = O / "usr/share/itlab"
 share.mkdir(parents=True, exist_ok=True)
@@ -112,15 +112,27 @@ magick("-size", "2560x1440", "xc:#1a1c22",
        "(", "-size", "2560x1440", "radial-gradient:#f5a62330-#f5a62300", "-roll", "+820+420", ")", "-composite",
        "(", logo, "-resize", "760x", ")", "-gravity", "center", "-composite",
        "-font", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "-pointsize", "54", "-fill", "#f5a623",
-       "-annotate", "+0+210", "Visual Death Lab OS", wand)
+       "-annotate", "+0+210", "Visual Death OS", wand)
 anmeldebild = O / "usr/share/wallpapers/ITLab-Anmeldung.png"  # Logo unten, die Anmeldekarte liegt oben
 magick("-size", "2560x1440", "xc:#1a1c22",
        "(", "-size", "2560x1440", "radial-gradient:#5aa0e640-#5aa0e600", "-roll", "-760-380", ")", "-composite",
        "(", "-size", "2560x1440", "radial-gradient:#f5a62330-#f5a62300", "-roll", "+820+420", ")", "-composite",
        "(", logo, "-resize", "520x", ")", "-gravity", "south", "-geometry", "+0+170", "-composite",
        "-font", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "-pointsize", "44", "-fill", "#f5a623",
-       "-annotate", "+0+90", "Visual Death Lab OS", anmeldebild)
+       "-annotate", "+0+90", "Visual Death OS", anmeldebild)
 ply = O / "usr/share/plymouth/themes/itlab"
 ply.mkdir(parents=True, exist_ok=True)
-magick(logo, "-resize", "460x", ply / "logo.png")
-magick("-size", "14x14", "xc:none", "-fill", "#f5a623", "-draw", "circle 7,7 7,1", ply / "punkt.png")
+# Startbild: Logo, darunter der Name; die Schrift ist eingebacken, damit beim Booten keine Schriftart fehlen kann
+magick("-background", "none", "(", logo, "-resize", "460x", ")",
+       "(", "-size", "460x74", "xc:none", "-font", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "-pointsize", "34",
+       "-fill", "#f5a623", "-gravity", "south", "-annotate", "+0+0", "Visual Death OS", ")",
+       "-gravity", "center", "-append", ply / "logo.png")
+# Laufpunkte: Farben von Orange über Blau nach Violett, je eine Bilddatei pro Zwischenton
+STUFEN = 32
+toene = [(0xf5, 0xa6, 0x23), (0x5a, 0xa0, 0xe6), (0xb5, 0x7b, 0xee)]
+for n in range(STUFEN):
+    x = n / (STUFEN - 1) * (len(toene) - 1)
+    i = min(int(x), len(toene) - 2)
+    f = "#%02x%02x%02x" % tuple(round(toene[i][k] + (toene[i + 1][k] - toene[i][k]) * (x - i)) for k in range(3))
+    magick("-size", "16x16", "xc:none", "-fill", f, "-draw", "circle 7.5,7.5 7.5,1", ply / f"punkt-{n}.png")
+(ply / "punkt.png").unlink(missing_ok=True)

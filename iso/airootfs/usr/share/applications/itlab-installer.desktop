@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Visual Death Lab OS installieren
+Name=Visual Death OS installieren
 Comment=Grundsystem und Software auf die Festplatte installieren
 Exec=/usr/local/bin/itlab-installer
 Icon=/usr/share/itlab/icon.png

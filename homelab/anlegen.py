@@ -471,7 +471,7 @@ def standard_einrichten(container: Container, datei: Path, melden=lambda t: None
             z["fertig"] = True
             z["ohne_dns"] = not any(p.startswith("53:") for p in vorlage["ports"])
             neu.append(k)
-        except Exception as ex:  # noqa: BLE001 – ein Standard-Container darf das HomeLab nie stören
+        except Exception as ex:  # noqa: BLE001 – ein Standard-Container darf das HomeNet nie stören
             z["versuche"] = z.get("versuche", 0) + 1
             z["fehler"] = str(ex)[:200]
     if geaendert:

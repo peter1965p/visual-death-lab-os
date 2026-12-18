@@ -36,8 +36,9 @@ class Vollbild(QWidget):
         skaliert = self.bild.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                                     Qt.TransformationMode.SmoothTransformation)
         maler.drawPixmap((self.width() - skaliert.width()) // 2, (self.height() - skaliert.height()) // 2, skaliert)
-SCHRITTE = ["Willkommen", "Region", "System", "Festplatte", "Benutzer", "Software", "Überblick", "Installation"]
-WILLKOMMEN, REGION, SYSTEM, PLATTE, BENUTZER, SOFTWARE, UEBERBLICK, INSTALLATION = range(8)
+SCHRITTE = ["Willkommen", "Region", "System", "Festplatte", "Benutzer", "Überblick", "Installation"]
+WILLKOMMEN, REGION, SYSTEM, PLATTE, BENUTZER, UEBERBLICK, INSTALLATION = range(7)
+LOGO_BLAU, GRUEN, ZIELGERADE = "#5aa0e6", "#3ecf8e", 90   # Balken: Blau wie das Logo, auf den letzten Metern Grün
 SPRACHEN = {"Deutsch": "de_DE", "English": "en_US"}
 TASTATUREN = {"Deutsch": "de", "Schweiz": "ch", "USA": "us", "Großbritannien": "gb"}
 ZEITZONEN = ["Europe/Berlin", "Europe/Vienna", "Europe/Zurich", "Europe/London", "America/New_York", "UTC"]
@@ -68,7 +69,7 @@ QCheckBox::indicator:checked { image: url(SCHALTER_AN); }
 QProgressBar { background: #1d1f26; border: 1px solid #383b47; border-radius: 10px; height: 22px; text-align: center; }
 QProgressBar::chunk { background: #5aa0e6; border-radius: 9px; }
 #klein { background: #1d1f26; border: 0; border-radius: 4px; height: 8px; min-height: 8px; max-height: 8px; }
-#klein::chunk { background: #f5a623; border-radius: 4px; }
+#klein::chunk { background: #5aa0e6; border-radius: 4px; }
 QScrollArea { border: 0; }
 """
 for _k, _f in (("HAKEN", "haken.png"), ("SCHALTER_AUS", "schalter-aus.png"), ("SCHALTER_AN", "schalter-an.png")):
@@ -131,7 +132,7 @@ def online() -> bool:
 class Installer(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Visual Death Lab OS installieren")
+        self.setWindowTitle("Visual Death OS installieren")
         self.setStyleSheet(QSS)
         self.resize(1080, 720)
         self.prozess, self.puffer, self.laeuft, self.fehlertext = None, "", False, ""
@@ -142,7 +143,7 @@ class Installer(QWidget):
         logo = QLabel()
         bild = QPixmap(str(BILDER / "logo-hell.png"))
         if bild.isNull():
-            logo.setText("Visual Death Lab OS")
+            logo.setText("Visual Death OS")
         else:
             logo.setPixmap(bild.scaledToWidth(200, Qt.TransformationMode.SmoothTransformation))
         s.addWidget(logo)
@@ -151,7 +152,7 @@ class Installer(QWidget):
         for w in self.schritte:
             s.addWidget(w)
         s.addStretch()
-        s.addWidget(label("Visual Death Lab OS 0.1", "dim"))
+        s.addWidget(label("Visual Death OS 0.2", "dim"))
 
         rechts = QVBoxLayout()
         rechts.setContentsMargins(28, 22, 28, 18)
@@ -178,7 +179,7 @@ class Installer(QWidget):
         alles.addWidget(seite)
         alles.addLayout(rechts, 1)
 
-        for bauen in (self.s_willkommen, self.s_region, self.s_system, self.s_platte, self.s_benutzer, self.s_software,
+        for bauen in (self.s_willkommen, self.s_region, self.s_system, self.s_platte, self.s_benutzer,
                       self.s_ueberblick, self.s_installation):
             self.seiten.addWidget(bauen())
         self.gehe(0)
@@ -194,25 +195,17 @@ class Installer(QWidget):
     # ---- Seiten
     def s_willkommen(self):
         w, lay = self._blatt()
-        lay.addWidget(label("Visual Death Lab OS wird in wenigen Schritten installiert: Grundsystem und deine Software in einem Durchgang.\n\n"
+        lay.addWidget(label("Visual Death OS wird in wenigen Schritten installiert: Grundsystem und deine Software in einem Durchgang.\n\n"
                             "Dafür braucht der Rechner eine Internetverbindung. WLAN richtest du unten rechts in der Leiste ein."))
         self.netz = label("Internet wird geprüft …", "dim")
         lay.addWidget(self.netz)
         k = QPushButton("Verbindung erneut prüfen", objectName="zweit")
         k.clicked.connect(self.netz_pruefen)
         lay.addWidget(k, alignment=Qt.AlignmentFlag.AlignLeft)
-        lay.addSpacing(18)
-        lay.addWidget(label("Kommst du von Windows? Dann sichere zuerst deine Daten: Die Installation löscht die Festplatte."))
-        u = QPushButton("Umzug von Windows: Daten sichern …", objectName="haupt")
-        u.clicked.connect(self.umzug_oeffnen)
-        lay.addWidget(u, alignment=Qt.AlignmentFlag.AlignLeft)
         lay.addStretch()
         self.hat_netz = False
         QTimer.singleShot(400, self.netz_pruefen)
         return w
-
-    def umzug_oeffnen(self):
-        subprocess.Popen([sys.executable, "/usr/share/itlab/umzug/fenster.py"])
 
     def netz_pruefen(self):
         self.hat_netz = online()
@@ -233,7 +226,7 @@ class Installer(QWidget):
         return w
 
     def s_system(self):
-        self.system = SystemSeite(self.umzug_oeffnen)
+        self.system = SystemSeite()
         self.system.systeme_da.connect(lambda l: self.karte.setze_systeme(l))
         self.system.geaendert.connect(self.sicherung_anzeigen)
         return self.system
@@ -313,50 +306,6 @@ class Installer(QWidget):
         lay.addStretch()
         return w
 
-    def s_software(self):
-        w, lay = self._blatt()
-        wahl = QGridLayout()
-        wahl.addWidget(label("Kombination:", "dim", False), 0, 0)
-        for i, name in enumerate(katalog.KOMBINATIONEN):
-            k = QPushButton(name, objectName="zweit")
-            k.clicked.connect(lambda _, n=name: self.kombination(n))
-            wahl.addWidget(k, i // 3, 1 + i % 3)
-        wahl.setColumnStretch(4, 1)
-        lay.addLayout(wahl)
-        gitter = QGridLayout()
-        self.bereiche = {}
-        for i, (schl, (name, text, pakete)) in enumerate(katalog.BEREICHE.items()):
-            karte = QFrame(objectName="karte")
-            v = QVBoxLayout(karte)
-            h = QCheckBox(name)
-            h.setStyleSheet("font-size: 17px; font-weight: 700; color: #f5a623;")
-            self.bereiche[schl] = h
-            v.addWidget(h)
-            v.addWidget(label(text))
-            v.addWidget(label(", ".join(p for p in pakete if not p.startswith("lib32-")), "dim"))
-            v.addStretch()
-            gitter.addWidget(karte, i // 2, i % 2)
-        lay.addLayout(gitter, 1)
-        karte = QFrame(objectName="karte")
-        v = QVBoxLayout(karte)
-        v.addWidget(label("<b>Visual Death Programme</b> – SysUpdate, Visual Death DB Studio und Visual Death Art sind immer dabei."))
-        zeile = QHBoxLayout()
-        self.programme = {}
-        for schl, (name, _) in katalog.EIGENE.items():
-            self.programme[schl] = QCheckBox(name)
-            zeile.addWidget(self.programme[schl])
-        zeile.addStretch()
-        v.addLayout(zeile)
-        lay.addWidget(karte)
-        return w
-
-    def kombination(self, name):
-        bereiche, programme = katalog.KOMBINATIONEN[name]
-        for schl, h in self.bereiche.items():
-            h.setChecked(schl in bereiche)
-        for schl, h in self.programme.items():
-            h.setChecked(schl in programme)
-
     def s_ueberblick(self):
         w, lay = self._blatt()
         self.ueberblick = label("")
@@ -392,8 +341,7 @@ class Installer(QWidget):
         return {"sprache": SPRACHEN[self.sprache.currentText()], "tastatur": TASTATUREN[self.tastatur.currentText()],
                 "zeitzone": self.zeitzone.currentText(), "platte": self.platte(), "name": self.name.text().strip(),
                 "benutzer": self.benutzer.text(), "rechner": self.rechner.text(), "kennwort": self.pw1.text(),
-                "bereiche": [s for s, h in self.bereiche.items() if h.isChecked()],
-                "programme": [s for s, h in self.programme.items() if h.isChecked()],
+                "bereiche": list(katalog.BEREICHE), "programme": list(katalog.FEST),
                 **self.uebernahme_angaben()}
 
     def uebernahme_angaben(self) -> dict:
@@ -436,12 +384,12 @@ class Installer(QWidget):
             w.setProperty("an", "true" if i == nr else "false")
             w.style().unpolish(w)
             w.style().polish(w)
-        titel = ["Willkommen bei Visual Death Lab OS", "Sprache und Region", "Was ist schon auf dem Rechner?",
-                 "Wohin soll Visual Death Lab OS?", "Wer bist du?", "Was soll mit drauf?", "Stimmt alles?",
-                 "Visual Death Lab OS wird installiert"]
+        titel = ["Willkommen bei Visual Death OS", "Sprache und Region", "Was ist schon auf dem Rechner?",
+                 "Wohin soll Visual Death OS?", "Wer bist du?", "Stimmt alles?",
+                 "Visual Death OS wird installiert"]
         hilfen = ["Grafisch von Anfang bis Ende.", "Gilt für das installierte System.",
                   "Wird nur gelesen. Daten und Programme eines Linux-Systems kannst du mitnehmen.",
-                  "Nur ganze Festplatten, Dateisystem Btrfs.", "Mit diesem Konto meldest du dich an.", "Bereiche frei kombinierbar.",
+                  "Nur ganze Festplatten, Dateisystem Btrfs.", "Mit diesem Konto meldest du dich an.",
                   "Ab „Installieren“ wird gelöscht." if self.system.modus() not in ("umbau", "reparatur") else "Bei Umbau und Reparatur wird nichts gelöscht.",
                   "Bitte den Rechner nicht ausschalten."]
         self.titel.setText(titel[nr])
@@ -456,8 +404,7 @@ class Installer(QWidget):
             self.sicherung_anzeigen()
         if nr == UEBERBLICK:
             a = self.angaben()
-            namen = [katalog.BEREICHE[b][0] for b in a["bereiche"]] or ["nur Grundsystem"]
-            eigene = ["Visual Death SysUpdate"] + [(katalog.FEST.get(p) or katalog.EIGENE[p])[0] for p in dict.fromkeys([*katalog.FEST, *a["programme"]])]
+            eigene = ["Visual Death SysUpdate", "HomeNet"] + [katalog.FEST[p][0] for p in katalog.FEST]
             zeilen = []
             if umbau:
                 zeilen.append(f"System:  {self.system.zusammenfassung()}")
@@ -466,8 +413,7 @@ class Installer(QWidget):
             zeilen += [f"Sprache:  {self.sprache.currentText()}, Tastatur {self.tastatur.currentText()}, {a['zeitzone']}"]
             if not umbau:
                 zeilen.append(f"Benutzer:  {a['benutzer']}  auf  {a['rechner']}")
-            zeilen += [f"Software:  {', '.join(namen)}  ({len(katalog.pakete(a['bereiche']))} ausgewählte Pakete)",
-                       f"Eigene Programme:  {', '.join(eigene)}"]
+            zeilen.append(f"Programme:  {', '.join(eigene)}")
             if a.get("modus") == "uebernahme":
                 zeilen.append(self.system.zusammenfassung())
                 if a["uebernahme"]["sicherung"]:
@@ -489,11 +435,11 @@ class Installer(QWidget):
                 ja = frage.addButton("Reparieren", QMessageBox.ButtonRole.AcceptRole)
             elif umbau:
                 frage = QMessageBox(QMessageBox.Icon.Question, "Letzte Frage",
-                                    "Das vorhandene System jetzt auf Visual Death Lab OS umbauen? Es wird nichts gelöscht.", parent=self)
+                                    "Das vorhandene System jetzt auf Visual Death OS umbauen? Es wird nichts gelöscht.", parent=self)
                 ja = frage.addButton("Umbauen", QMessageBox.ButtonRole.AcceptRole)
             else:
                 frage = QMessageBox(QMessageBox.Icon.Warning, "Letzte Frage",
-                                    f"{self.platte()} jetzt löschen und Visual Death Lab OS installieren?", parent=self)
+                                    f"{self.platte()} jetzt löschen und Visual Death OS installieren?", parent=self)
                 ja = frage.addButton("Löschen und installieren", QMessageBox.ButtonRole.AcceptRole)
             frage.addButton("Abbrechen", QMessageBox.ButtonRole.RejectRole)
             frage.exec()
@@ -510,12 +456,17 @@ class Installer(QWidget):
         self.prozess = QProcess(self)
         self.prozess.readyReadStandardOutput.connect(self.lesen)
         self.prozess.finished.connect(self.beendet)
-        self.prozess.start("sudo", ["-n", "systemd-inhibit", "--what=sleep:idle:shutdown", "--who=Visual Death Lab Installer",
+        self.prozess.start("sudo", ["-n", "systemd-inhibit", "--what=sleep:idle:shutdown", "--who=Visual Death Installer",
                                     "--why=Installation läuft", "/usr/bin/python3", str(Path(__file__).with_name("motor.py"))])
         self.prozess.write(json.dumps(self.angaben()).encode())
         self.prozess.closeWriteChannel()
         self.pw1.clear()
         self.pw2.clear()
+
+    def balken_setzen(self, wert: int):
+        self.balken.setValue(wert)
+        farbe = GRUEN if wert >= ZIELGERADE else LOGO_BLAU
+        self.balken.setStyleSheet(f"#klein::chunk {{ background: {farbe}; border-radius: 4px; }}")
 
     def lesen(self):
         self.puffer += bytes(self.prozess.readAllStandardOutput()).decode(errors="replace")
@@ -523,7 +474,7 @@ class Installer(QWidget):
         for z in zeilen:
             if z.startswith("@ "):
                 _, wert, text = z.split(" ", 2)
-                self.balken.setValue(int(wert))
+                self.balken_setzen(int(wert))
                 self.schritt_text.setText(text)
             elif z.startswith("! "):
                 self.fehlertext = z[2:]
@@ -549,7 +500,7 @@ class Installer(QWidget):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Visual Death Lab OS Installer")
+    app.setApplicationName("Visual Death OS Installer")
     app.setDesktopFileName("itlab-installer")
     app.setStyle("Fusion")
     app.setWindowIcon(QIcon(str(BILDER / "icon.png")))

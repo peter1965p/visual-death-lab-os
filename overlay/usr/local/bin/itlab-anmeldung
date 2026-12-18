@@ -1,0 +1,9 @@
+#!/bin/sh
+# Anmeldebildschirm für greetd: Visual Death Anmeldung in cage. Scheitert sie, bleibt eine Textanmeldung, damit niemand draußen steht.
+set -u
+[ -r /etc/vconsole.conf ] && . /etc/vconsole.conf
+export XKB_DEFAULT_LAYOUT="${XKBLAYOUT:-de}"       # sonst gilt am Kennwortfeld die US-Belegung
+export WLR_RENDERER_ALLOW_SOFTWARE=1               # virtuelle Maschinen ohne 3D
+export XCURSOR_THEME=capitaine-cursors-light XCURSOR_SIZE=36
+cage -s -m last -- python3 /usr/share/itlab/anmeldung/anmeldung.py && exit 0
+exec agreety --cmd '/usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland'

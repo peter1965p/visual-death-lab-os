@@ -119,7 +119,7 @@ class SystemSeite(QWidget):
                     teile.append("Benutzer: " + ", ".join(b["name"] for b in inv["benutzer"]))
             v.addWidget(text(" · ".join(teile), "dim"))
             if s["art"] == "linux" and s.get("vdlab") == "unvollstaendig":
-                hinweis = text("⚠ Visual Death Lab OS ist hier nur unvollständig installiert (die Installation wurde abgebrochen).")
+                hinweis = text("⚠ Visual Death OS ist hier nur unvollständig installiert (die Installation wurde abgebrochen).")
                 hinweis.setStyleSheet("color: #f5a623; font-weight: 700;")
                 v.addWidget(hinweis)
                 r = QCheckBox("Reparieren: fehlende Schritte nachholen, Daten und Benutzer bleiben")
@@ -147,7 +147,7 @@ class SystemSeite(QWidget):
             elif s["art"] == "windows":
                 v.addWidget(text("Windows bleibt unberührt, solange du nicht diese Platte zum Installieren wählst. "
                                  "Eigene Dateien lassen sich vorher sichern.", "dim"))
-                if self.windows_umzug:
+                if self.windows_umzug:  # ohne Umzugsprogramm gibt es den Knopf nicht
                     k = QPushButton("Umzug von Windows: Daten sichern …", objectName="haupt")
                     k.clicked.connect(self.windows_umzug)
                     v.addWidget(k, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -279,7 +279,7 @@ class SystemSeite(QWidget):
                              "Datenträger gesichert und geprüft; ohne bestandene Prüfung wird nichts gelöscht.", "dim"))
         else:
             v.addWidget(text("Kernel, Startprogramm, Benutzer, Passwörter und Daten bleiben unverändert. Hinzu kommen: KDE-Oberfläche des Labs, "
-                             "COSMIC-Anmeldebild, SysUpdate, HomeLab, Zentrale und die gewählten Bereiche.\n"
+                             "COSMIC-Anmeldebild, SysUpdate, HomeNet, Zentrale und die gewählten Bereiche.\n"
                              + ("Vorher entsteht ein Schnappschuss (btrfs): Das alte System lässt sich zurückholen."
                                 if s["fs"] == "btrfs" else
                                 "Dieses Dateisystem hat keine Schnappschüsse. Bitte bestätige, dass du eine Sicherung hast."), "dim"))

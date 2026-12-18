@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "KPlugin": {
+        "Id": "vdkonsoleoben",
+        "Name": "Visual Death Konsole oben",
+        "Description": "Dockt die Konsole oben mittig an",
+        "License": "GPL",
+        "Version": "0.1.0",
+        "EnabledByDefault": false
+    }
+}

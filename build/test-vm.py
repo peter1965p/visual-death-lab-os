@@ -45,7 +45,7 @@ def start(art, behalten, ohne_iso):
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(PLATTE), "60G"], check=True)
     b = ["qemu-system-x86_64", "-daemonize", "-pidfile", str(D / "pid"), "-enable-kvm", "-cpu", "host", "-smp", "3",
          "-m", os.environ.get("MEM", "4096"), "-display", "none", "-device", f"virtio-vga,xres={BREITE},yres={HOEHE}",
-         "-drive", f"file={PLATTE},if=virtio", "-nic", "user,model=virtio-net-pci", "-usb", "-device", "usb-tablet",
+         "-drive", f"file={PLATTE},if=virtio", "-nic", "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2230-:22", "-usb", "-device", "usb-tablet",
          "-qmp", f"unix:{QMP},server=on,wait=off", "-serial", f"file:{D / 'serial.log'}"]
     if art == "uefi":
         if not behalten or not (D / "vars.fd").exists():
@@ -64,7 +64,7 @@ def start(art, behalten, ohne_iso):
             else:
                 b += ["-drive", f"file={D / name},if=virtio,format=raw"]
     if not ohne_iso:
-        b += ["-cdrom", str(W / "out/visual-death-lab-os-0.1.iso"), "-boot", "d"]
+        b += ["-cdrom", os.environ.get("ISO", str(W / "out/visual-death-os-0.2-fernzugriff.iso")), "-boot", "d"]
     subprocess.run(b, check=True)
 
 

@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from itlab import katalog, uebernahme  # noqa: E402
+from itlab import cachyos, katalog, uebernahme  # noqa: E402
 
 ZIEL = Path("/mnt/itlab")
 PROTOKOLL = Path("/var/log/itlab-install.log")
@@ -33,10 +33,7 @@ def pruefen(e: dict) -> dict:
     if e["modus"] != "frisch":
         uebernahme_pruefen(e)
     if e["modus"] in ("umbau", "reparatur"):
-        if set(e.get("bereiche", [])) - set(katalog.BEREICHE) or set(e.get("programme", [])) - set(katalog.EIGENE):
-            raise Abbruch("Unbekannte Softwareauswahl.")
-        e["programme"] = list(dict.fromkeys([*katalog.FEST, *e.get("programme", [])]))
-        return e
+        return alles_dabei(e)
     muster = {"platte": r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)", "benutzer": r"[a-z_][a-z0-9_-]{0,30}",
               "rechner": r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", "sprache": r"[a-z]{2}_[A-Z]{2}",
               "tastatur": r"[a-z]{2}", "zeitzone": r"[A-Za-z_+-]+(/[A-Za-z0-9_+-]+){0,2}"}
@@ -51,11 +48,13 @@ def pruefen(e: dict) -> dict:
     kennwort = str(e.get("kennwort", ""))
     if len(kennwort) < 1 or "\n" in kennwort or "\r" in kennwort:  # bewusst keine Mindestlänge: Peter entscheidet über sein Kennwort
         raise Abbruch("Bitte ein Kennwort eingeben.")
-    if set(e.get("bereiche", [])) - set(katalog.BEREICHE) or set(e.get("programme", [])) - set(katalog.EIGENE):
-        raise Abbruch("Unbekannte Softwareauswahl.")
-    e["programme"] = list(dict.fromkeys([*katalog.FEST, *e.get("programme", [])]))
-    return e
+    return alles_dabei(e)
 
+
+def alles_dabei(e: dict) -> dict:
+    """Es gibt keine Auswahl mehr: HomeNet-Unterbau und alle Visual-Death-Programme gehören dazu."""
+    e["bereiche"], e["programme"] = list(katalog.BEREICHE), list(katalog.FEST)
+    return e
 
 
 PART = r"/dev/(sd[a-z]+\d+|vd[a-z]+\d+|nvme\d+n\d+p\d+|mmcblk\d+p\d+)"
@@ -158,7 +157,7 @@ def sicherung_vorbereiten(e: dict, pakete: list[dict]) -> Path | None:
     for i, pk in enumerate(pakete):
         melden(3, f"Sicherung wird geschrieben und kontrolliert ({i + 1} von {len(pakete)}): {pk['id']}")
         archiv_schreiben(pk, ordner / f"{pk['id']}.tar.zst")
-    (ordner / "ZUERST-LESEN.txt").write_text("Gesichert von Visual Death Lab OS vor der Installation. Entpacken: tar -I zstd -xpf NAME.tar.zst\n")
+    (ordner / "ZUERST-LESEN.txt").write_text("Gesichert von Visual Death OS vor der Installation. Entpacken: tar -I zstd -xpf NAME.tar.zst\n")
     os.sync()
     return ordner
 
@@ -245,7 +244,7 @@ def dienste_fuer(bereiche) -> list[str]:
 
 
 def programm_ordner(k: str) -> str:
-    return katalog.FEST[k][2] if k in katalog.FEST else katalog.EIGENE[k][1].split("/")[1]
+    return katalog.FEST[k][2]
 
 
 def automatik_einschalten():
@@ -256,20 +255,13 @@ def automatik_einschalten():
         log(f"Automatische Updates ließen sich nicht einschalten ({f}); später: sudo itlab-aktualisieren")
 
 
-def paru_einrichten(bereiche=()):
-    """AUR-Helfer paru und bei „Entwicklung“ Visual Studio Code (statt Code - OSS). Ein Fehler, etwa wenn das AUR
-    nicht erreichbar ist, bricht nichts ab."""
+def paru_einrichten():
+    """AUR-Helfer paru (für SysUpdate). Ein Fehler, etwa wenn das AUR nicht erreichbar ist, bricht nichts ab."""
     try:
         melden(96, "paru (AUR) wird eingerichtet")
         chroot("timeout", "900", "/usr/local/bin/itlab-paru-einrichten")
     except Abbruch as f:
         log(f"paru wurde nicht eingerichtet ({f}); später: sudo itlab-paru-einrichten")
-    if "entwicklung" in bereiche:
-        try:
-            melden(97, "Visual Studio Code wird eingerichtet")
-            chroot("timeout", "1200", "/usr/local/bin/itlab-vscode-einrichten")
-        except Abbruch as f:
-            log(f"Visual Studio Code wurde nicht eingerichtet ({f}); später: sudo itlab-vscode-einrichten")
 
 
 def reparieren(e: dict):
@@ -278,6 +270,8 @@ def reparieren(e: dict):
     q = e["quelle"]
     altes_system_oeffnen(e)
     namen = list(dict.fromkeys(katalog.pakete(e["bereiche"]) + grafiktreiber()))
+    if cachyos.kern(ZIEL) == "linux-cachyos":  # sonst käme beim Reparieren der Arch-Kernel dazu
+        namen = cachyos.pakete(namen)
     melden(10, f"Pakete werden geprüft und ergänzt ({len(namen)})")
     for versuch in range(1, 9):
         try:
@@ -311,7 +305,7 @@ def reparieren(e: dict):
         if not (ZIEL / "home" / benutzer / "Programme" / programm_ordner(k)).exists():
             offen.append(k)
     nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer}) if offen and benutzer else []
-    paru_einrichten(e["bereiche"])
+    paru_einrichten()
     automatik_einschalten()
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
@@ -394,7 +388,8 @@ def umbauen(e: dict):
     for dm in ANMELDUNGEN:
         subprocess.run(["arch-chroot", str(ZIEL), "systemctl", "disable", dm], capture_output=True)
     (ZIEL / "etc/systemd/system/display-manager.service").unlink(missing_ok=True)
-    chroot("systemctl", "enable", "cosmic-greeter", "NetworkManager", "bluetooth", *dienste_fuer(e["bereiche"]))
+    anmeldung_einrichten()
+    chroot("systemctl", "enable", "greetd", "NetworkManager", "bluetooth", *dienste_fuer(e["bereiche"]))
     benutzer = q.get("benutzer", "")
     if benutzer:
         for g in gruppen_fuer(e["bereiche"]):
@@ -409,7 +404,7 @@ def umbauen(e: dict):
             nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer})
             if nicht:
                 log(f"Nicht eingerichtet: {', '.join(nicht)}")
-    paru_einrichten(e["bereiche"])
+    paru_einrichten()
     automatik_einschalten()
     schreiben("/etc/vdlab-umbau.txt", f"Umbau am {datum}. Schnappschüsse: *_vor_visual-death-lab_{datum} (btrfs).\n"
                                       "Rückweg: Schnappschuss als Teilvolumen zurückbenennen, Anmeldebild mit systemctl enable <altes> wählen.\n")
@@ -535,7 +530,21 @@ def grafiktreiber() -> list[str]:
     return ["nvidia-open", "nvidia-utils"] if nvidia else []
 
 
+def paketquellen(pakete: list[str]) -> tuple[str, list[str]]:
+    """Mit CachyOS-Schlüsseln auf der ISO wird CachyOS installiert, sonst Arch."""
+    arch = "/usr/share/itlab/pacman.conf"
+    if not cachyos.vorhanden():
+        return arch, pakete
+    ziel = Path("/run/itlab/pacman.conf")
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    v3 = cachyos.v3_moeglich()
+    ziel.write_text(cachyos.konfiguration(Path(arch).read_text(), v3))
+    log("CachyOS wird installiert" + (" (mit v3-Paketen)" if v3 else ""))
+    return str(ziel), cachyos.pakete(pakete)
+
+
 def installieren_pakete(pakete: list[str]):
+    conf, pakete = paketquellen(pakete)
     melden(6, "Pakete werden geladen")
     stand = {"gesamt": 0, "fertig": 0, "zuletzt": 6, "download": 0.0}
     fertig = threading.Event()
@@ -582,7 +591,7 @@ def installieren_pakete(pakete: list[str]):
             try:
                 stand["schon"] = sum(f.stat().st_size for f in (ZIEL / "var/cache/pacman/pkg").glob("*") if f.is_file()) / 1024**2
                 stand["download"] = 0.0
-                lauf("pacstrap", "-C", "/usr/share/itlab/pacman.conf", "-K", ZIEL, *pakete, zeile=zeile)
+                lauf("pacstrap", "-C", conf, "-K", ZIEL, *pakete, zeile=zeile)
                 break
             except Abbruch:
                 if nr == versuche:
@@ -593,7 +602,7 @@ def installieren_pakete(pakete: list[str]):
                 time.sleep(5)
     finally:
         fertig.set()
-    shutil.copy("/usr/share/itlab/pacman.conf", ZIEL / "etc/pacman.conf")
+    shutil.copy(conf, ZIEL / "etc/pacman.conf")
 
 
 def einrichten(e: dict):
@@ -601,7 +610,7 @@ def einrichten(e: dict):
     r = subprocess.run(["genfstab", "-U", str(ZIEL)], capture_output=True, text=True, check=True)
     with (ZIEL / "etc/fstab").open("a") as f:
         f.write(r.stdout)
-    # Dateien von IT Lab (Look, SysUpdate, HomeLab) aus dem Live-System übernehmen
+    # Dateien von IT Lab (Look, SysUpdate, HomeNet) aus dem Live-System übernehmen
     for z in OVERLAY.read_text().splitlines():
         quelle = Path("/") / z
         ziel = ZIEL / z
@@ -643,7 +652,43 @@ def einrichten(e: dict):
     chroot("passwd", "-l", "root")
     schreiben("/etc/sudoers.d/10-wheel", "%wheel ALL=(ALL:ALL) ALL\n", 0o440)
 
-    chroot("systemctl", "enable", "NetworkManager", "bluetooth", "cosmic-greeter", "systemd-timesyncd", "fstrim.timer", *dienste_fuer(e["bereiche"]))
+    anmeldung_einrichten()
+    chroot("systemctl", "enable", "NetworkManager", "bluetooth", "greetd", "systemd-timesyncd", "fstrim.timer", *dienste_fuer(e["bereiche"]))
+    chroot("/usr/local/bin/itlab-name")
+
+
+ANMELDUNG = """[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/local/bin/itlab-anmeldung"
+user = "greeter"
+"""
+
+
+def anmeldung_einrichten():
+    """Unser Anmeldebildschirm; der COSMIC-Greeter bleibt installiert (Wechsel: systemctl enable -f cosmic-greeter)."""
+    schreiben("/etc/greetd/config.toml", ANMELDUNG)
+
+
+def starteintraege(basis: str, kern: str, mit_fallback: bool) -> str:
+    notfall = f"initramfs-{kern}-fallback.img" if mit_fallback else f"initramfs-{kern}.img"
+    return f"""timeout: 3
+interface_branding: Visual Death OS
+interface_branding_color: 3
+
+/Visual Death OS
+    protocol: linux
+    path: boot():/vmlinuz-{kern}
+    cmdline: {basis} quiet splash loglevel=3 rd.udev.log_level=3
+    module_path: boot():/initramfs-{kern}.img
+
+/Visual Death OS (Notfall, mit Meldungen)
+    protocol: linux
+    path: boot():/vmlinuz-{kern}
+    cmdline: {basis}
+    module_path: boot():/{notfall}
+"""
 
 
 def bootloader(platte: str):
@@ -656,23 +701,8 @@ def bootloader(platte: str):
     uuid = subprocess.run(["blkid", "-s", "UUID", "-o", "value", teil(platte, 3)],
                           capture_output=True, text=True, check=True).stdout.strip()
     basis = f"root=UUID={uuid} rootflags=subvol=@ rw"
-    schreiben("/boot/limine/limine.conf", f"""timeout: 3
-interface_branding: Visual Death Lab OS
-interface_branding_color: 3
-
-/Visual Death Lab OS
-    protocol: linux
-    path: boot():/vmlinuz-linux
-    cmdline: {basis} quiet splash loglevel=3 rd.udev.log_level=3
-    module_path: boot():/initramfs-linux.img
-
-/Visual Death Lab OS (Notfall, mit Meldungen)
-    protocol: linux
-    path: boot():/vmlinuz-linux
-    cmdline: {basis}
-    module_path: boot():/initramfs-linux-fallback.img
-""".replace("initramfs-linux-fallback.img",
-            "initramfs-linux-fallback.img" if (ZIEL / "boot/initramfs-linux-fallback.img").exists() else "initramfs-linux.img"))
+    schreiben("/boot/limine/limine.conf", starteintraege(basis, cachyos.kern(ZIEL),
+                                                        (ZIEL / f"boot/initramfs-{cachyos.kern(ZIEL)}-fallback.img").exists()))
     (ZIEL / "boot/EFI/BOOT").mkdir(parents=True, exist_ok=True)
     shutil.copy(ZIEL / "usr/share/limine/BOOTX64.EFI", ZIEL / "boot/EFI/BOOT/BOOTX64.EFI")
     shutil.copy(ZIEL / "usr/share/limine/limine-bios.sys", ZIEL / "boot/limine/limine-bios.sys")
@@ -700,21 +730,22 @@ def eigene_programme(e: dict) -> list[str]:
     fehlt = []
     als = ["runuser", "-u", e["benutzer"], "--", "env", f"HOME=/home/{e['benutzer']}"]
     for i, kuerzel in enumerate(e["programme"]):
-        name = (katalog.FEST.get(kuerzel) or katalog.EIGENE[kuerzel])[0]
-        melden(min(95, 93 + i), f"{name} wird eingerichtet")
+        name, repo, ordner = katalog.FEST[kuerzel]
+        melden(min(95, 93 + i // 3), f"{name} wird eingerichtet")
         try:
             if kuerzel == "dbstudio":  # fertiges Paket aus dem Release, mit Prüfsumme
                 chroot("timeout", "1200", *als, "/usr/local/bin/itlab-dbstudio-einrichten")
-                continue
-            repo = (katalog.FEST.get(kuerzel) or katalog.EIGENE[kuerzel])[1]
-            with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30) as a:
-                tag = json.load(a)["tag_name"]
-            if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
-                raise Abbruch("unerwartete Versionsbezeichnung")
-            ordner = f"/home/{e['benutzer']}/Programme/{repo.split('/')[1]}"
-            chroot("timeout", "600", *als, "git", "clone", "--depth", "1", "--branch", tag, f"https://github.com/{repo}.git", ordner)
-            chroot("timeout", "900", *als, f"{ordner}/install.sh")
-        except Exception as f:  # noqa: BLE001 – ein fehlendes Zusatzprogramm darf die Installation nicht kippen
+            elif kuerzel == "vds":  # Git-Klon, damit es sich selbst aktualisieren kann
+                with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30) as a:
+                    tag = json.load(a)["tag_name"]
+                if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
+                    raise Abbruch("unerwartete Versionsbezeichnung")
+                ziel = f"/home/{e['benutzer']}/Programme/{ordner}"
+                chroot("timeout", "600", *als, "git", "clone", "--depth", "1", "--branch", tag, f"https://github.com/{repo}.git", ziel)
+                chroot("timeout", "900", *als, f"{ziel}/install.sh")
+            else:
+                chroot("timeout", "900", *als, "/usr/local/bin/itlab-programm-einrichten", kuerzel)
+        except Exception as f:  # noqa: BLE001 – ein fehlendes Programm darf die Installation nicht kippen
             log(f"{name}: {f}")
             fehlt.append(name)
     return fehlt
@@ -742,7 +773,7 @@ def installieren(e: dict):
     if e["modus"] == "uebernahme":
         daten_einspielen(e, pakete, sicherung)
     fehlt = eigene_programme(e)
-    paru_einrichten(e["bereiche"])
+    paru_einrichten()
     automatik_einschalten()
     markieren("fertig")
     shutil.copy(PROTOKOLL, ZIEL / "var/log/itlab-install.log")
@@ -758,7 +789,7 @@ def main():
     try:
         if os.geteuid() != 0:
             raise Abbruch("Der Installationsmotor braucht Administratorrechte.")
-        PROTOKOLL.write_text("Visual Death Lab OS Installation\n")
+        PROTOKOLL.write_text("Visual Death OS Installation\n")
         PROTOKOLL.chmod(0o644)
         installieren(pruefen(json.loads(sys.stdin.read())))
     except Exception as f:  # noqa: BLE001

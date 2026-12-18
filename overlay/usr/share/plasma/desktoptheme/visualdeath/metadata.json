@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Id": "visualdeath",
+        "Name": "Visual Death",
+        "Description": "Dunkles Blau mit Haarlinien",
+        "License": "LGPL",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

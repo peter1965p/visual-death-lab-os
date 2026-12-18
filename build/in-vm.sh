@@ -4,13 +4,15 @@ set -euo pipefail
 Q=$(cd "$(dirname "$0")/.." && pwd)
 P=/var/tmp/itlab-profil
 R=/usr/share/archiso/configs/releng
-rm -rf "$P" /var/tmp/itlab-work /var/tmp/itlab-out
+# Nach einem hart abgebrochenen Lauf hängen /dev, /proc und /sys noch im Arbeitsordner: erst aushängen, sonst löscht rm hinein
+findmnt -rno TARGET | { grep '^/var/tmp/itlab-work/' || true; } | sort -r | while read -r m; do umount -l "$m"; done
+rm -rf --one-file-system "$P" /var/tmp/itlab-work /var/tmp/itlab-out
 mkdir -p "$P"
 cp -r "$R/efiboot" "$R/syslinux" "$P/"
 rm -f "$P"/efiboot/loader/entries/*
 cp -r "$Q/iso/efiboot/." "$P/efiboot/"
 cp "$Q"/iso/syslinux/*.cfg "$P/syslinux/"
-sed -i 's/^MENU TITLE .*/MENU TITLE Visual Death Lab OS/' "$P/syslinux/archiso_head.cfg"
+sed -i 's/^MENU TITLE .*/MENU TITLE Visual Death OS/' "$P/syslinux/archiso_head.cfg"
 cp "$Q/iso/splash.png" "$P/syslinux/splash.png"
 
 A="$P/airootfs"
@@ -24,31 +26,13 @@ install -Dm644 "$S/auto-update.service" "$S/auto-update.timer" -t "$Z/etc/system
 install -Dm644 "$S/auto-update-gui.desktop" -t "$Z/usr/share/applications/"
 install -Dm644 "$S/auto-update-gui-autostart.desktop" "$Z/etc/xdg/autostart/auto-update-gui.desktop"
 install -Dm644 "$S/visual-death-sysupdate.png" -t "$Z/usr/share/icons/hicolor/256x256/apps/"
-mkdir -p "$Z/usr/share/itlab/homelab" && cp -r "$Q/homelab/web" "$Q/homelab/desktop.py" "$Q/homelab/dienst.py" "$Q/homelab/anlegen.py" "$Q/homelab/router.py" "$Z/usr/share/itlab/homelab/"
-mkdir -p "$Z/usr/share/itlab/zentrale" && cp -r "$Q/zentrale/web" "$Q/zentrale/dienst.py" "$Q/zentrale/desktop.py" "$Z/usr/share/itlab/zentrale/"
-mkdir -p "$Z/usr/share/itlab/umzug" && cp "$Q/umzug/kern.py" "$Q/umzug/fenster.py" "$Z/usr/share/itlab/umzug/"
-python3 - "$Q/installer/itlab/oberflaeche.py" > "$Z/usr/share/itlab/umzug/stil.py" <<'PY'
-import re, sys
-print(re.search(r'^QSS = """.*?"""', open(sys.argv[1], encoding="utf-8").read(), re.S | re.M).group(0))
-PY
+mkdir -p "$Z/usr/share/itlab" && cp -r "$Q/homelab" "$Z/usr/share/itlab/homelab"   # der ganze Ordner, nichts einzeln
+# Private Programme (nicht auf GitHub abrufbar) liegen der ISO bei; lokal/ kommt nie ins Git
+if [ -d "$Q/lokal/programme" ]; then cp -r "$Q/lokal/programme" "$Z/usr/share/itlab/programme"; fi
 # Visual Death Würfel (Meta+C) mit dem Werkstatt-Pinguin als Hintergrund, vier Arbeitsflächen
 mkdir -p "$Z/usr/share/kwin/effects/vdwuerfel" "$Z/usr/share/itlab/wuerfel" "$Z/etc/xdg"
 cp -r "$Q/wuerfel/contents" "$Q/wuerfel/metadata.json" "$Z/usr/share/kwin/effects/vdwuerfel/"
 cp "$Q/wuerfel/pinguin.jpg" "$Q/wuerfel/LIZENZ" "$Z/usr/share/itlab/wuerfel/"
-printf '%s\n' '[Plugins]' 'cubeEnabled=false' 'vdwuerfelEnabled=true' '' '[Desktops]' 'Number=4' 'Rows=1' '' \
-  '[Effect-vdwuerfel]' 'Hintergrund=/usr/share/itlab/wuerfel/pinguin.jpg' > "$Z/etc/xdg/kwinrc"
-# PlexCloud (nur mit lokal/plexcloud): Vorlage ins System, beim ersten Start in den Benutzerordner, damit sie sich selbst aktualisiert
-if [ -d "$Q/lokal/plexcloud" ]; then
-  P_="$Q/lokal/plexcloud"
-  install -Dm755 "$P_/plexcloud-desktop" "$Z/usr/share/itlab/plexcloud/plexcloud-desktop"
-  install -Dm644 "$P_/LICENSE" "$Z/usr/share/itlab/plexcloud/LICENSE"
-  install -Dm644 "$P_/plexcloud.png" "$Z/usr/share/icons/hicolor/512x512/apps/plexcloud.png"
-  install -d "$Z/usr/share/applications" "$Z/usr/local/bin"
-  sed 's|^Exec=.*|Exec=plexcloud-start|' "$P_/plexcloud.desktop" > "$Z/usr/share/applications/plexcloud.desktop"
-  printf '%s\n' '#!/bin/sh' 'ziel="$HOME/.local/bin/plexcloud-desktop"' \
-    '[ -x "$ziel" ] || install -Dm755 /usr/share/itlab/plexcloud/plexcloud-desktop "$ziel" || exit 1' \
-    'exec "$ziel" "$@"' > "$Z/usr/local/bin/plexcloud-start"
-fi
 find "$Z" -name __pycache__ -prune -exec rm -rf {} +
 # Fernzugriff nur in lokalen Builds: liegt lokal/ssh.pub vor, läuft SSH im Live-System und nach der Installation
 if [ -f "$Q/lokal/ssh.pub" ]; then
@@ -64,6 +48,10 @@ chown -R root:root "$Z"
 chmod -R u=rwX,go=rX "$Z"
 chmod 755 "$Z"/usr/local/bin/*
 mkdir -p "$A" && cp -a "$Z/." "$A/"
+# nur Live-System: CachyOS-Schlüssel und Spiegellisten für den Installer (pacman-init füllt den Schlüsselbund beim Start)
+if [ -d "$Q/lokal/cachyos" ]; then
+  for f in "$Q"/lokal/cachyos/*.pkg.tar.zst; do bsdtar -xf "$f" -C "$A" etc usr 2>/dev/null || bsdtar -xf "$f" -C "$A" --exclude '.*'; done
+fi
 (cd "$Z" && find . -type f -o -type l | sed 's#^\./##' | sort) > "$A/usr/share/itlab/overlay-dateien"
 # 2. nur Live-System
 cp -r "$Q/iso/airootfs/." "$A/"
@@ -89,14 +77,13 @@ install -Dm644 "$P/pacman.conf" "$A/usr/share/itlab/pacman.conf"
 (cd "$Q/installer" && python3 -c 'from itlab import katalog; print("\n".join(katalog.GRUND))') > "$P/packages.x86_64"
 printf '%s\n' mkinitcpio-archiso syslinux arch-install-scripts qemu-guest-agent konsole >> "$P/packages.x86_64"
 if [ -f "$Q/lokal/ssh.pub" ]; then echo openssh >> "$P/packages.x86_64"; fi
-if [ -d "$Q/lokal/plexcloud" ]; then printf '%s\n' webkit2gtk-4.1 gtk3 libayatana-appindicator xdg-user-dirs xdg-utils >> "$P/packages.x86_64"; fi
 cat > "$P/profiledef.sh" <<'E'
 #!/usr/bin/env bash
-iso_name="visual-death-lab-os"
+iso_name="visual-death-os"
 iso_label="ITLAB_$(date +%Y%m)"
 iso_publisher="Paeffgen IT <https://www.paeffgen-it.de>"
-iso_application="Visual Death Lab OS Live"
-iso_version="0.1"
+iso_application="Visual Death OS Live"
+iso_version="0.2"
 install_dir="itlab"
 buildmodes=('iso')
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')

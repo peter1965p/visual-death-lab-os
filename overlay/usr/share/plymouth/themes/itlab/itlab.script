@@ -4,16 +4,25 @@ logo.image = Image("logo.png");
 logo.sprite = Sprite(logo.image);
 logo.sprite.SetX(Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
 logo.sprite.SetY(Window.GetHeight() / 2 - logo.image.GetHeight());
-punkt = Image("punkt.png");
-for (i = 0; i < 5; i++) {
-    punkte[i] = Sprite(punkt);
-    punkte[i].SetX(Window.GetWidth() / 2 - 70 + i * 32);
+
+# Sieben Punkte; die Farbe wandert von Orange über Blau nach Violett und wieder zurück
+stufen = 32;
+for (f = 0; f < stufen; f++)
+    farbe[f] = Image("punkt-" + f + ".png");
+for (i = 0; i < 7; i++) {
+    punkte[i] = Sprite(farbe[0]);
+    punkte[i].SetX(Window.GetWidth() / 2 - 104 + i * 32);
     punkte[i].SetY(Window.GetHeight() / 2 + 60);
 }
 takt = 0;
 fun bild() {
     takt++;
-    for (i = 0; i < 5; i++)
-        punkte[i].SetOpacity(0.25 + 0.75 * Math.Abs(Math.Sin(takt / 14 - i * 0.55)));
+    for (i = 0; i < 7; i++) {
+        lauf = Math.Int(takt / 2 + i * 5) % (2 * stufen - 2);
+        if (lauf >= stufen)
+            lauf = 2 * stufen - 2 - lauf;
+        punkte[i].SetImage(farbe[lauf]);
+        punkte[i].SetOpacity(0.35 + 0.65 * Math.Abs(Math.Sin(takt / 14 - i * 0.45)));
+    }
 }
 Plymouth.SetRefreshFunction(bild);

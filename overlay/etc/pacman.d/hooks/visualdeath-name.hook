@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = filesystem
+
+[Action]
+Description = Visual Death OS: Name des Systems setzen
+When = PostTransaction
+Exec = /usr/local/bin/itlab-name

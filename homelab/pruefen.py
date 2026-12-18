@@ -1,6 +1,6 @@
-"""Erreichbarkeit prüfen: Ping auf Geräte, die HomeLab im eigenen Netz kennt.
+"""Erreichbarkeit prüfen: Ping auf Geräte, die HomeNet im eigenen Netz kennt.
 
-Es wird nur gepingt, was in der aktuellen Karte steht (Geräte und der Router) – HomeLab ist kein Pinger für beliebige Ziele.
+Es wird nur gepingt, was in der aktuellen Karte steht (Geräte und der Router) – HomeNet ist kein Pinger für beliebige Ziele.
 Der Aufruf ist fest (`ping -n -c … -W … <Adresse>`), die Adresse wird als private IPv4 geprüft."""
 import ipaddress
 import re

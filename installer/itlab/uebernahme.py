@@ -252,7 +252,7 @@ def fstab_extras(wurzel: Path) -> list[str]:
 
 
 def vdlab_zustand(wurzel: Path) -> str:
-    """"" = kein Visual Death Lab OS, "fertig" oder "unvollstaendig" (Installation abgebrochen)."""
+    """"" = kein Visual Death OS, "fertig" oder "unvollstaendig" (Installation abgebrochen)."""
     m = wurzel / "var/lib/itlab/installation.json"
     if m.is_file():
         try:
@@ -279,9 +279,9 @@ def inventar(wurzel: Path, fam: str, basis: Path | None = None) -> dict:
 
 # ---- Vorschau: was wird übernommen, ersetzt, fehlt
 ARCH_ERSATZ = {  # fremdes Paket → unseres (None = wird bewusst nicht übernommen, Grund steht dahinter)
-    "sddm": (None, "Anmeldebild ist bei uns der COSMIC-Greeter"), "sddm-kcm": (None, "Anmeldebild ist bei uns der COSMIC-Greeter"),
-    "gdm": (None, "Anmeldebild ist bei uns der COSMIC-Greeter"), "lightdm": (None, "Anmeldebild ist bei uns der COSMIC-Greeter"),
-    "plasma-login-manager": (None, "Anmeldebild ist bei uns der COSMIC-Greeter"),
+    "sddm": (None, "Anmeldebild ist bei uns die Visual Death Anmeldung"), "sddm-kcm": (None, "Anmeldebild ist bei uns die Visual Death Anmeldung"),
+    "gdm": (None, "Anmeldebild ist bei uns die Visual Death Anmeldung"), "lightdm": (None, "Anmeldebild ist bei uns die Visual Death Anmeldung"),
+    "plasma-login-manager": (None, "Anmeldebild ist bei uns die Visual Death Anmeldung"),
     "grub": (None, "Startprogramm ist bei uns Limine"), "grub-btrfs": (None, "Startprogramm ist bei uns Limine"),
     "systemd-boot-manager": (None, "Startprogramm ist bei uns Limine"), "refind": (None, "Startprogramm ist bei uns Limine"),
     "limine-snapper-sync": (None, "Schnappschüsse im Startmenü sind noch nicht eingebaut"),

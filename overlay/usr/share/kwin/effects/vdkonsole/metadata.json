@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "X-KDE-Exclusivity-Category": "minimize",
+    "KPlugin": {
+        "Id": "vdkonsole",
+        "Name": "Visual Death Konsole",
+        "Description": "Konsole gleitet von oben herein, andere Fenster minimieren wie gewohnt",
+        "Category": "Appearance",
+        "License": "GPL",
+        "Version": "0.1.0",
+        "EnabledByDefault": false
+    }
+}

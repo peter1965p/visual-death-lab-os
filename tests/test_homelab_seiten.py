@@ -1,4 +1,4 @@
-"""Speicher & Sicherung, Firewall und Einstellungen von HomeLab – mit Beispielausgaben statt echtem System."""
+"""Speicher & Sicherung, Firewall und Einstellungen von HomeNet – mit Beispielausgaben statt echtem System."""
 import json
 import os
 import sys

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""HomeLab als Desktop-Programm: dieselbe Oberfläche wie im Browser, im eigenen Fenster."""
+"""HomeNet als Desktop-Programm: dieselbe Oberfläche wie im Browser, im eigenen Fenster."""
+import os
 import sys
 from pathlib import Path
 
@@ -19,16 +20,17 @@ WEB = ORDNER / "web"
 sys.path.insert(0, str(ORDNER))
 import dienst  # noqa: E402
 app = QApplication(sys.argv)
-app.setApplicationName("Visual Death HomeLab")
+app.setApplicationName("Visual Death HomeNet")
 app.setDesktopFileName("visual-death-homelab")
 fenster = QWebEngineView()
-fenster.setWindowTitle("Visual Death HomeLab")
+fenster.setWindowTitle("Visual Death HomeNet")
 fenster.setWindowIcon(QIcon(str(WEB / "icon.png")))
 fenster.resize(1500, 900)
 if "--demo" in sys.argv:
     fenster.load(QUrl.fromLocalFile(str(WEB / "index.html")))
 else:
     server, adresse = dienst.starten()
+    dienst.NEUSTART = lambda: os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
     fenster.load(QUrl(adresse))
 fenster.show()
 sys.exit(app.exec())
