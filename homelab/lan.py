@@ -21,6 +21,7 @@ from pathlib import Path
 NETZ = "lan:heim"
 BEKANNT = Path.home() / ".config" / "visual-death-homelab" / "bekannt.json"
 VERGESSEN_NACH = 90 * 86400  # Geräte, die so lange fehlen, fallen aus der Agenda
+TOT_NACH = 3  # so viele Prüfungen in Folge ohne Lebenszeichen, dann gilt ein Gerät als weg (Kernel und Router melden Tote oft noch minutenlang)
 OUI = (Path("/usr/share/hwdata/oui.txt"), Path("/usr/share/ieee-data/oui.txt"))
 # Adressbereiche, an denen man virtuelle Maschinen und Container sofort erkennt
 VIRTUELL = {"52:54:00": "QEMU/KVM", "bc:24:11": "Proxmox", "02:42:ac": "Docker"}
@@ -483,6 +484,7 @@ class Heimnetz:
         self.dashboard, self._dash = dashboard, None  # (Zeit, Daten oder None bei Fehler)
         self.gateway = gateway
         self.tabelle = tabelle
+        self._fehl = {}  # Adresse → Prüfungen in Folge ohne Antwort
         self.name = name or os.uname().nodename
         self.jetzt, self.gueltig, self._merk = jetzt, gueltig, None
 
@@ -520,6 +522,33 @@ class Heimnetz:
         if self.agenda and json.dumps(bekannt, sort_keys=True) != alt:
             agenda_schreiben(self.agenda, bekannt)
         return aus
+
+    def _ping(self, ip: str) -> bool:
+        try:
+            self.run("ping", "-c", "1", "-W", "1", "-n", "-q", ip, zeit=4)
+            return True
+        except FileNotFoundError:
+            return True  # ohne ping nichts beweisen können: lieber anzeigen als verschwinden lassen
+        except Exception:  # noqa: BLE001 – keine Antwort ist der Normalfall bei Toten (und bei Geräten, die Pings verwerfen)
+            return False
+
+    def _tote(self, adressen, nach: dict, ausser=()) -> set:
+        """Aktive Prüfung: Die Nachbartabelle des Kernels und die „aktiv“-Meldung des Routers halten ein ausgeschaltetes Gerät
+        minutenlang für da. Alles, was der Kernel nicht eben erst bestätigt hat (REACHABLE), wird angepingt; wer TOT_NACH Mal
+        hintereinander nicht antwortet, gilt als weg. Eine Antwort oder eine frische Bestätigung setzt den Zähler zurück."""
+        pruef = [ip for ip in adressen if ip not in ausser and nach.get(ip, {}).get("zustand") != "REACHABLE"]
+        for ip in [i for i in self._fehl if i not in pruef]:
+            del self._fehl[ip]
+        if not pruef:
+            return set()
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            antwort = dict(zip(pruef, pool.map(self._ping, pruef)))
+        for ip, ok in antwort.items():
+            if ok:
+                self._fehl.pop(ip, None)
+            else:
+                self._fehl[ip] = self._fehl.get(ip, 0) + 1
+        return {ip for ip, n in self._fehl.items() if n >= TOT_NACH}
 
     def vergessen(self, kennung: str) -> None:
         """Nimmt ein Gerät aus der Agenda (kommt es wieder ins Netz, wird es neu aufgenommen)."""
@@ -644,6 +673,8 @@ class Heimnetz:
             adressen.add(eigene)
         adressen.discard(tor)  # der Router steht oben im Plan
         adressen = [ip for ip in adressen if self._im_netz(ip, netz)]
+        tot = self._tote(adressen, nach, ausser=(eigene, tor))
+        adressen = [ip for ip in adressen if ip not in tot]  # Tote kommen als „offline“ aus der Agenda, nicht als lebende Karte
         leer = {"host": "", "namen": [], "dienste": set(), "txt": {}}
         ptr = {}
         if self.ptr and tor:  # alle Namen, die der Router für ein Gerät kennt (DHCP-Hostnamen)

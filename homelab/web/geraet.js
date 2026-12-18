@@ -171,8 +171,8 @@
   }
   function zeigeAgenda(id){
     const k = jetzt(id); if(!k) return schliessen();
-    const n = netz(k.netz), mit = plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch).sort((a,b)=>(!aus(b))-(!aus(a))||a.name.localeCompare(b.name)), an = mit.filter(q=>!aus(q)).length;
-    const zeilen = mit.map(q=>`<div class="ag" data-gehe="${esc(q.id)}"><i class="led${aus(q)?' aus':''}"></i><span class="nm">${esc(q.name)}<small>${esc(q.ip)} · ${aus(q)?'offline, zuletzt '+vorZeit(q.zuletzt):'online'}</small></span>${aus(q)?`<button data-vergessen="${esc(q.id)}" title="Aus der Agenda nehmen">✕</button>`:'<span></span>'}</div>`).join('');
+    const n = netz(k.netz), mit = [...plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch), ...AGENDA_AUS.filter(q=>q.netz===k.netz)].sort((a,b)=>(!aus(b))-(!aus(a))||a.name.localeCompare(b.name)), an = mit.filter(q=>!aus(q)).length;
+    const zeilen = mit.map(q=>`<div class="ag"${aus(q)?'':` data-gehe="${esc(q.id)}"`}><i class="led${aus(q)?' aus':''}"></i><span class="nm">${esc(q.name)}<small>${esc(q.ip)} · ${aus(q)?'offline, zuletzt '+vorZeit(q.zuletzt):'online'}</small></span>${aus(q)?`<button data-vergessen="${esc(q.id)}" title="Aus der Agenda nehmen">✕</button>`:'<span></span>'}</div>`).join('');
     detail.innerHTML = `<button class="zu" id="gd-x" aria-label="Schließen">✕</button><h3>${esc(k.name)}</h3><small style="color:var(--dim)">Router · Agenda: alle Geräte, die dieses Netz gesehen hat</small>
       <div class="abbild">${abbild(k)}</div>
       <div class="tab"><span>Netz</span><span>${esc(n?n.sub:'')}</span><span>Hängt an</span><span>Internet · ${esc(INTERNET.art||'')}</span>${k.modell?`<span>Modell</span><span>${esc(k.modell)}</span>`:''}<span>Adresse</span><span>${esc([k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}</span><span>Online</span><span>${an}</span><span>Offline</span><span>${mit.length-an}</span></div>

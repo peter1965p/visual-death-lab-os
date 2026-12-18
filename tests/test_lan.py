@@ -27,6 +27,8 @@ HERSTELLER = {"d424dd": "AVM Audiovisuelles Marketing und Computer GmbH", "001ba
 def antworten(**vorgabe):
     def run(*befehl, zeit=0):
         voll = " ".join(befehl)
+        if befehl[0] == "ping" and "ping" not in vorgabe:
+            return ""  # in den Tests antwortet jeder
         for k, v in vorgabe.items():
             if k in voll:
                 if isinstance(v, Exception):
@@ -182,7 +184,7 @@ def test_suche_nur_wenn_an_und_hoechstens_einmal_pro_minute():
     zeit, pings = [0.0], []
 
     def run(*befehl, zeit=0):
-        if befehl[0] == "ping":
+        if befehl[0] == "ping" and "-q" not in befehl:  # nur der Rundruf, nicht die Lebendprüfung
             pings.append(befehl[-1])
         return antworten(neigh=NEIGH, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
     kw = dict(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="t", jetzt=lambda: zeit[0], gueltig=20)
@@ -549,3 +551,38 @@ def test_dashboard_proxmox_gaeste_ohne_fritzbox_eintrag_nur_ueber_mac():
     run = antworten(neigh="192.168.178.215 dev br0 lladdr bc:24:11:00:00:04 STALE\n", avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")
     k = {x["ip"]: x for x in lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: liste, gueltig=0).lesen()[1]}
     assert k["192.168.178.215"]["name"] == "dbstudio-web" and k["192.168.178.215"]["modell"] == "Container 104"
+
+
+def test_tote_werden_aktiv_erkannt_und_verschwinden_aus_der_karte(tmp_path):
+    """Kernel (STALE) und Router („aktiv“) melden ein ausgeschaltetes Gerät weiter: nur ein echter Ping entscheidet."""
+    tot, pings = {"192.168.178.64"}, []
+
+    def run(*befehl, zeit=0):
+        if befehl[0] == "ping":
+            pings.append(befehl[-1])
+            if befehl[-1] in tot:
+                raise ValueError("keine Antwort")
+            return ""
+        return antworten(neigh=NEIGH, avahi=MDNS, lpstat=CUPS, addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
+    h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle=HERSTELLER, name="tower",
+                     agenda=tmp_path / "b.json", uhr=lambda: 1_000_000, gueltig=0, fritz=lambda tor: [
+                         {"name": "Handy", "ip": "192.168.178.64", "mac": "a6:97:f7:76:2c:50", "aktiv": True}])
+    for _ in range(lan.TOT_NACH - 1):  # noch nicht sicher weg: Karte bleibt
+        assert {k["ip"]: k for k in h.lesen()[1]}["192.168.178.64"]["laeuft"] is True
+    k = {x["ip"]: x for x in h.lesen()[1]}
+    assert k["192.168.178.64"]["laeuft"] is False and k["192.168.178.47"]["laeuft"] is True  # trotz „aktiv“ beim Router
+    assert "192.168.178.1" not in pings and "192.168.178.86" not in pings  # Router und eigener Rechner werden nicht geprüft
+    tot.clear()  # kommt zurück: sofort wieder da
+    assert {x["ip"]: x for x in h.lesen()[1]}["192.168.178.64"]["laeuft"] is True
+
+
+def test_frisch_bestaetigte_nachbarn_werden_nicht_angepingt():
+    pings = []
+
+    def run(*befehl, zeit=0):
+        if befehl[0] == "ping":
+            pings.append(befehl[-1])
+            return ""
+        return antworten(neigh=NEIGH, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
+    lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="t").lesen()
+    assert "192.168.178.47" in pings and "192.168.178.64" in pings  # STALE: prüfen

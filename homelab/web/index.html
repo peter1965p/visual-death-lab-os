@@ -367,7 +367,7 @@ function baum(drin, x0){
   return {pos, b:Math.max(320,cx-30), h:150+tief*140+H+40};
 }
 const SYM = {Rechner:'🖥',Drucker:'🖨',TV:'📺',VM:'▣',Handy:'📱','Gerät':'◈'};
-let EIN = {positionen:{},geraeteinfo:{}};
+let EIN = {positionen:{},geraeteinfo:{}}, AGENDA_AUS = [];   // AGENDA_AUS: Geräte, die gerade nicht im Netz sind – nicht auf der Karte, nur in der Agenda am Router
 const gruppeVon = k => k.gruppe||k.art||'';
 const sag = t => $('#meldung').textContent = t;
 async function laden(){
@@ -376,6 +376,8 @@ async function laden(){
   for(const n of s.netze.filter(n=>n.id.startsWith('lan:'))){ const mit = s.knoten.filter(k=>k.netz===n.id&&!k.synthetisch), an = mit.filter(k=>k.laeuft!==false).length;
     const r = n.router || {};   // der echte Router (Gateway) – Wurzel des Heimnetzes, kein erfundener Switch
     s.knoten.push({id:'router:'+n.id, name:r.modell||'Router', art:'⇄ Router', gruppe:'Router', ip:r.ip||'', modell:r.modell||'', hersteller:r.hersteller||'', weitere_ip:r.weitere||[], info:`${an} online · ${mit.length-an} offline`, netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
+  AGENDA_AUS = ECHT ? s.knoten.filter(k=>k.laeuft===false&&/^lan:\d/.test(k.id)) : [];   // wer aus ist, fliegt aus der Karte
+  if(AGENDA_AUS.length) s.knoten = s.knoten.filter(k=>!AGENDA_AUS.includes(k));
   for(const k of s.knoten){ const o = EIN.geraeteinfo?.[k.id]; if(!o) continue;   // eigene Namen, Arten und Zuordnungen
     k.name_auto = k.name; k.art_auto = k.art; k.host_auto = k.host; k.hat_ueber = true;
     if(o.name) k.name = o.name;
