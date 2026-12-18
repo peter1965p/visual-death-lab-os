@@ -82,7 +82,7 @@ SYS.einstellungen = {titel:'Einstellungen', async zeigen(el){
    <label>Sicherungsordner<br><small style="color:var(--dim)">ein Pfad pro Zeile; Speicher & Sicherung zeigt, wie frisch sie sind</small></label>
    <textarea name="ordner" rows="4" style="width:100%;max-width:560px;font:12px monospace;background:var(--feld);color:var(--text);border:1px solid var(--rand);border-radius:8px;padding:8px" placeholder="/home/peter/Dev/umzug">${esc(e.sicherungsordner.join('\n'))}</textarea>
    <span></span><span style="display:flex;gap:10px;align-items:center"><button class="voll" type="submit">Speichern</button><button type="button" data-sys="ein-standard">Auf Standard</button><small id="einMeld" style="color:var(--dim)"></small></span></form></div>
-  <div class="tafel" style="padding:14px 20px;line-height:1.7"><b>Über</b><br><small style="display:inline">Visual Death HomeLab 0.7 · Geräteerkennung, Netzplan, Übersicht, Speicher & Sicherung, Firewall</small></div>`;
+  <div class="tafel" style="padding:14px 20px;line-height:1.7"><b>Über</b><br><small style="display:inline">Visual Death HomeNet · Geräteerkennung, Netzplan, Übersicht, Speicher & Sicherung, Firewall</small></div>`;
   const f = el.querySelector('#einForm');
   f.onsubmit = async ev => { ev.preventDefault(); const m = el.querySelector('#einMeld'), w = new FormData(f);
     const neu = {takt:+w.get('takt'), geraete:w.has('geraete'), suche:w.has('suche'), design:w.get('design'), dashboard_ssh:String(w.get('dash_ssh')||'').trim(), dashboard_ct:+(w.get('dash_ct')||0), sicherungsordner:String(w.get('ordner')||'').split('\n').map(s=>s.trim()).filter(Boolean)};
@@ -106,4 +106,21 @@ document.querySelector('#liste').addEventListener('click', async ev => {
     return SYS.firewall.zeigen(document.querySelector('#liste')); }
 });
 if(ECHT) api('einstellungen').then(anwenden).catch(()=>{});
+
+// ---------- Selbstupdate ----------
+const knopfUpdate = document.createElement('button');
+knopfUpdate.className = 'voll'; knopfUpdate.hidden = true; knopfUpdate.style.margin = '10px 0 0';
+document.querySelector('.stat').after(knopfUpdate);
+async function updateSuchen(){
+  const s = await api('update'), v = document.querySelector('aside button[disabled]');
+  if(v) v.textContent = 'Version '+s.version;
+  knopfUpdate.hidden = !s.neu; knopfUpdate.textContent = '⬆ Update '+s.neu+' installieren';
+}
+knopfUpdate.onclick = async () => {
+  knopfUpdate.disabled = true; knopfUpdate.textContent = 'Update läuft …';
+  try{ const r = await api('update/einspielen', {});
+    knopfUpdate.textContent = r.neustart ? 'HomeNet startet neu …' : 'Fertig – bitte neu starten'; }
+  catch(f){ knopfUpdate.disabled = false; knopfUpdate.textContent = '⛔ Nochmal versuchen'; knopfUpdate.title = f.message; }
+};
+if(ECHT){ updateSuchen().catch(()=>{}); setInterval(()=>updateSuchen().catch(()=>{}), 3600e3); }
 })();

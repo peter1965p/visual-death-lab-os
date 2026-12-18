@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Richtet ein Visual-Death-Programm für den angemeldeten Benutzer ein: neuestes Release holen (mit Prüfsumme), eigene
+Python-Umgebung auf den Systempaketen, Eintrag im Startmenü. Die Programme aktualisieren sich danach selbst.
+
+Aufruf (nicht als root): itlab-programm-einrichten art|route|mail|beatstudio|security|haushalt"""
+import hashlib
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+MITGEBRACHT = Path("/usr/share/itlab/programme")  # private Programme liegen der ISO bei
+# Kürzel: (Name, Repo, Ordner, Modul, Quelle: release | git | iso)
+PROGRAMME = {
+    "art": ("Visual Death Art", "peter1965p/visual-death-art", "visual-death-art", "vda", "release"),
+    "route": ("Visual Death Route", "peter1965p/visual-death-route", "visual-death-route", "vdr", "release"),
+    "mail": ("Visual Death Mail", "peter1965p/visual-death-mail", "visual-death-mail", "vdmail", "release"),
+    "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio", "beatstudio", "release"),
+    "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security", "vdsecurity", "git"),
+    "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt", "vdh", "iso"),
+}
+
+
+def datei_holen(url: str, ziel: Path):
+    with urllib.request.urlopen(url, timeout=120) as a, open(ziel, "wb") as f:
+        shutil.copyfileobj(a, f)
+
+
+def aus_release(repo: str, tmp: Path, hole=datei_holen) -> Path:
+    basis = f"https://github.com/{repo}/releases/latest/download"
+    hole(f"{basis}/SHA256SUMS.txt", tmp / "summen.txt")
+    zeilen = [z.split() for z in (tmp / "summen.txt").read_text().splitlines() if z.strip().endswith(".tar.gz")]
+    if not zeilen:
+        raise SystemExit("Im Release fehlt das Linux-Paket.")
+    summe, name = zeilen[0][0], zeilen[0][1].lstrip("*")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+\.tar\.gz", name):
+        raise SystemExit("Unerwarteter Paketname.")
+    hole(f"{basis}/{name}", tmp / name)
+    if hashlib.sha256((tmp / name).read_bytes()).hexdigest() != summe:
+        raise SystemExit("Prüfsumme stimmt nicht – nichts installiert.")
+    with tarfile.open(tmp / name) as t:
+        t.extractall(tmp / "entpackt", filter="data")
+    return next((tmp / "entpackt").iterdir())
+
+
+def symbol(ort: Path, modul: str) -> str:
+    for n in ("icon.png", "icon.svg"):
+        if (ort / modul / n).is_file():
+            return str(ort / modul / n)
+    return "/usr/share/itlab/icon.png"
+
+
+def menueeintrag(kuerzel: str, ort: Path, heim: Path) -> Path:
+    name, _, ordner, modul, _ = PROGRAMME[kuerzel]
+    python = ort / "venv/bin/python"
+    ziel = heim / ".local/share/applications" / f"{ordner}.desktop"
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    ziel.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=env PYTHONPATH={ort} {python} -m {modul}\n"
+                    f"Path={ort}\nIcon={symbol(ort, modul)}\nCategories=Utility;\nStartupWMClass={ordner}\n")
+    return ziel
+
+
+def fehlende(anforderungen: str) -> list[str]:
+    """Nur nachladen, was die Systempakete nicht schon mitbringen (PySide6 allein wären mehrere hundert MB)."""
+    aus = []
+    for z in anforderungen.splitlines():
+        z = z.split("#")[0].strip()
+        m = re.match(r"[A-Za-z0-9_-]+", z)
+        if m and m.group(0).lower() not in ("pytest", "setuptools") and importlib.util.find_spec({"PySide6": "PySide6", "PyQt6": "PyQt6"}.get(m.group(0), m.group(0).lower())) is None:
+            aus.append(z)
+    return aus
+
+
+def einrichten(kuerzel: str, heim: Path = Path.home()) -> Path:
+    name, repo, ordner, modul, quelle = PROGRAMME[kuerzel]
+    ziel = heim / "Programme" / ordner
+    if not (ziel / modul).is_dir():
+        with tempfile.TemporaryDirectory(dir="/var/tmp") as t:
+            tmp = Path(t)
+            if quelle == "release":
+                neu = aus_release(repo, tmp)
+            elif quelle == "git":
+                neu = tmp / "klon"
+                subprocess.run(["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(neu)], check=True)
+            else:
+                neu = MITGEBRACHT / kuerzel
+            if not (neu / modul).is_dir():
+                raise SystemExit(f"{name}: das Paket sieht anders aus als erwartet.")
+            shutil.copytree(neu, ziel, dirs_exist_ok=True)
+    if not (ziel / "venv/bin/python").exists():
+        subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(ziel / "venv")], check=True)
+    if (ziel / "requirements.txt").is_file():
+        nach = fehlende((ziel / "requirements.txt").read_text())
+        if nach and subprocess.run([str(ziel / "venv/bin/python"), "-m", "pip", "install", "-q", *nach]).returncode:
+            print(f"Hinweis: {name} läuft ohne diese Zusätze: {', '.join(nach)}", file=sys.stderr)
+    menueeintrag(kuerzel, ziel, heim)
+    return ziel
+
+
+def main():
+    if os.geteuid() == 0 or len(sys.argv) != 2 or sys.argv[1] not in PROGRAMME:
+        raise SystemExit("Aufruf als normaler Benutzer: itlab-programm-einrichten " + "|".join(PROGRAMME))
+    print(f"{PROGRAMME[sys.argv[1]][0]} liegt in {einrichten(sys.argv[1])}")
+
+
+if __name__ == "__main__":
+    main()

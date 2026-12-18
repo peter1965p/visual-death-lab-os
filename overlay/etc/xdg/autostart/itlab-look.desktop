@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Visual Death Lab Look
+Name=Visual Death Look
 Exec=/usr/local/bin/itlab-look
 OnlyShowIn=KDE;
 NoDisplay=true

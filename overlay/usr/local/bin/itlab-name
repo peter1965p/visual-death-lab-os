@@ -1,0 +1,17 @@
+#!/bin/sh
+# Das System nennt sich Visual Death OS (ID_LIKE=arch, damit Werkzeuge es weiter als Arch behandeln).
+# Aufruf: itlab-name [Wurzelverzeichnis]; läuft bei der Installation und nach jedem Update des Pakets „filesystem“.
+set -eu
+W=${1:-}
+V=$(sed -n 's/^Visual Death OS //p' "$W/etc/vdlab-release" 2>/dev/null | head -1)
+rm -f "$W/etc/os-release"   # ist sonst ein Verweis auf die Datei des Pakets
+cat > "$W/etc/os-release" <<E
+NAME="Visual Death OS"
+PRETTY_NAME="Visual Death OS${V:+ $V}"
+ID=visualdeath
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;90;160;230"
+HOME_URL="https://github.com/peter1965p/visual-death-lab-os"
+LOGO=visual-death-os
+E

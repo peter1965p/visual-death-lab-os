@@ -1,4 +1,4 @@
-"""Einstellungen von HomeLab: eine kleine JSON-Datei im Benutzerordner, jeder Wert wird beim Schreiben geprüft."""
+"""Einstellungen von HomeNet: eine kleine JSON-Datei im Benutzerordner, jeder Wert wird beim Schreiben geprüft."""
 import json
 import math
 import os

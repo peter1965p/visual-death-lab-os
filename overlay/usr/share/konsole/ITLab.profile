@@ -2,5 +2,5 @@
 ColorScheme=ITLab
 
 [General]
-Name=Visual Death Lab
+Name=Visual Death
 Parent=FALLBACK/

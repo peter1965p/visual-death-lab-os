@@ -140,7 +140,7 @@
         <label>Art<select id="gd-art"><option value="">automatisch (${esc(autoArt)})</option>${ARTEN.map(a=>`<option${o.art===a?' selected':''}>${a}</option>`).join('')}</select></label>
         <label>Läuft auf<select id="gd-host"><option value="__auto">automatisch${autoHost?` (${esc(jetzt(autoHost)?.name||'?')})`:' (direkt am Netz)'}</option><option value=""${'host' in o&&!o.host?' selected':''}>direkt am Netz</option>${hosts.map(q=>`<option value="${esc(q.id)}"${o.host===q.id?' selected':''}>${esc(q.name)}</option>`).join('')}</select></label>
         <div class="leiste2"><button class="voll" id="gd-ok">Speichern</button><button id="gd-zu">Zurücksetzen</button><button id="gd-pos">Position zurück</button>${aus(k)?`<button id="gd-vergessen" title="Nimmt das Gerät aus der Agenda – kommt es wieder ins Netz, wird es neu aufgenommen">Aus Agenda nehmen</button>`:''}</div>
-        <div class="nur">Die Geräteerkennung liest nur passiv mit – am Gerät selbst ändert sich nichts. Name, Art und Zuordnung gelten nur in HomeLab.</div>`;
+        <div class="nur">Die Geräteerkennung liest nur passiv mit – am Gerät selbst ändert sich nichts. Name, Art und Zuordnung gelten nur in HomeNet.</div>`;
     } else {
       const akt = (k.aktionen||[]).map(a=>`<button data-akt="${a}">${AKTION[a]||a}</button>`).join('');
       form = `<h5>Einstellungen</h5>${akt?`<div class="leiste2">${akt}</div>`:''}<div class="nur">Netz ändern: Karte in ein anderes Netz ziehen, dann Vorschau und Anwenden.</div>`;

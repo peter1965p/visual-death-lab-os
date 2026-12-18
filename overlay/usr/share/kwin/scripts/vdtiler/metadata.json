@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "KWin/Script",
+  "KPlugin": {
+    "Id": "vdtiler",
+    "Name": "Visual Death Tiler",
+    "Description": "Fenster ziehen, Anordnung wählen, loslassen",
+    "Icon": "preferences-system-windows-effect-windowgeometry",
+    "Authors": [{ "Name": "Päffgen IT" }],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0"
+  },
+  "X-Plasma-API": "declarativescript",
+  "X-Plasma-MainScript": "ui/main.qml"
+}

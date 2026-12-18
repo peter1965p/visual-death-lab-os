@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Holt den neuesten Stand der Lab-Programme (HomeLab, Lab-Zentrale, Umzug, Starter) von GitHub.
+"""Holt den neuesten Stand von HomeNet und den Startern von GitHub.
 
 Vorher wird jede Datei, die ersetzt wird, gesichert (/var/lib/itlab/sicherung). Pakete, Kernel, Startprogramm,
 Benutzer und Einstellungen bleiben unberührt. Aufruf: sudo itlab-aktualisieren [--pruefen]"""
@@ -22,14 +22,12 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("homelab/web", "usr/share/itlab/homelab/web"),
     *[(f"homelab/{d}", f"usr/share/itlab/homelab/{d}") for d in (
         "desktop.py", "dienst.py", "anlegen.py", "router.py", "dashboard.py", "einstellungen.py", "firewall.py",
-        "lan.py", "proxmox.py", "pruefen.py", "speicher.py")],
-    ("zentrale/web", "usr/share/itlab/zentrale/web"),
-    *[(f"zentrale/{d}", f"usr/share/itlab/zentrale/{d}") for d in ("dienst.py", "desktop.py")],
-    *[(f"umzug/{d}", f"usr/share/itlab/umzug/{d}") for d in ("kern.py", "fenster.py")],
+        "lan.py", "proxmox.py", "pruefen.py", "speicher.py",
+        "aktualisieren.py", "version.py")],
     ("overlay/usr/local/bin", "usr/local/bin"),
+    ("overlay/usr/share/itlab/anmeldung", "usr/share/itlab/anmeldung"),
+    ("overlay/etc/pacman.d/hooks/visualdeath-name.hook", "etc/pacman.d/hooks/visualdeath-name.hook"),
     ("overlay/usr/share/applications", "usr/share/applications"),
-    ("overlay/usr/share/itlab/erweiterungen", "usr/share/itlab/erweiterungen"),
-    ("overlay/etc/xdg/autostart/itlab-erweiterungen.desktop", "etc/xdg/autostart/itlab-erweiterungen.desktop"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.service", "etc/systemd/system/itlab-aktualisieren.service"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.timer", "etc/systemd/system/itlab-aktualisieren.timer"),
 ]
@@ -192,7 +190,7 @@ def main():
             r = subprocess.run(["pacman", "-S", "--needed", "--noconfirm", *pakete])
             if r.returncode:
                 print("Die Pakete ließen sich nicht installieren. Meist hilft erst ein System-Update (SysUpdate), dann noch einmal.")
-        print("Offene Fenster (HomeLab, Zentrale) einmal schließen und neu öffnen.")
+        print("Offene Fenster (HomeNet) einmal schließen und neu öffnen.")
 
 
 if __name__ == "__main__":

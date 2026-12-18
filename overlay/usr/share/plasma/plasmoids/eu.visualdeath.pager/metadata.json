@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "eu.visualdeath.pager",
+        "Name": "Visual Death Pager",
+        "Description": "Arbeitsflächen im Würfel-Stil: Nummern, Programmsymbole, je Monitor",
+        "Icon": "virtual-desktops",
+        "Category": "Windows and Tasks",
+        "License": "GPL",
+        "Version": "0.2.0"
+    }
+}

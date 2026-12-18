@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "installer"))
 from itlab import katalog, motor  # noqa: E402
 
 GUT = {"sprache": "de_DE", "tastatur": "de", "zeitzone": "Europe/Berlin", "platte": "/dev/vda", "name": "Test Person",
-       "benutzer": "test", "rechner": "itlab", "kennwort": "geheim123", "bereiche": ["office"], "programme": []}
+       "benutzer": "test", "rechner": "itlab", "kennwort": "geheim123", "bereiche": [], "programme": []}
 
 
 def abgelehnt(**anders):
@@ -21,7 +21,7 @@ def test_eingaben():
     assert abgelehnt(platte="/dev/vda1") and abgelehnt(platte="/dev/vda; rm -rf /") and abgelehnt(platte="../x")
     assert abgelehnt(benutzer="root") and abgelehnt(benutzer="A b") and abgelehnt(rechner="-x")
     assert abgelehnt(name="a:b") and abgelehnt(kennwort="") and abgelehnt(kennwort="lang\nroot:x")
-    assert abgelehnt(zeitzone="../../etc") and abgelehnt(bereiche=["x"]) and abgelehnt(programme=["x"])
+    assert abgelehnt(zeitzone="../../etc")
 
 
 def test_partitionsnamen():
@@ -29,10 +29,9 @@ def test_partitionsnamen():
 
 
 def test_katalog():
-    assert "konsole" not in katalog.GRUND and "limine" in katalog.GRUND
-    assert len(katalog.pakete(list(katalog.BEREICHE))) == len(set(katalog.pakete(list(katalog.BEREICHE))))
-    for bereiche, programme in katalog.KOMBINATIONEN.values():
-        assert set(bereiche) <= set(katalog.BEREICHE) and set(programme) <= set(katalog.EIGENE)
+    assert "konsole" not in katalog.GRUND and "limine" in katalog.GRUND and "pyside6" not in katalog.GRUND
+    liste = katalog.pakete(list(katalog.BEREICHE))
+    assert len(liste) == len(set(liste)) and {"pyside6", "libvirt"} <= set(liste)
 
 
 def test_uebernahme_pruefen():
@@ -93,16 +92,13 @@ def test_reparatur_pruefen():
 
 def test_dienste_und_gruppen():
     assert "virtqemud.socket" in motor.dienste_fuer(["heimlab"]) and "libvirtd.socket" not in motor.dienste_fuer(["heimlab"])
-    assert motor.gruppen_fuer(["heimlab"]) == ["docker", "libvirt"] and motor.gruppen_fuer(["office"]) == []
-    assert motor.dienste_fuer(["entwicklung"]) == ["docker.socket"]
+    assert motor.gruppen_fuer(["heimlab"]) == ["docker", "libvirt"] and motor.gruppen_fuer([]) == []
+    assert motor.dienste_fuer([]) == []
 
 
-def test_dbstudio_ist_fester_bestandteil():
-    assert not {"dbstudio", "art"} & set(katalog.EIGENE) and {"dbstudio", "art"} <= set(katalog.FEST)
-    assert motor.pruefen(dict(GUT))["programme"] == ["dbstudio", "art"]
-    assert motor.pruefen({**GUT, "programme": ["vds"]})["programme"] == ["dbstudio", "art", "vds"]
-    umbau = {"modus": "umbau", "bereiche": [], "programme": ["route"], "quelle": {"pfad": "/dev/sda2", "fs": "btrfs", "subvol": "@", "benutzer": "a"},
-             "uebernahme": {}}
-    assert motor.pruefen(umbau)["programme"] == ["dbstudio", "art", "route"]
-    assert abgelehnt(programme=["dbstudio"]) and abgelehnt(programme=["art"])  # nur über FEST, nicht als frei wählbarer Schlüssel
+def test_alle_visual_death_programme_sind_immer_dabei():
+    alle = ["dbstudio", "vds", "art", "route", "mail", "beatstudio", "security", "haushalt"]
+    assert list(katalog.FEST) == alle
+    e = motor.pruefen({**GUT, "programme": ["x"], "bereiche": ["gaming"]})
+    assert e["programme"] == alle and e["bereiche"] == ["heimlab"]
     assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio" and motor.programm_ordner("art") == "visual-death-art"

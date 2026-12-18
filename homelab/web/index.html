@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Visual Death HomeLab – Netzplan (Demo)</title>
+<title>Visual Death HomeNet – Netzplan (Demo)</title>
 <style>
 :root{--bg:#1a1c22;--seite:#1c1e24;--karte:#252833;--feld:#1d1f26;--rand:#383b47;--text:#e7e8ec;--dim:#9a9eab;--orange:#f5a623;--aktiv:#2c303b;--blau:#5aa0e6;--ok:#3ecf8e;--okbg:#1c3b30;--warnbg:#3f2a12;--fehler:#f0716a;--neon:#39ff14}
 :root.hell{--bg:#f4f5f7;--seite:#ebedf1;--karte:#fff;--feld:#f7f8fa;--rand:#d5d8df;--text:#1f2229;--dim:#5f6470;--orange:#b86e00;--aktiv:#dcdfe6;--blau:#1f5fa8;--ok:#116b43;--okbg:#d9f2e5;--warnbg:#fdebd0;--fehler:#b3261e;--neon:#1a8a00}
@@ -407,7 +407,7 @@ let eingepasst = false;
 function echtbetrieb(){
   document.querySelector('.pille').textContent = 'Echtbetrieb · „Anwenden“ ändert wirklich';
   document.querySelector('header p').textContent = 'Karte in ein anderes Netz derselben Art ziehen = umstecken · erst Vorschau, dann Anwenden · Mausrad = Zoom';
-  $('#pruefen').hidden = false; document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version 0.7';
+  $('#pruefen').hidden = false; document.querySelectorAll('[data-neu]').forEach(b=>b.remove()); document.querySelector('aside button[disabled]').textContent='Version';
   setzeNetz = (k,n) => { if(k.fest) return sag(`${k.name} hat ein festes Netz.`); if(n && n.split(':')[0]!==k.id.split(':')[0]) return sag('VMs und Docker haben getrennte Netze.'); if(k.weitere.includes(n)) return sag(`${k.name} hängt dort schon.`); k.netz=n; k.ip = alt(k.id).netz===n?alt(k.id).ip:'wird vergeben'; };
   aenderungen = () => { const l=[], folgen=[]; for(const k of plan.knoten){ const a=alt(k.id); if(a.netz===k.netz) continue;
       l.push(`${k.name}: ${a.netz?netz(a.netz).name:'ohne Netz'} → ${k.netz?netz(k.netz).name:'ohne Netz'}`);

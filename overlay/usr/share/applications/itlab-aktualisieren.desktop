@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Lab aktualisieren
-Comment=Neueste Lab-Programme von GitHub holen (HomeLab, Zentrale, Umzug)
+Comment=Neueste Lab-Programme von GitHub holen (HomeNet)
 Exec=konsole --hold -e sudo itlab-aktualisieren
 Icon=system-software-update
 Terminal=false

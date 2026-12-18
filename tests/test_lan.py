@@ -219,7 +219,7 @@ def test_agenda_offline_wiederkehr_und_vergessen(tmp_path):
     k = {x["ip"]: x for x in karten}
     assert k["192.168.178.64"]["laeuft"] is False and k["192.168.178.64"]["zuletzt"] == 1_000_000 and k["192.168.178.64"]["fest"]
     assert k["192.168.178.47"]["laeuft"] is True
-    # neue Instanz (Neustart von HomeLab) kennt es weiterhin aus der Datei
+    # neue Instanz (Neustart von HomeNet) kennt es weiterhin aus der Datei
     h2 = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle=HERSTELLER, name="tower", agenda=datei, uhr=lambda: uhr[0], gueltig=0)
     assert {x["ip"]: x for x in h2.lesen()[1]}["192.168.178.64"]["laeuft"] is False
     # es kommt zurück (sogar mit neuer Adresse): wieder online, keine Doppelkarte
