@@ -586,3 +586,24 @@ def test_frisch_bestaetigte_nachbarn_werden_nicht_angepingt():
         return antworten(neigh=NEIGH, avahi="", lpstat="", addr="2: br0    inet 192.168.178.86/24\n")(*befehl)
     lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="t").lesen()
     assert "192.168.178.47" in pings and "192.168.178.64" in pings  # STALE: prüfen
+
+
+def test_fritz_zaehler_liest_die_64bit_zaehler_und_faellt_zurueck():
+    t64 = "<NewX_AVM_DE_TotalBytesReceived64>5000000000</NewX_AVM_DE_TotalBytesReceived64><NewX_AVM_DE_TotalBytesSent64>700</NewX_AVM_DE_TotalBytesSent64>"
+    assert lan.fritz_zaehler("192.168.178.1", post=lambda tor: t64) == (5000000000, 700)
+    t32 = "<NewTotalBytesReceived>12</NewTotalBytesReceived><NewTotalBytesSent>34</NewTotalBytesSent>"
+    assert lan.fritz_zaehler("192.168.178.1", post=lambda tor: t32) == (12, 34)
+    assert lan.fritz_zaehler("192.168.178.1", post=lambda tor: "<x/>") is None
+
+
+def test_fritz_zaehler_fragt_nur_den_eigenen_router():
+    def nie(tor):
+        raise AssertionError("darf nicht gefragt werden")
+    assert lan.fritz_zaehler("8.8.8.8", post=nie) is None
+
+
+def test_karten_zaehler_liest_proc_net_dev():
+    text = ("Inter-|   Receive\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n"
+            "  br0: 1000 5 0 0 0 0 0 0 2000 6 0 0 0 0 0 0\n    lo: 9 1 0 0 0 0 0 0 9 1 0 0 0 0 0 0\n")
+    assert lan.karten_zaehler("br0", lesen=lambda: text) == (1000, 2000)
+    assert lan.karten_zaehler("eth9", lesen=lambda: text) is None
