@@ -326,7 +326,7 @@ class Lab:
             mehr = {} if motoren else _weitere_quellen()
         self.mehr = mehr  # nur für die Listen (VMs, Container), nicht für den Netzplan
         self._mac_ip: dict = {}
-        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste, routermodell=lan.fritz_modell), "docker": Docker(), "virt": Libvirt()}
+        self.motoren = motoren or {"lan": lan.Heimnetz(suche=lambda: einstellungen.lesen()["suche"], agenda=lan.BEKANNT, ptr=lan.ptr_namen, ssdp=lan.ssdp_suche, fritz=lan.fritz_hosts, dashboard=_dashboard_liste, routermodell=lan.fritz_modell, wan=lan.fritz_zaehler, karten=lan.karten_zaehler), "docker": Docker(), "virt": Libvirt()}
         self.vms = vms or anlegen.VMs(lambda *a: lauf(*virsh(), *a, zeit=3600))
         self.container = container or anlegen.Container(lambda *a: lauf("docker", *a), lambda *a: lauf("docker", *a, zeit=3600))
         self.auftraege = anlegen.Auftraege()

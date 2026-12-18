@@ -193,7 +193,8 @@ const msText = v => v==null ? '' : v.toFixed(v<10?1:0).replace('.',',')+' ms';
 const ROUTER = {x:525, y:-92};
 function kabelweg(k,n){ if(n.baum) return ''; const [sx,sy]=schalter(n); if(sx>=k.x&&sx<=k.x+B) return `M${sx} ${sy}L${k.x+B/2} ${k.y}`;
   const y=k.y+22; return `M${sx} ${sy}L${sx} ${y}L${sx<k.x?k.x:k.x+B} ${y}`; }
-const summe = (netzId) => stand.knoten.filter(k=>k.netz===netzId).reduce((s,k)=>({rx:s.rx+(VERKEHR[k.id]?.rx||0),tx:s.tx+(VERKEHR[k.id]?.tx||0)}),{rx:0,tx:0});
+const wanText = () => { const w = VERKEHR.wan; return ECHT&&w ? ` · ↓ ${zahl(w.rx)} ↑ ${zahl(w.tx)} MBit/s` : ''; };
+const summe = (netzId) => ECHT&&netzId.startsWith('lan:')&&VERKEHR.wan ? VERKEHR.wan : stand.knoten.filter(k=>k.netz===netzId).reduce((s,k)=>({rx:s.rx+(VERKEHR[k.id]?.rx||0),tx:s.tx+(VERKEHR[k.id]?.tx||0)}),{rx:0,tx:0});
 // Funken wandern über alle Leitungen, die im aktuellen (angewendeten) Stand wirklich bestehen
 function funken(zeit){
   const g=document.getElementById('funken'); if(g){
@@ -238,7 +239,7 @@ function zeichnen(){
   for(const k of plan.knoten){ const a=alt(k.id);
     if(a&&a.netz){ const bleibt=a.netz===k.netz; if(bleibt) s+=`<path class="kabel" data-fluss="${k.id}" data-art="kabel" d="${kabelweg(k,netz(a.netz))}"/>`; }
     }
-  s+=`<g class="speicher"><rect x="${ROUTER.x}" y="${ROUTER.y}" width="${B}" height="56"/><text x="${ROUTER.x+14}" y="${ROUTER.y+23}" font-weight="700" font-size="12.5">🌐 Internet</text><text class="dim" x="${ROUTER.x+14}" y="${ROUTER.y+43}">${esc(anschluss())}</text></g>`;
+  s+=`<g class="speicher"><rect x="${ROUTER.x}" y="${ROUTER.y}" width="${B}" height="56"/><text x="${ROUTER.x+14}" y="${ROUTER.y+23}" font-weight="700" font-size="12.5">🌐 Internet</text><text class="dim" x="${ROUTER.x+14}" y="${ROUTER.y+43}">${esc(anschluss())}<tspan id="wanrate">${wanText()}</tspan></text></g>`;
   for(const k of plan.knoten){
     const a = alt(k.id);
     if(k.speicher){ const p=speicher(k.speicher); linie(kurve(k.x+B/2,k.y+H,p.x+B/2,p.y), a&&a.speicher===k.speicher?'':'plan','speicher',k.id,k.speicher, a&&a.speicher===k.speicher?k.id:null); }
@@ -385,6 +386,7 @@ async function laden(){
     if('host' in o){ if(o.host) k.host = o.host, k.host_gewiss = true; else delete k.host, delete k.host_gewiss; } }
   let x = 20, hoch = 400;
   const pos = {};
+  if(ECHT) s.netze = s.netze.filter(n=>n.id.startsWith('lan:') || s.knoten.some(k=>k.netz===n.id || (k.weitere||[]).includes(n.id)));   // leere Netze (Docker-bridge, VM-Netz ohne Gäste) gar nicht erst zeichnen
   NETZE = s.netze.map(n=>{ const drin = s.knoten.filter(k=>k.netz===n.id);
     const namen = [...new Set(drin.map(gruppeVon))].sort((p,q)=>{ const i=REIHE.indexOf(p), j=REIHE.indexOf(q); return (i<0?9:i)-(j<0?9:j)||p.localeCompare(q); });
     if(n.id.startsWith('lan:')){
@@ -419,7 +421,7 @@ function echtbetrieb(){
   $('#ja').onclick = async () => { $('#frage').close(); const schritte = plan.knoten.filter(k=>alt(k.id).netz!==k.netz).map(k=>({id:k.id, von:alt(k.id).netz, nach:k.netz}));
     try{ await api('anwenden',{schritte}); await laden(); sag('Angewendet. Mit „Rückgängig“ zurück.'); }catch(e){ await laden(); sag('⛔ '+e.message); } };
   $('#zurueck').onclick = async () => { try{ await api('zurueck',{}); await laden(); sag('Rückgängig gemacht.'); }catch(e){ await laden(); sag('⛔ '+e.message); } };
-  const takt = async () => { try{ const v = await api('verkehr'); for(const id in v){ VERKEHR[id]=v[id]; const e=document.getElementById('rate-'+id); if(e) e.innerHTML=rate(id); } }catch(e){ sag('⛔ Dienst nicht erreichbar'); } setTimeout(takt,2000); };
+  const takt = async () => { try{ const v = await api('verkehr'); for(const id in v){ VERKEHR[id]=v[id]; const e=document.getElementById('rate-'+id); if(e) e.innerHTML=rate(id); } const wr=document.getElementById('wanrate'); if(wr) wr.textContent=wanText(); }catch(e){ sag('⛔ Dienst nicht erreichbar'); } setTimeout(takt,2000); };
   laden().then(takt).catch(e=>sag('⛔ '+e.message));
   // Geräte kommen und gehen: das Netz alle 20 s neu einlesen – aber nie, während etwas gezogen wird oder eine Vorschau offen ist
   setInterval(async () => { if(zug||svg.offsetParent===null||aenderungen().l.length) return;

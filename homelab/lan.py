@@ -326,6 +326,49 @@ def fritz_hosts(tor: str, post=None, maximal: int = 400) -> list[dict]:
         return [e for e in pool.map(eintrag, range(gesamt)) if e]
 
 
+def fritz_zaehler(tor: str, post=None) -> tuple[int, int] | None:
+    """Live-Zähler der Internetleitung (Router, UPnP „WANCommonInterfaceConfig“, ohne Anmeldung lesbar): (empfangen, gesendet) in Bytes.
+    Nur der eigene Router (private Adresse), nur lesen; bei jedem Fehler None."""
+    art = "urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1"
+    rumpf = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+             f's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetAddonInfos xmlns:u="{art}"/></s:Body></s:Envelope>')
+    try:
+        if not ipaddress.ip_address(tor).is_private:
+            return None
+        if post is None:
+            anfrage = urllib.request.Request(f"http://{tor}:49000/igdupnp/control/WANCommonIFC1", data=rumpf.encode(),
+                                             headers={"Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": f'"{art}#GetAddonInfos"'})
+            with urllib.request.urlopen(anfrage, timeout=2) as a:
+                text = a.read(65536).decode("utf-8", "replace")
+        else:
+            text = post(tor)
+
+        def zahl(*felder):
+            for f in felder:
+                m = re.search(rf"<New{f}>(\d+)</New{f}>", text)
+                if m:
+                    return int(m.group(1))
+            return None
+        rx, tx = zahl("X_AVM_DE_TotalBytesReceived64", "TotalBytesReceived"), zahl("X_AVM_DE_TotalBytesSent64", "TotalBytesSent")
+        return (rx, tx) if rx is not None and tx is not None else None
+    except (ValueError, OSError):
+        return None
+
+
+def karten_zaehler(karte: str, lesen=None) -> tuple[int, int] | None:
+    """Empfangene und gesendete Bytes einer Netzwerkkarte dieses Rechners (/proc/net/dev)."""
+    try:
+        text = lesen() if lesen else Path("/proc/net/dev").read_text(encoding="utf-8")
+        for zeile in text.splitlines():
+            name, _, rest = zeile.partition(":")
+            if name.strip() == karte and rest:
+                w = rest.split()
+                return int(w[0]), int(w[8])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
 def fritz_modell(tor: str, hole=None) -> str:
     """Modellname des eigenen Routers aus seiner öffentlichen Beschreibung (z. B. „FRITZ!Box 6850 LTE“); leer, wenn nicht lesbar."""
     try:
@@ -476,7 +519,7 @@ class Heimnetz:
     aktionen: tuple = ()
 
     def __init__(self, run=None, gateway=None, tabelle=None, name=None, jetzt=time.monotonic, gueltig: float = 20.0,
-                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None, dashboard=None, routermodell=None):
+                 suche=False, agenda=None, uhr=time.time, ptr=None, ssdp=None, fritz=None, dashboard=None, routermodell=None, wan=None, karten=None):
         self.run = run or lauf
         self.suche, self.agenda, self.uhr, self._bekannt, self._rundruf = suche, agenda, uhr, None, None
         self.ptr, self.ssdp, self._ssdp_daten, self._ssdp_zeit, self._ptr_merk, self.fritz = ptr, ssdp, {}, None, {}, fritz
@@ -484,6 +527,7 @@ class Heimnetz:
         self.dashboard, self._dash = dashboard, None  # (Zeit, Daten oder None bei Fehler)
         self.gateway = gateway
         self.tabelle = tabelle
+        self.wan, self.karten, self._weg = wan, karten, None  # Zähler der Internetleitung / der eigenen Netzwerkkarte; _weg = (Router, Karte, eigene Adresse)
         self._fehl = {}  # Adresse → Prüfungen in Folge ohne Antwort
         self.name = name or os.uname().nodename
         self.jetzt, self.gueltig, self._merk = jetzt, gueltig, None
@@ -642,6 +686,7 @@ class Heimnetz:
             raise ValueError("kein Heimnetz gefunden (keine Standardroute)")
         eigene = eigene_adresse(self._versuch("ip", "-4", "-o", "addr", "show", "dev", karte)) if karte else ""
         netz = ipaddress.ip_interface(f"{eigene}/24").network if eigene else ipaddress.ip_network(f"{tor}/24", strict=False)
+        self._weg = (tor, karte, eigene)
         if self.tabelle is None:
             self.tabelle = lade_hersteller()
         if (self.suche() if callable(self.suche) else self.suche) and (self._rundruf is None or self.jetzt() - self._rundruf >= 60):
@@ -756,7 +801,16 @@ class Heimnetz:
         return z[1].split(".")[0] if len(z) > 1 and not z[1].replace(".", "").isdigit() else ""
 
     def zaehler(self):
-        return {}
+        """Echte Zähler für die Leitungen oben im Netzplan: die Internetleitung („wan“) und dieser Rechner."""
+        if not self._weg:
+            return {}
+        tor, karte, eigene = self._weg
+        erg = {}
+        if self.wan and (w := self.wan(tor)):
+            erg["wan"] = w
+        if self.karten and karte and eigene and (k := self.karten(karte)):
+            erg[f"lan:{eigene}"] = k
+        return erg
 
     def gaeste(self):
         return []
