@@ -20,6 +20,15 @@ try:
     import monitor  # noqa: E402
 except ImportError:  # ältere Aktualisierer kennen die Datei noch nicht – sie kommt beim nächsten Lauf
     monitor = None
+try:
+    from fehler import Fehler  # noqa: E402
+    import einstellungen_system  # noqa: E402
+    import geraete  # noqa: E402
+except ImportError:
+    einstellungen_system = geraete = None
+
+    class Fehler(Exception):
+        pass
 
 WEB = HIER / "web"
 PROGRAMME = HIER.parent
@@ -29,6 +38,8 @@ KDE = {"anzeige": "kcm_kscreen", "klang": "kcm_pulseaudio", "netzwerk": "kcm_net
        "drucker": "kcm_printer_manager", "tastatur": "kcm_keyboard", "maus": "kcm_mouse", "benutzer": "kcm_users",
        "schriften": "kcm_fonts", "alle": ""}
 BEDENKZEIT = 15
+GERAETE = ("maus", "tastatur", "drucker", "bluetooth", "benutzer")
+SYSTEM = ("zeit", "energie", "autostart", "programme")
 
 
 def takt(wurzel=Path("/sys/devices/system/cpu")) -> tuple[float | None, float | None]:
@@ -46,10 +57,6 @@ def regler_moeglich() -> list[str]:
         return Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors").read_text().split()
     except OSError:
         return []
-
-
-class Fehler(Exception):
-    pass
 
 
 def lauf(*befehl, gut=(0,)) -> str:
@@ -108,6 +115,8 @@ class Zentrale:
         self.offen = None  # Bildschirmänderung, die noch bestätigt werden muss
         self.cpu_vorher = None
         self.monitor = monitor.Monitor() if monitor else None
+        self.geraete = geraete.Geraete(run, oeffnen) if geraete else None
+        self.einstellungen = einstellungen_system.Einstellungen(run, oeffnen) if geraete else None
         self.schloss = threading.Lock()
 
     # ---- Lesen
@@ -213,6 +222,10 @@ class Zentrale:
         wege = {"anzeige": self.anzeige, "klang": self.klang, "netzwerk": self.netzwerk, "updates": self.updates,
                 "aussehen": self.aussehen, "system": self.system, "router": router.erkennen,
                 "monitor": self.messwerte}
+        if self.geraete:
+            wege.update({n: getattr(self.geraete, n) for n in GERAETE})
+            wege.update({n: getattr(self.einstellungen, n) for n in SYSTEM})
+            wege["druckersuche"] = self.geraete.drucker_suchen
         if bereich not in wege:
             raise Fehler("Unbekannter Bereich.")
         try:
@@ -221,8 +234,14 @@ class Zentrale:
             raise Fehler(f"Antwort nicht verstanden ({type(e).__name__}).") from e
 
     # ---- Ändern
-    def setzen(self, was, wert=None, ziel=None):
+    def setzen(self, was, wert=None, ziel=None, bereich=None):
         with self.schloss:
+            if bereich:  # die eigenen Einstellungsseiten
+                teil = self.geraete if bereich in GERAETE else self.einstellungen if bereich in SYSTEM else None
+                if teil is None:
+                    raise Fehler("Unbekannter Bereich.")
+                getattr(teil, f"{bereich}_setzen")(str(was), wert, str(ziel or ""))
+                return {}
             f = getattr(self, f"_setze_{was}", None) if re.fullmatch(r"[a-z]+", str(was)) else None
             if f is None:
                 raise Fehler("Unbekannte Einstellung.")
@@ -391,7 +410,7 @@ def handler(z: Zentrale, token: str):
             try:
                 d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)) or "{}")
                 if self.path == "/api/setzen":
-                    return self._antwort(200, z.setzen(d.get("was"), d.get("wert"), d.get("ziel")))
+                    return self._antwort(200, z.setzen(d.get("was"), d.get("wert"), d.get("ziel"), d.get("bereich")))
                 if self.path == "/api/oeffnen":
                     z.oeffnen(str(d.get("was")))
                     return self._antwort(200, {})

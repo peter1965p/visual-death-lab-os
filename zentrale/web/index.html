@@ -4,6 +4,7 @@
 :root{color-scheme:dark}
 :root.hell{color-scheme:light}:root.hell body{background:#f4f5f7;color:#1f2229}:root.hell aside{background:#ebedf1}:root.hell .k,:root.hell .stat,:root.hell dialog{background:#fff;color:#1f2229}:root.hell .stat b{color:#1f2229}
 :root.hell aside,:root.hell .k,:root.hell .stat,:root.hell button,:root.hell select,:root.hell input[type=search]{border-color:#d5d8df}:root.hell .stat{border-left-color:#b86e00}:root.hell button,:root.hell select,:root.hell input[type=search]{background-color:#f7f8fa;color:#1f2229}
+:root.hell .feld{background:#f7f8fa;color:#1f2229;border-color:#d5d8df}
 :root.hell aside a:hover,:root.hell aside a.an{background:#dcdfe6}:root.hell aside a.an,:root.hell .k h2{color:#b86e00}:root.hell button.o{color:#b86e00;border-color:#b86e00}:root.hell button.b{color:#1f5fa8;border-color:#1f5fa8}:root.hell .sch{background:#c3c7d0}:root.hell .sch.an{background:#b86e00}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#1a1c22;color:#e7e8ec;font:13px "Noto Sans",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none}
@@ -34,7 +35,9 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 .k.breit{grid-column:1/-1}@media(min-width:1756px){.k.breit{grid-column:span 3}}.gitter.einzeln .k.breit{grid-column:1/-1}
 .ringe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:auto 0}.ring{display:flex;flex-direction:column;align-items:center;gap:3px}
 .ring b{font-size:15px;margin-top:6px}.ring em{font-style:normal;font-weight:700;min-height:19px}.ring text{fill:currentColor;font-size:27px;font-weight:700}
-#monitor{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#monitor[hidden],.gitter[hidden]{display:none}
+#monitor{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#monitor[hidden],.gitter[hidden],#seite[hidden]{display:none}
+#seite{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#seite .k{min-height:0}#seite .z input[type=range]{min-width:120px}#treffer{margin-top:12px}
+.feld{background:#1d1f26;color:#e7e8ec;border:1px solid #383b47;border-radius:7px;padding:5px 9px;font:inherit;user-select:text}
 #monitor .k{min-height:0}#monitor .ganz{grid-column:1/-1}#monitor .zwei{grid-column:span 2}@media(max-width:1100px){#monitor .zwei{grid-column:1/-1}}
 .fakten{flex-direction:row;flex-wrap:wrap;gap:10px 34px}.fakten div{display:flex;flex-direction:column;gap:2px}.fakten b{font-size:15px}
 .kerne{display:grid;grid-template-columns:repeat(auto-fit,minmax(34px,1fr));gap:8px;text-align:center;font-size:11px}.kerne>div{display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -46,12 +49,12 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 </style></head><body>
 <aside><img src="logo-hell.png" alt="Päffgen IT">
 <h4>Zentrale</h4><a class="an" data-seite="">Überblick</a>
-<h4>Gerät</h4><a data-seite="anzeige">Anzeige</a><a data-seite="klang">Klang</a><a data-seite="netzwerk">Netzwerk</a><a data-kde="bluetooth">Bluetooth <i>↗</i></a><a data-kde="drucker">Drucker <i>↗</i></a><a data-kde="tastatur">Tastatur <i>↗</i></a><a data-kde="maus">Maus <i>↗</i></a>
-<h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-kde="benutzer">Benutzer <i>↗</i></a>
-<h4>System</h4><a data-seite="monitor">Systemmonitor</a><a data-seite="updates">Updates und Programme</a><a data-kde="homelab">HomeNet <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Alle KDE-Einstellungen <i>↗</i></a>
+<h4>Gerät</h4><a data-seite="anzeige">Anzeige</a><a data-seite="klang">Klang</a><a data-seite="netzwerk">Netzwerk</a><a data-seite="bluetooth">Bluetooth</a><a data-seite="drucker">Drucker</a><a data-seite="tastatur">Tastatur</a><a data-seite="maus">Maus</a>
+<h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-seite="benutzer">Benutzer</a>
+<h4>System</h4><a data-seite="monitor">Systemmonitor</a><a data-seite="updates">Updates und Programme</a><a data-seite="zeit">Datum und Sprache</a><a data-seite="energie">Energie</a><a data-seite="autostart">Autostart</a><a data-seite="programme">Standardprogramme</a><a data-kde="homelab">HomeNet <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Desktop-Optik (KDE) <i>↗</i></a>
 <div class="stat" id="system"></div></aside>
 <main><header><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
-<div id="meldung"></div><div class="gitter" id="gitter"></div><div id="monitor" hidden></div></main>
+<div id="meldung"></div><div class="gitter" id="gitter"></div><div id="monitor" hidden></div><div id="seite" hidden></div><div id="treffer" class="knoepfe"></div></main>
 <dialog id="behalten"><b>Bildschirm so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
 <script>
 const TOKEN = location.hash.slice(1), $ = s => document.querySelector(s);
@@ -109,7 +112,9 @@ let seite = '';
 function filtern(){ const q = $('#suche').value.trim().toLowerCase();
   document.querySelectorAll('.k').forEach(e=>{ const id=e.dataset.id, k=KARTEN[id]; e.hidden = q ? !(k.titel+' '+k.worte).toLowerCase().includes(q) : !!seite && seite!==id; });
   $('#gitter').classList.toggle('einzeln', !q && !!seite);
-  const mon = !q && seite==='monitor'; $('#gitter').hidden = mon; $('#monitor').hidden = !mon; if(mon) monitor(); }
+  const mon = !q && seite==='monitor', eigen = !q && !!SEITEN[seite];
+  $('#gitter').hidden = mon || eigen; $('#monitor').hidden = !mon; $('#seite').hidden = !eigen; if(mon) monitor(); if(eigen){ $('#seite').innerHTML=''; seiteZeigen(); }
+  $('#treffer').innerHTML = q ? Object.entries(SEITEN).filter(([,s])=>(s.titel+' '+s.worte).toLowerCase().includes(q)).map(([n,s])=>`<button class="o" data-gehe="${n}">${s.titel}</button>`).join('') : ''; }
 async function aendern(was, wert, ziel){
   if(was==='stumm_um'){ was='stumm'; wert=!wert; }
   try{ melde(''); const a = await api('setzen',{was, wert, ziel}); if(a.bedenkzeit) bedenken(a.bedenkzeit); }
@@ -127,7 +132,7 @@ document.addEventListener('click', async e=>{
   const g = e.target.closest('[data-gehe]'); if(g) return document.querySelector(`aside a[data-seite="${g.dataset.gehe}"]`).click();
   const k = e.target.closest('[data-kde]'); if(k){ try{ melde(''); await api('oeffnen',{was:k.dataset.kde}); }catch(f){ melde('⛔ '+f.message); } return; }
   const b = e.target.closest('button[data-was]'); if(b){ const w=b.dataset.wert; return aendern(b.dataset.was, b.dataset.was==='akzent'?w:w==='1', b.dataset.ziel); }
-  const a = e.target.closest('aside a[data-seite]'); if(a){ seite=a.dataset.seite; $('#suche').value=''; document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an',x===a)); $('#titel').textContent = seite==='monitor' ? 'Systemmonitor' : seite ? KARTEN[seite].titel : 'Visual Death Cockpit'; filtern(); }
+  const a = e.target.closest('aside a[data-seite]'); if(a){ seite=a.dataset.seite; $('#suche').value=''; document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an',x===a)); $('#titel').textContent = seite==='monitor' ? 'Systemmonitor' : seite ? (SEITEN[seite]||KARTEN[seite]).titel : 'Visual Death Cockpit'; filtern(); }
 });
 document.addEventListener('change', e=>{ const t=e.target, was=t.dataset.was; if(!was) return;
   if(t.type==='range') return aendern(was, Number(t.value), t.dataset.ziel);
@@ -138,4 +143,4 @@ document.addEventListener('input', e=>{ if(e.target.type==='range') e.target.nex
 $('#suche').oninput = filtern;
 $('#gitter').innerHTML = Object.keys(KARTEN).map(id=>`<div class="k${KARTEN[id].breit?' breit':''}" data-id="${id}"><h2>${KARTEN[id].titel}</h2><div class="d">wird gelesen …</div></div>`).join('');
 Object.keys(KARTEN).forEach(karte); system(); setInterval(()=>{ if(!document.hidden) karte('system'); }, 3000);
-</script><script src="monitor.js"></script></body></html>
+</script><script src="monitor.js"></script><script src="seiten.js"></script></body></html>
