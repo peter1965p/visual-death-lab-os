@@ -4,12 +4,13 @@ Jede Änderung geht über die Werkzeuge des Systems (bluetoothctl, CUPS, KWin, k
 nur, was vorher selbst angeboten wurde; Passwörter fragt immer das System ab, nie das Cockpit."""
 import ctypes
 import os
+import plistlib
 import pwd
 import re
-import shutil
-import subprocess
-import threading
+import shlex
+import time
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from fehler import Fehler
 
@@ -115,6 +116,25 @@ def lampen(ordner: Path) -> dict:
     return stand
 
 
+DRUCK_OPTIONEN = {"PageSize": "Papierformat", "InputSlot": "Papierfach", "MediaType": "Papierart",
+                  "Duplex": "Beidseitig", "ColorModel": "Farbe", "cupsPrintQuality": "Qualität"}
+DRUCK_WERTE = {"None": "einseitig", "DuplexNoTumble": "lange Kante", "DuplexTumble": "kurze Kante", "Gray": "Schwarzweiß",
+               "RGB": "Farbe", "Draft": "Entwurf", "Normal": "normal", "High": "hoch", "Auto": "automatisch",
+               "Manual": "manuell", "Tray1": "Fach 1", "Tray2": "Fach 2", "Envelope": "Umschlag", "Plain": "Normalpapier"}
+DRUCK_MELDUNGEN = {"media-empty": "Papier fehlt", "media-needed": "Papier nachlegen", "media-jam": "Papierstau",
+                   "media-low": "Papier wird knapp", "toner-low": "Toner wird knapp", "toner-empty": "Toner leer",
+                   "marker-supply-low": "Toner wird knapp", "marker-supply-empty": "Toner leer",
+                   "door-open": "Klappe offen", "cover-open": "Klappe offen", "offline": "nicht erreichbar",
+                   "paused": "angehalten", "connecting-to-device": "Verbindung wird aufgebaut"}
+IPP_ABFRAGE = "/usr/share/cups/ipptool/get-printer-attributes.test"
+
+
+def _klartext(avahi: str) -> str:
+    """avahi-browse schreibt Sonderzeichen als \\032 (Byte, dezimal)."""
+    roh = re.sub(rb"\\(\d{3}|.)", lambda m: bytes([int(m[1])]) if len(m[1]) == 3 else m[1], avahi.encode())
+    return roh.decode(errors="replace")
+
+
 def _wert(text: str):
     """Antwort von busctl get-property („b true“, „d 0.4“, „s "Name"“) als Python-Wert."""
     art, _, rest = text.strip().partition(" ")
@@ -134,6 +154,7 @@ class Geraete:
         self.sys_bt = Path(sys_bt)
         self.eingabeliste = Path(eingabeliste)
         self.leds = Path(leds)
+        self._gemerkt = {}
 
     def _config(self, datei: str, gruppe: list[str], schluessel: str, sonst: str = "") -> str:
         gruppen = [a for g in gruppe for a in ("--group", g)]
@@ -230,12 +251,75 @@ class Geraete:
         self.run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
 
     # ---- Drucker
+    def _dienste(self) -> dict:
+        """Drucker, die sich im Netz melden: Name → Adresse, Anschluss und IPP-Pfad."""
+        if not self._laeuft("avahi-daemon"):
+            return {}
+        funde = {}
+        for zeile in self.run("avahi-browse", "-rptk", "_ipp._tcp", gut=(0, 1, 2)).split("\n"):
+            f = zeile.split(";", 9)
+            if len(f) == 10 and f[0] == "=" and f[2] == "IPv4":
+                txt = dict(t.split("=", 1) for t in shlex.split(f[9]) if "=" in t)
+                funde[_klartext(f[3])] = {"ip": f[7], "port": int(f[8]), "pfad": txt.get("rp", "ipp/print")}
+        return funde
+
+    def _geraet(self, uri: str) -> dict | None:
+        """Wo steckt das Gerät hinter einer Druckeradresse? None bei USB und Unbekanntem."""
+        teile = urlsplit(uri)
+        if "._ipp" in teile.netloc:
+            return self._dienste().get(unquote(teile.netloc).split("._ipp")[0])
+        if teile.scheme in ("ipp", "ipps", "socket", "lpd", "http") and teile.hostname not in (None, "localhost"):
+            return {"ip": teile.hostname, "port": 631, "pfad": teile.path.lstrip("/") or "ipp/print"}
+        return None
+
+    def _auskunft(self, uri: str) -> dict:
+        """Modell, Toner und Meldungen direkt vom Drucker; eine halbe Minute lang gemerkt."""
+        alt = self._gemerkt.get(uri)
+        if alt and time.monotonic() - alt[0] < 30:
+            return alt[1]
+        geraet, info = self._geraet(uri), {}
+        if geraet:
+            info["ip"] = geraet["ip"]
+            try:
+                roh = self.run("ipptool", "-T", "5", "-X", f"ipp://{geraet['ip']}:{geraet['port']}/{geraet['pfad']}",
+                               IPP_ABFRAGE, gut=(0, 1))
+                a = {k: v for g in plistlib.loads(roh.encode())["Tests"][0]["ResponseAttributes"] for k, v in g.items()}
+            except (Fehler, plistlib.InvalidFileException, ValueError, KeyError, IndexError):
+                a = {}
+            liste = lambda k: a[k] if isinstance(a.get(k), list) else [a[k]] if k in a else []
+            info["modell"] = str(a.get("printer-make-and-model", ""))
+            info["toner"] = [{"name": str(n), "stand": s, "knapp": k} for n, s, k in
+                             zip(liste("marker-names"), liste("marker-levels"),
+                                 liste("marker-low-levels") or [10] * 9) if isinstance(s, int) and 0 <= s <= 100]
+            info["meldungen"] = [DRUCK_MELDUNGEN.get(m, m) for m in
+                                 (re.sub(r"-(report|warning|error)$", "", str(g)) for g in liste("printer-state-reasons"))
+                                 if m != "none"]
+        self._gemerkt[uri] = (time.monotonic(), info)
+        return info
+
+    def _optionen(self, name: str) -> list[dict]:
+        liste = []
+        for zeile in self.run("lpoptions", "-p", name, "-l", gut=(0, 1)).split("\n"):
+            m = re.match(r"(\w+)/[^:]*: (.+)$", zeile)
+            if not m or m[1] not in DRUCK_OPTIONEN:
+                continue
+            werte = m[2].split()
+            jetzt = next((w[1:] for w in werte if w.startswith("*")), "")
+            werte = [w.lstrip("*") for w in werte if not w.lstrip("*").startswith("Custom.")]
+            if len(werte) > 1:
+                liste.append({"id": m[1], "titel": DRUCK_OPTIONEN[m[1]], "jetzt": jetzt,
+                              "wahl": [[w, DRUCK_WERTE.get(w, w)] for w in werte]})
+        return sorted(liste, key=lambda o: list(DRUCK_OPTIONEN).index(o["id"]))
+
     def drucker(self) -> dict:
         standard = re.search(r"destination: (\S+)", self.run("lpstat", "-d", gut=(0, 1)))
         liste = []
+        adressen = dict(re.findall(r"^device for (\S+): (\S+)$", self.run("lpstat", "-v", gut=(0, 1)), re.M))
         for name, zustand in re.findall(r"^printer (\S+) (.*)$", self.run("lpstat", "-p", gut=(0, 1)), re.M):
             liste.append({"name": name, "bereit": "disabled" not in zustand, "druckt": "printing" in zustand,
-                          "standard": bool(standard) and standard.group(1) == name})
+                          "standard": bool(standard) and standard.group(1) == name,
+                          "info": self._auskunft(adressen[name]) if name in adressen else {},
+                          "optionen": self._optionen(name)})
         auftraege = [{"id": z.split()[0], "text": " ".join(z.split()[1:])}
                      for z in self.run("lpstat", "-o", gut=(0, 1)).split("\n") if z.strip()]
         return {"drucker": liste, "auftraege": auftraege[:50]}
@@ -249,7 +333,8 @@ class Geraete:
             uri = uri.strip()
             if uri.startswith(("ipp://", "ipps://")):
                 roh = re.sub(r"\._ipps?\._tcp.*$", "", uri.split("://", 1)[1]).replace("%20", " ")
-                funde.append({"uri": uri, "name": roh})
+                geraet = self._geraet(uri)
+                funde.append({"uri": uri, "name": roh, "ip": geraet["ip"] if geraet else ""})
         return {"funde": funde, "dienst": True}
 
     def _verwalten(self, *befehl):
@@ -270,6 +355,13 @@ class Geraete:
     def drucker_setzen(self, was: str, wert, ziel: str):
         if was == "suchdienst":
             return self._einschalten("avahi-daemon.service")
+        if was == "webseite":  # nur die Seite des Geräts selbst, keine Adresse, die es vorschlägt
+            geraet = next((d["info"] for d in self.drucker()["drucker"] if d["name"] == ziel), None)
+            if geraet is None:
+                geraet = next((f for f in self.drucker_suchen()["funde"] if f["uri"] == ziel), None)
+            if not geraet or not re.fullmatch(r"[0-9a-fA-F.:]+", geraet.get("ip", "")):
+                raise Fehler("Dieser Drucker hat keine eigene Seite.")
+            return self.oeffnen(["xdg-open", f"http://{geraet['ip']}/"])
         if was == "neu":
             if ziel not in [f["uri"] for f in self.drucker_suchen()["funde"]] or not DRUCKERNAME.fullmatch(str(wert)):
                 raise Fehler("Bitte einen gefundenen Drucker und einen Namen aus Buchstaben, Ziffern, _ und - wählen.")
@@ -283,6 +375,12 @@ class Geraete:
             raise Fehler("Diesen Drucker gibt es nicht.")
         if was == "standard":
             self.run("lpoptions", "-d", ziel)
+        elif was == "option":
+            optionen = next(d["optionen"] for d in stand["drucker"] if d["name"] == ziel)
+            if not any(isinstance(wert, list) and len(wert) == 2 and o["id"] == wert[0]
+                       and wert[1] in [w[0] for w in o["wahl"]] for o in optionen):
+                raise Fehler("Diese Vorgabe bietet der Drucker nicht an.")
+            self.run("lpoptions", "-p", ziel, "-o", f"{wert[0]}={wert[1]}")
         elif was == "testseite":
             self.run("lp", "-d", ziel, "/usr/share/cups/data/testprint")
         elif was == "entfernen":

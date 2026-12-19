@@ -55,7 +55,8 @@ def test_nur_angebotene_werte(tmp_path):
 def test_drucker_und_suchdienst(tmp_path):
     g, b = geraete(tmp_path, {"lpstat -d": "system default destination: HP", "lpstat -p": "printer HP is idle.\n",
                               "systemctl is-active": "inactive\n"})
-    assert g.drucker()["drucker"] == [{"name": "HP", "bereit": True, "druckt": False, "standard": True}]
+    assert g.drucker()["drucker"] == [{"name": "HP", "bereit": True, "druckt": False, "standard": True,
+                                       "info": {}, "optionen": []}]
     assert g.drucker_suchen() == {"funde": [], "dienst": False}
     g.drucker_setzen("suchdienst", True, "")
     assert b.geoeffnet == [["pkexec", "systemctl", "enable", "--now", "avahi-daemon.service"]]
@@ -147,3 +148,27 @@ def test_abgebrochenes_passwort_beim_drucker_wird_gemeldet(tmp_path):
     g = Geraete(run, lambda b: None, tmp_path, tmp_path / "bt")
     with pytest.raises(Fehler, match="Abgebrochen"):
         g.drucker_setzen("entfernen", True, "HP")
+
+
+def test_drucker_auskunft_vorgaben_und_eigene_seite(tmp_path):
+    import plistlib
+    antwort = plistlib.dumps({"Tests": [{"ResponseAttributes": [{}, {
+        "printer-make-and-model": "HP M425dn", "marker-names": "Black CF280A", "marker-levels": 12,
+        "marker-low-levels": 15, "printer-state-reasons": "media-empty-warning",
+        "printer-more-info": "http://boese.example/"}]}]}).decode()
+    b = Befehle({
+        "lpstat -v": "device for HP: ipp://HP%20LaserJet%20(27C3F7)._ipp._tcp.local/\n",
+        "lpstat -p": "printer HP is idle.\n", "systemctl is-active": "active\n",
+        "avahi-browse": '=;br0;IPv4;HP\\032LaserJet\\032\\04027C3F7\\041;Internet Printer;local;x.local;192.168.1.47;631;"rp=ipp/print" "ty=HP"\n',
+        "ipptool": antwort, "lpoptions -p HP -l": "Duplex/2-Sided Printing: *None DuplexNoTumble\nFoo/Bar: a b\n"})
+    g = Geraete(b.run, b.geoeffnet.append, tmp_path, tmp_path / "bt")
+    p = g.drucker()["drucker"][0]
+    assert p["info"] == {"ip": "192.168.1.47", "modell": "HP M425dn", "meldungen": ["Papier fehlt"],
+                         "toner": [{"name": "Black CF280A", "stand": 12, "knapp": 15}]}
+    assert [o["id"] for o in p["optionen"]] == ["Duplex"]
+    g.drucker_setzen("option", ["Duplex", "DuplexNoTumble"], "HP")
+    assert b.gelaufen[-1] == ("lpoptions", "-p", "HP", "-o", "Duplex=DuplexNoTumble")
+    with pytest.raises(Fehler):
+        g.drucker_setzen("option", ["Duplex", "x; rm"], "HP")
+    g.drucker_setzen("webseite", True, "HP")
+    assert b.geoeffnet == [["xdg-open", "http://192.168.1.47/"]]

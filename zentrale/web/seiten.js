@@ -7,6 +7,16 @@ const auswahl = (was, werte, an, ziel='') => `<select data-s="${was}" data-ziel=
 const schieber = (was, min, max, wert, ziel='', einheit='') => `<input type="range" min="${min}" max="${max}" value="${wert}" data-s="${was}" data-ziel="${esc(ziel)}" data-einheit="${einheit}"><span style="width:62px;text-align:right">${wert}${einheit}</span>`;
 const minuten = m => m ? (m < 60 ? m+' Minuten' : (m/60)+(m===60?' Stunde':' Stunden')) : 'nie';
 
+function druckerKarte(p){
+  const i = p.info || {}, meldungen = i.meldungen || [];
+  const lage = meldungen.length ? meldungen.join(', ') : p.druckt ? 'druckt gerade' : p.bereit ? 'bereit' : 'angehalten';
+  const toner = (i.toner||[]).map(t => { const farbe = t.stand <= t.knapp ? ROT : t.stand <= t.knapp+15 ? ORANGE : GRUEN;
+    return `<div class="z"><span class="d">${esc(t.name)}</span><b style="color:${farbe}">${t.stand} %</b></div>${balken(t.stand, farbe)}`; }).join('');
+  return karteS(esc(p.name), p.standard?'Standard':'', `<div><span class="punkt ${p.bereit && !meldungen.length?'an':''}"></span>${esc(lage)}</div>
+    ${i.modell?zeile('Modell', `<span>${esc(i.modell)}</span>`):''}${i.ip?zeile('Adresse', `<span>${esc(i.ip)}</span>`):''}${toner}
+    ${p.optionen.map(o => zeile(o.titel, auswahl('option', o.wahl.map(([w,t])=>[[o.id,w],t]), [o.id,o.jetzt], p.name))).join('')}
+    <div class="knoepfe">${i.ip?knopf('webseite','Druckerseite öffnen',p.name,true,'o'):''}${p.standard?'':knopf('standard','Als Standard',p.name)}${knopf('testseite','Testseite drucken',p.name)}${knopf('entfernen','Entfernen',p.name,true,'',true)}</div>`);
+}
 const SEITEN = {
   anzeige: {titel:'Anzeige', worte:'bildschirm monitor auflösung drehen anordnung helligkeit', bau: d => {
     const an = d.bildschirme.filter(b=>b.an).sort((a,b)=>a.x-b.x);
@@ -36,8 +46,7 @@ const SEITEN = {
       + karteS('Verhalten', '', zeile('Wartezeit bis zur Wiederholung', `<span class="z" style="flex:1">${schieber('pause',150,1500,d.pause,'',' ms')}</span>`)
         + zeile('Zeichen pro Sekunde', `<span class="z" style="flex:1">${schieber('rate',2,80,d.rate)}</span>`) + zeile('Ziffernblock beim Start an', sch('numlock',d.numlock)))},
   drucker: {titel:'Drucker', worte:'drucker drucken auftrag warteschlange testseite', bau: d =>
-      d.drucker.map(p => karteS(esc(p.name), p.standard?'Standard':'', `<div><span class="punkt ${p.bereit?'an':''}"></span>${p.druckt?'druckt gerade':p.bereit?'bereit':'angehalten'}</div>
-        <div class="knoepfe">${p.standard?'':knopf('standard','Als Standard',p.name)}${knopf('testseite','Testseite drucken',p.name)}${knopf('entfernen','Entfernen',p.name,true,'',true)}</div>`)).join('')
+      d.drucker.map(druckerKarte).join('')
       + karteS('Drucker hinzufügen', 'im Netzwerk', `<div class="d">Gesucht wird nach Druckern, die ohne Treiber funktionieren.</div><div id="funde"></div><div class="knoepfe"><button class="o" data-suche="1">Netzwerk durchsuchen</button></div>`)
       + karteS('Warteschlange', `${d.auftraege.length} Aufträge`, d.auftraege.map(a => `<div class="z"><span>${esc(a.id)} <span class="d">${esc(a.text)}</span></span>${knopf('abbrechen','Abbrechen',a.id,true,'')}</div>`).join('') || '<div class="d">Nichts in der Warteschlange.</div>')},
   bluetooth: {titel:'Bluetooth', worte:'bluetooth kopfhörer koppeln', bau: d => d.dienst===false ? karteS('Bluetooth','Dienst aus',`<div class="d">Ein Adapter ist da, der Bluetooth-Dienst läuft noch nicht.</div><div class="knoepfe">${knopf('dienst','Dienst einschalten','',true,'o')}</div>`) : !d.adapter ? karteS('Bluetooth','kein Adapter','<div class="d">In diesem Rechner steckt kein Bluetooth-Adapter. Mit einem USB-Stick erscheinen die Geräte hier.</div>') :
@@ -85,7 +94,7 @@ async function tun(was, wert, ziel){
 document.addEventListener('click', async e => {
   const t = e.target;
   if(t.dataset.suche){ $('#funde').innerHTML = '<div class="d">Suche läuft …</div>';
-    try{ const r = await api('druckersuche'); $('#funde').innerHTML = r.dienst===false ? `<div class="d">Zum Suchen braucht es den Suchdienst (Avahi).</div><div class="knoepfe">${knopf('suchdienst','Suchdienst einschalten')}</div>` : r.funde.map(f => `<div class="z"><span>${esc(f.name)}</span><span><input class="feld" value="${esc(f.name.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,40).replace(/^_+|_+$/g,''))}"> <button class="b" data-hinzu="${esc(f.uri)}">Hinzufügen</button></span></div>`).join('') || '<div class="d">Keinen gefunden.</div>'; }
+    try{ const r = await api('druckersuche'); $('#funde').innerHTML = r.dienst===false ? `<div class="d">Zum Suchen braucht es den Suchdienst (Avahi).</div><div class="knoepfe">${knopf('suchdienst','Suchdienst einschalten')}</div>` : r.funde.map(f => `<div class="z"><span>${esc(f.name)}</span><span><input class="feld" value="${esc(f.name.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,40).replace(/^_+|_+$/g,''))}"> <button class="b" data-hinzu="${esc(f.uri)}">Hinzufügen</button> ${f.ip?knopf('webseite','Druckerseite',f.uri):''}</span></div>`).join('') || '<div class="d">Keinen gefunden.</div>'; }
     catch(f){ $('#funde').innerHTML = `<div class="f">${esc(f.message)}</div>`; } return; }
   if(t.dataset.hinzu){ const n = t.previousElementSibling.value.trim(), uri = t.dataset.hinzu; t.textContent = 'Wird eingerichtet …'; t.disabled = true;
     await tun('neu', n, uri); $('#funde') && ($('#funde').innerHTML = ''); return; }
