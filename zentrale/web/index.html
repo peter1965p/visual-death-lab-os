@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab-Zentrale</title>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visual Death Cockpit</title>
 <style>
 :root{color-scheme:dark}
 :root.hell{color-scheme:light}:root.hell body{background:#f4f5f7;color:#1f2229}:root.hell aside{background:#ebedf1}:root.hell .k,:root.hell .stat,:root.hell dialog{background:#fff;color:#1f2229}:root.hell .stat b{color:#1f2229}
@@ -37,9 +37,9 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 <h4>Zentrale</h4><a class="an" data-seite="">Überblick</a>
 <h4>Gerät</h4><a data-seite="anzeige">Anzeige</a><a data-seite="klang">Klang</a><a data-seite="netzwerk">Netzwerk</a><a data-kde="bluetooth">Bluetooth <i>↗</i></a><a data-kde="drucker">Drucker <i>↗</i></a><a data-kde="tastatur">Tastatur <i>↗</i></a><a data-kde="maus">Maus <i>↗</i></a>
 <h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-kde="benutzer">Benutzer <i>↗</i></a>
-<h4>System</h4><a data-seite="updates">Updates und Programme</a><a data-kde="homelab">HomeLab <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Alle KDE-Einstellungen <i>↗</i></a>
+<h4>System</h4><a data-seite="updates">Updates und Programme</a><a data-kde="homelab">HomeNet <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Alle KDE-Einstellungen <i>↗</i></a>
 <div class="stat" id="system"></div></aside>
-<main><header><div><h1 id="titel">Lab-Zentrale</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
+<main><header><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
 <div id="meldung"></div><div class="gitter" id="gitter"></div></main>
 <dialog id="behalten"><b>Bildschirm so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
 <script>
@@ -95,7 +95,7 @@ $('#behalten').addEventListener('cancel', e=>{ e.preventDefault(); antworten(fal
 document.addEventListener('click', async e=>{
   const k = e.target.closest('[data-kde]'); if(k){ try{ melde(''); await api('oeffnen',{was:k.dataset.kde}); }catch(f){ melde('⛔ '+f.message); } return; }
   const b = e.target.closest('button[data-was]'); if(b){ const w=b.dataset.wert; return aendern(b.dataset.was, b.dataset.was==='akzent'?w:w==='1', b.dataset.ziel); }
-  const a = e.target.closest('aside a[data-seite]'); if(a){ seite=a.dataset.seite; $('#suche').value=''; document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an',x===a)); $('#titel').textContent = seite?KARTEN[seite].titel:'Lab-Zentrale'; filtern(); }
+  const a = e.target.closest('aside a[data-seite]'); if(a){ seite=a.dataset.seite; $('#suche').value=''; document.querySelectorAll('aside a').forEach(x=>x.classList.toggle('an',x===a)); $('#titel').textContent = seite?KARTEN[seite].titel:'Visual Death Cockpit'; filtern(); }
 });
 document.addEventListener('change', e=>{ const t=e.target, was=t.dataset.was; if(!was) return;
   if(t.type==='range') return aendern(was, Number(t.value), t.dataset.ziel);

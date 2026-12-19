@@ -57,7 +57,7 @@ svg text { font-family: "Noto Sans", sans-serif; }
 <tr><td>Plattenaufteilung</td><td>GPT mit 1 MB BIOS-Boot, 2 GB EFI (/boot) und btrfs mit den Teilvolumen @, @home, @log und @pkg</td></tr>
 <tr><td>Bootloader</td><td>Limine, startet auf UEFI- und BIOS-Rechnern von derselben Platte</td></tr>
 <tr><td>ISO</td><td>2,45 GB (archiso), UEFI und BIOS, Datenträgername ITLAB_JJJJMM, Bau in einer Arch-VM in 10 bis 15 Minuten</td></tr>
-<tr><td>Eingebaut</td><td>HomeLab 0.2, Lab-Zentrale, Windows-Umzug, Visual Death SysUpdate, AdGuard Home, Visual Studio Code mit Coding Forever, Visual Death DB Studio, Visual Death Art, paru</td></tr>
+<tr><td>Eingebaut</td><td>HomeLab 0.2, Visual Death Cockpit, Windows-Umzug, Visual Death SysUpdate, AdGuard Home, Visual Studio Code mit Coding Forever, Visual Death DB Studio, Visual Death Art, paru</td></tr>
 <tr><td>Automatische Tests</td><td>113 Tests (Installer, Systemerkennung, HomeLab, Updater)</td></tr>
 <tr><td>Getestet auf</td><td>HP-Laptop mit Toshiba-NVMe (256 GB), 8 Kernen und 15,4 GB RAM, UEFI, gestartet von einem Ventoy-Stick</td></tr>
 <tr><td>Quellcode</td><td>öffentlich auf GitHub: github.com/peter1965p/visual-death-lab-os</td></tr>
@@ -87,7 +87,7 @@ svg text { font-family: "Noto Sans", sans-serif; }
   <rect x="16" y="144" width="728" height="116" rx="8" fill="#f7f9fc" stroke="#4a8fd8" stroke-width="1.5"/>
   <text x="30" y="166" font-size="12.5" font-weight="700" fill="#1f1f1d">Installiertes System · Arch Linux + KDE Plasma + COSMIC-Anmeldebild · btrfs mit Schnappschüssen · Limine</text>
   <rect x="30" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="40" y="200" font-size="11" font-weight="700" fill="#1f1f1d">HomeLab 0.2</text><text x="40" y="216" font-size="10" fill="#555">VMs, Container, Docker,</text><text x="40" y="229" font-size="10" fill="#555">Netzplan, AdGuard Home</text>
-  <rect x="204" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="214" y="200" font-size="11" font-weight="700" fill="#1f1f1d">Lab-Zentrale</text><text x="214" y="216" font-size="10" fill="#555">Anzeige, Klang, Netz,</text><text x="214" y="229" font-size="10" fill="#555">Updates an einem Ort</text>
+  <rect x="204" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="214" y="200" font-size="11" font-weight="700" fill="#1f1f1d">Visual Death Cockpit</text><text x="214" y="216" font-size="10" fill="#555">Anzeige, Klang, Netz,</text><text x="214" y="229" font-size="10" fill="#555">Updates an einem Ort</text>
   <rect x="378" y="180" width="164" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="388" y="200" font-size="11" font-weight="700" fill="#1f1f1d">Entwicklung</text><text x="388" y="216" font-size="10" fill="#555">VS Code + Coding Forever,</text><text x="388" y="229" font-size="10" fill="#555">DB Studio, Art, paru</text>
   <rect x="552" y="180" width="180" height="68" rx="5" fill="#fff" stroke="#c9d6e6"/><text x="562" y="200" font-size="11" font-weight="700" fill="#1f1f1d">SysUpdate + Windows-Umzug</text><text x="562" y="216" font-size="10" fill="#555">Updates, Daten von Windows</text><text x="562" y="229" font-size="10" fill="#555">sichern und zurückspielen</text>
   <path d="M380 260 L380 290" stroke="#f5a623" stroke-width="2" stroke-dasharray="5 3"/><path d="M380 292 L375 284 M380 292 L385 284" stroke="#f5a623" stroke-width="2"/>
@@ -133,11 +133,11 @@ svg text { font-family: "Noto Sans", sans-serif; }
 <h2>Das fertige System</h2>
 <table>
 <thead><tr><th style="width:24%">Baustein</th><th>Umsetzung</th></tr></thead><tbody>
-<tr><td>Anmeldung und Desktop</td><td>cosmic-greeter über greetd mit eigenem Anmeldebild, danach KDE Plasma mit eigenem Farbschema; die Taskleiste startet mit Lab-Zentrale, Kate, Dolphin und Firefox</td></tr>
+<tr><td>Anmeldung und Desktop</td><td>cosmic-greeter über greetd mit eigenem Anmeldebild, danach KDE Plasma mit eigenem Farbschema; die Taskleiste startet mit Visual Death Cockpit, Kate, Dolphin und Firefox</td></tr>
 <tr><td>Energiesparen</td><td>bei Netzbetrieb sind Bildschirmabschaltung, Ruhezustand und Sperrbildschirm aus (im Live- und im installierten System); wer will, schaltet sie selbst ein</td></tr>
 <tr><td>WLAN</td><td>die im Live-System eingerichtete Verbindung wird ins installierte System kopiert</td></tr>
 <tr><td>HomeLab 0.2</td><td>Netzplan, Übersicht, virtuelle Maschinen, Container und Docker, ein Dienst auf 127.0.0.1 mit Token</td></tr>
-<tr><td>Lab-Zentrale</td><td>Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort; liest die echten Werte des Rechners</td></tr>
+<tr><td>Visual Death Cockpit</td><td>Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort; liest die echten Werte des Rechners</td></tr>
 <tr><td>Visual Death SysUpdate</td><td>Arch-Pakete, jetzt mit eigenem Schritt für die Lab-Programme und, wenn gewünscht, AUR</td></tr>
 <tr><td>AdGuard Home</td><td>Standard-Container im HomeLab, wird beim ersten Start angelegt (Einrichtung unter http://localhost:3000); ist Port 53 belegt, startet er ohne DNS-Port</td></tr>
 <tr><td>Entwicklung</td><td>Visual Studio Code (Microsoft-Build aus dem AUR, nicht Code - OSS) mit der eigenen Erweiterung Coding Forever; base-devel, Node.js, Python, Rust, Go, Docker</td></tr>
@@ -162,7 +162,7 @@ svg text { font-family: "Noto Sans", sans-serif; }
 <p>Nach der Installation soll nichts mehr mit Stick oder Konsole nötig sein. Ein Zeitplan holt alles selbst.</p>
 <table>
 <thead><tr><th style="width:24%">Baustein</th><th>Umsetzung</th></tr></thead><tbody>
-<tr><td>Lab-Programme</td><td><code>itlab-aktualisieren</code> lädt den Stand aus dem öffentlichen GitHub-Repo und ersetzt nur HomeLab, Lab-Zentrale, Umzug, Starter, Menüeinträge, Erweiterungen und Zeitpläne; die ersetzten Dateien werden vorher gesichert (<code>/var/lib/itlab/sicherung</code>)</td></tr>
+<tr><td>Lab-Programme</td><td><code>itlab-aktualisieren</code> lädt den Stand aus dem öffentlichen GitHub-Repo und ersetzt nur HomeLab, Visual Death Cockpit, Umzug, Starter, Menüeinträge, Erweiterungen und Zeitpläne; die ersetzten Dateien werden vorher gesichert (<code>/var/lib/itlab/sicherung</code>)</td></tr>
 <tr><td>Paketliste</td><td><code>pakete.txt</code> im Repo nennt Pakete aus den offiziellen Arch-Quellen, die nachinstalliert werden, mit Abschnitten wie „wenn libvirt“; höchstens 40 pro Lauf, geprüfte Namen, nur Pakete, die es gibt</td></tr>
 <tr><td>Zeitplan</td><td><code>itlab-aktualisieren.timer</code> läuft 4 Minuten nach jedem Start und danach täglich; SysUpdate aktualisiert die Arch-Pakete täglich um 4 Uhr, ohne einen Laptop aufzuwecken</td></tr>
 <tr><td>Einmal eingeschaltet</td><td>der Zeitplan wird bei Installation, Umbau und beim ersten Update gesetzt und danach nie wieder angefasst: Wer ihn abschaltet, behält das so</td></tr>
@@ -206,7 +206,7 @@ svg text { font-family: "Noto Sans", sans-serif; }
 <tr><td>Benutzerliste bei btrfs-Quellen leer</td><td>das Home liegt im Teilvolumen @home, nicht im Wurzelvolumen</td><td>Benutzer werden im Geschwister-Teilvolumen gesucht</td></tr>
 <tr><td>Überblick ohne Knöpfe</td><td>durch die neue Seite „System“ verschob sich die Seitenzählung um eins</td><td>Bedingung auf alle Seiten bis zur Installation angepasst</td></tr>
 <tr><td>HomeLab: „virtqemud-sock“ fehlt</td><td>aktuelles libvirt arbeitet modular; der Installer hatte nur <code>libvirtd.socket</code> aktiviert und dem Benutzer keine Gruppen gegeben</td><td>Dienste <code>virtqemud</code>, <code>virtnetworkd</code>, <code>virtstoraged</code>, <code>virtnodedevd</code>, <code>virtlogd</code> und die Gruppen docker und libvirt in Installation, Umbau und Reparatur</td></tr>
-<tr><td>Taskleiste zeigt Einstellungen statt Lab-Zentrale</td><td>das Plasma-Widget liest gespeicherte Starter erst nach einem Neustart der Shell</td><td>die Starter werden per D-Bus gesetzt und plasmashell wird neu gestartet</td></tr>
+<tr><td>Taskleiste zeigt Einstellungen statt Visual Death Cockpit</td><td>das Plasma-Widget liest gespeicherte Starter erst nach einem Neustart der Shell</td><td>die Starter werden per D-Bus gesetzt und plasmashell wird neu gestartet</td></tr>
 <tr><td>Ventoy: „Syntax error in ventoy.json“</td><td>die Datei <code>/ventoy/ventoy.json</code> war leer (0 Byte)</td><td>gültiges JSON eingetragen</td></tr>
 <tr><td>AdGuard ohne DNS-Port</td><td>Port 53 war auf dem Laptop schon belegt</td><td>das HomeLab startet den Container ohne Port 53, die Weboberfläche bleibt</td></tr>
 <tr><td>Code - OSS statt Visual Studio Code</td><td>das Arch-Paket <code>code</code> ist Code - OSS</td><td>Microsofts Build aus dem AUR, gebaut als unprivilegierter Benutzer; Code - OSS wird entfernt</td></tr>
@@ -234,8 +234,8 @@ svg text { font-family: "Noto Sans", sans-serif; }
 <h3>HomeLab</h3>
 <figure><img src="bilder/foto-vm.jpg" alt=""><figcaption>Neue VM anlegen: Der Laptop besteht alle Prüfpunkte (Virtualisierung, KVM, libvirt, Kerne, Arbeitsspeicher, Platz, Name, Netz); der Hinweis zur fehlenden ISO ist gewollt.</figcaption></figure>
 <figure><img src="bilder/foto-docker.jpg" alt=""><figcaption>Docker-Übersicht: AdGuard Home läuft als Standard-Container, Port 3000, 23 MB Arbeitsspeicher.</figcaption></figure>
-<h3>Lab-Zentrale</h3>
-<figure><img src="bilder/19-lab-zentrale-echt.png" alt=""><figcaption>Die Lab-Zentrale mit den echten Werten des Arbeitsrechners: Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort.</figcaption></figure>
+<h3>Visual Death Cockpit</h3>
+<figure><img src="bilder/19-lab-zentrale-echt.png" alt=""><figcaption>Das Visual Death Cockpit mit den echten Werten des Arbeitsrechners: Anzeige, Klang, Netzwerk, Aussehen und Updates an einem Ort.</figcaption></figure>
 
 <h2>Was noch offen ist</h2>
 <ul>

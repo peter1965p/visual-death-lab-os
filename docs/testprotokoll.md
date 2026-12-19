@@ -46,7 +46,7 @@ Limine → Anmeldung (Lab-Look) → KDE-Desktop. Damit sind die Korrekturen 1 un
 - Installation mit Heim-Lab ohne Handgriff durchgelaufen
 - Umzug: im Live-System auf USB gesichert (vorherige ISO + Korrektur), im neuen System beim ersten Anmelden
   automatisch gefunden, alle Dateien und das Firefox-Profil zurückgeholt (Bild 22)
-- Docker und libvirt ohne sudo nutzbar, HomeLab im Echtbetrieb (Bild 23), Lab-Zentrale (Bild 24)
+- Docker und libvirt ohne sudo nutzbar, HomeLab im Echtbetrieb (Bild 23), Visual Death Cockpit (Bild 24)
 - Nicht geprüft: Start über Ventoy, echte Hardware, WLAN, Secure Boot, Änderungen an Auflösung/Klang
 - Kleinigkeit: waagerechter Rollbalken in der Seitenleiste der Zentrale (im Quelltext behoben, nicht in dieser ISO)
 
