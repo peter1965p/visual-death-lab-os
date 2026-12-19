@@ -123,8 +123,9 @@ def test_tastatur_erkennt_nur_echte_tastaturen_und_liest_die_belegung(tmp_path):
     liste.write_text('I: Bus=0003 Vendor=046a Product=c098 Version=0111\nN: Name="Cherry GmbH CHERRY Corded Device"\n'
                      "B: KEY=1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe\n\n"
                      'I: Bus=0019 Vendor=0000 Product=0001 Version=0000\nN: Name="Power Button"\nB: KEY=10000000000000 0\n')
-    assert tastaturen(liste) == [{"name": "Cherry GmbH CHERRY Corded Device", "hersteller": "CHERRY",
-                                  "kennung": "046a:c098"}]
+    assert tastaturen(liste) == [{"name": "CHERRY Stream", "hersteller": "CHERRY STREAM", "kennung": "046a:c098"}]
+    liste.write_text(liste.read_text().replace("c098", "0001"))  # Unbekanntes behält, was das Gerät meldet
+    assert tastaturen(liste)[0]["name"] == "Cherry GmbH CHERRY Corded Device"
     de, us = belegung("de"), belegung("us")
     assert de["KeyY"][:2] == ["z", "Z"] and us["KeyY"][:2] == ["y", "Y"]
     assert de["KeyQ"][2] == "@" and de["KeyE"][2] == "€" and de["Quote"][0] == "ä"

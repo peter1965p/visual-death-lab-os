@@ -34,6 +34,10 @@ SPRACHE_LAYOUT = {"de_DE": "de", "de_AT": "at", "de_CH": "ch", "en_US": "us", "e
                   "es_ES": "es", "it_IT": "it", "pl_PL": "pl", "ru_RU": "ru", "tr_TR": "tr"}
 
 
+# Geräte, die sich nur allgemein melden; eingetragen wird nur, was am Gerät selbst nachgesehen wurde
+MODELLE = {"046a:c098": ("CHERRY Stream", "CHERRY STREAM")}  # (Name, Aufschrift auf der gezeichneten Tastatur)
+
+
 def belegung(layout: str) -> dict:
     """Was auf jeder Position liegt: {Position: [normal, mit Umschalt, mit AltGr]}, direkt aus libxkbcommon."""
     try:
@@ -91,7 +95,9 @@ def tastaturen(quelle: Path) -> list[dict]:
             continue
         roh = name.group(1).strip()
         hersteller = "CHERRY" if ids.group(1) == "046a" else roh.split()[0].upper()
-        funde[ids.groups()] = {"name": roh, "hersteller": hersteller, "kennung": ":".join(ids.groups())}
+        kennung = ":".join(ids.groups())
+        name_, aufschrift = MODELLE.get(kennung, (roh, hersteller))
+        funde[ids.groups()] = {"name": name_, "hersteller": aufschrift, "kennung": kennung}
     return list(funde.values())
 
 
