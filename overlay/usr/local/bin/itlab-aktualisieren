@@ -23,7 +23,7 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("zentrale/web", "usr/share/itlab/zentrale/web"),
     ("zentrale/desktop.py", "usr/share/itlab/zentrale/desktop.py"),
     ("zentrale/dienst.py", "usr/share/itlab/zentrale/dienst.py"),
-    *[(f"zentrale/{d}", f"usr/share/itlab/zentrale/{d}") for d in ("monitor.py", "fehler.py", "geraete.py", "einstellungen_system.py")],
+    *[(f"zentrale/{d}", f"usr/share/itlab/zentrale/{d}") for d in ("monitor.py", "fehler.py", "geraete.py", "einstellungen_system.py", "netz.py")],
     *[(f"homelab/{d}", f"usr/share/itlab/homelab/{d}") for d in (
         "desktop.py", "dienst.py", "anlegen.py", "router.py", "dashboard.py", "einstellungen.py", "firewall.py",
         "lan.py", "proxmox.py", "pruefen.py", "speicher.py",

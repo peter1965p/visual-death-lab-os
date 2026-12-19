@@ -36,7 +36,7 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 .ringe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:auto 0}.ring{display:flex;flex-direction:column;align-items:center;gap:3px}
 .ring b{font-size:15px;margin-top:6px}.ring em{font-style:normal;font-weight:700;min-height:19px}.ring text{fill:currentColor;font-size:27px;font-weight:700}
 #monitor{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#monitor[hidden],.gitter[hidden],#seite[hidden]{display:none}
-#seite{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#seite .k{min-height:0}#seite .z input[type=range]{min-width:120px}#treffer{margin-top:12px}
+#seite{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#seite .k{min-height:0}#seite .z input[type=range]{min-width:120px}#seite .z select{min-width:0;max-width:62%;text-overflow:ellipsis}#seite .z>span.d{flex:0 1 auto}#treffer{margin-top:12px}.reihe{display:flex;gap:10px;flex-wrap:wrap}.schirm{flex:1;min-width:150px;border:2px solid #383b47;border-radius:10px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}.schirm.haupt{border-color:#f5a623}#seite form{display:flex;flex-direction:column;gap:10px}
 .feld{background:#1d1f26;color:#e7e8ec;border:1px solid #383b47;border-radius:7px;padding:5px 9px;font:inherit;user-select:text}
 #monitor .k{min-height:0}#monitor .ganz{grid-column:1/-1}#monitor .zwei{grid-column:span 2}@media(max-width:1100px){#monitor .zwei{grid-column:1/-1}}
 .fakten{flex-direction:row;flex-wrap:wrap;gap:10px 34px}.fakten div{display:flex;flex-direction:column;gap:2px}.fakten b{font-size:15px}
@@ -55,7 +55,7 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 <div class="stat" id="system"></div></aside>
 <main><header><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
 <div id="meldung"></div><div class="gitter" id="gitter"></div><div id="monitor" hidden></div><div id="seite" hidden></div><div id="treffer" class="knoepfe"></div></main>
-<dialog id="behalten"><b>Bildschirm so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
+<dialog id="behalten"><b>Änderung so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
 <script>
 const TOKEN = location.hash.slice(1), $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -85,13 +85,13 @@ function ring(anteil, name, werte, platte, mitte){
 const zahl = b => (b/1073741824).toFixed(1).replace('.',','), ganz = b => Math.round(b/1073741824);
 const KARTEN = {
  anzeige:{titel:'Anzeige', worte:'bildschirm auflösung monitor helligkeit skalierung', bau:d=>[d.bildschirme.map(b=>b.name).join(', '),
-   d.bildschirme.map(b=>`<div class="z"><span class="d">${esc(b.name)}</span>${wahl('modus', b.modi.map(m=>[m.id,`${m.groesse} · ${m.hz} Hz`]), b.modus, b.name)}</div><div class="z"><span class="d">Skalierung</span>${wahl('skala',[1,1.25,1.5,1.75,2].map(s=>[s,Math.round(s*100)+' %']), b.skala, b.name)}</div>`).join('')
-   + d.helligkeit.map(h=>`<div class="z"><span class="d">${esc(h.name)}</span>${regler('helligkeit',h.wert,h.id)}</div>`).join('') + `<div class="knoepfe">${kde('anzeige','Mehr Anzeige ↗')}</div>`]},
+   d.bildschirme.filter(b=>b.an!==false).map(b=>`<div class="z"><span class="d">${esc(b.name)}</span>${wahl('modus', b.modi.map(m=>[m.id,`${m.groesse} · ${m.hz} Hz`]), b.modus, b.name)}</div><div class="z"><span class="d">Skalierung</span>${wahl('skala',[1,1.25,1.5,1.75,2].map(s=>[s,Math.round(s*100)+' %']), b.skala, b.name)}</div>`).join('')
+   + d.helligkeit.map(h=>`<div class="z"><span class="d">${esc(h.name)}</span>${regler('helligkeit',h.wert,h.id)}</div>`).join('') + `<div class="knoepfe"><button class="b" data-gehe="anzeige">Anordnen und drehen</button></div>`]},
  klang:{titel:'Klang', worte:'ton lautstärke mikrofon lautsprecher headset', bau:d=>['PipeWire', ['ausgabe','eingabe'].map(a=>{ const l=d[a], g=l.find(x=>x.standard)||l[0]; if(!g) return `<div class="d">${a==='ausgabe'?'Keine Ausgabe':'Kein Mikrofon'} gefunden</div>`;
-   return `<div class="z"><span class="d">${a==='ausgabe'?'Ausgabe':'Mikrofon'}</span>${wahl('standard', l.map(x=>[x.id,x.name]), g.id)}</div><div class="z">${regler('lautstaerke',Math.min(100,g.laut),g.id)}<span class="d">Ton an</span>${schalter('stumm_um',!g.stumm,g.id)}</div>`; }).join('') + `<div class="knoepfe">${kde('klang','Geräte ↗')}</div>`]},
+   return `<div class="z"><span class="d">${a==='ausgabe'?'Ausgabe':'Mikrofon'}</span>${wahl('standard', l.map(x=>[x.id,x.name]), g.id)}</div><div class="z">${regler('lautstaerke',Math.min(100,g.laut),g.id)}<span class="d">Ton an</span>${schalter('stumm_um',!g.stumm,g.id)}</div>`; }).join('') + `<div class="knoepfe"><button class="b" data-gehe="klang">Geräte und Profile</button></div>`]},
  netzwerk:{titel:'Netzwerk', worte:'wlan lan internet router firewall', bau:d=>[d.karten.some(k=>k.verbunden)?'verbunden':'getrennt',
    d.karten.map(k=>`<div><span class="punkt ${k.verbunden?'an':''}"></span>${k.art==='wifi'?'WLAN':k.art==='bridge'?'Brücke':'Kabel'} · ${esc(k.karte)} <span class="d">${esc(k.name)}</span></div>`).join('')
-   + `<div class="d" id="router">Router wird gesucht …</div>` + (d.wlan===null?'':`<div class="z"><span class="d">WLAN</span>${schalter('wlan',d.wlan)}</div>`) + `<div class="knoepfe">${kde('homelab','Netzplan öffnen','o')}${kde('netzwerk','Verbindungen ↗')}</div>`]},
+   + `<div class="d" id="router">Router wird gesucht …</div>` + (d.wlan===null?'':`<div class="z"><span class="d">WLAN</span>${schalter('wlan',d.wlan)}</div>`) + `<div class="knoepfe">${kde('homelab','Netzplan öffnen','o')}<button class="b" data-gehe="netzwerk">Verbindungen</button></div>`]},
  aussehen:{titel:'Aussehen', worte:'farbe design dunkel hell hintergrund nacht schrift', bau:d=>[d.schema,
    `<div class="z"><span class="d">Dunkles Design</span>${schalter('dunkel',d.dunkel)}</div><div class="z"><span class="d">Akzentfarbe</span><span>${d.akzente.map(f=>`<button class="farbe ${f===d.akzent?'an':''}" style="background:${f}" title="${f}" data-was="akzent" data-wert="${f}"></button>`).join('')}</span></div>`
    + (d.bilder.length?`<div class="z"><span class="d">Hintergrundbild</span>${wahl('hintergrund',[['','wählen …'],...d.bilder.map(b=>[b,b.replace(/\.\w+$/,'')])],'')}</div>`:'') + `<div class="z"><span class="d">Nachtfarben</span>${schalter('nacht',d.nacht)}</div><div class="knoepfe">${kde('schriften','Schriften ↗')}</div>`]},
@@ -120,12 +120,12 @@ async function aendern(was, wert, ziel){
   try{ melde(''); const a = await api('setzen',{was, wert, ziel}); if(a.bedenkzeit) bedenken(a.bedenkzeit); }
   catch(f){ melde('⛔ '+f.message); }
   const id = {modus:'anzeige',skala:'anzeige',helligkeit:'anzeige',lautstaerke:'klang',stumm:'klang',standard:'klang',wlan:'netzwerk'}[was] || 'aussehen';
-  setTimeout(()=>karte(id), 400);
+  setTimeout(()=>{ karte(id); if(SEITEN[seite]) seiteZeigen(); }, 400);
 }
 let uhr = null;
 function bedenken(s){ const d=$('#behalten'); let r=s; $('#rest').textContent=r; d.showModal(); clearInterval(uhr);
-  uhr=setInterval(()=>{ $('#rest').textContent=--r; if(r<=0){ clearInterval(uhr); d.close(); setTimeout(()=>karte('anzeige'),1200); } },1000); }
-async function antworten(ja){ clearInterval(uhr); $('#behalten').close(); try{ await api('setzen',{was:'behalten',wert:ja}); }catch(f){ melde('⛔ '+f.message); } setTimeout(()=>karte('anzeige'),800); }
+  uhr=setInterval(()=>{ $('#rest').textContent=--r; if(r<=0){ clearInterval(uhr); d.close(); setTimeout(()=>{ karte('anzeige'); karte('netzwerk'); if(SEITEN[seite]) seiteZeigen(); },1200); } },1000); }
+async function antworten(ja){ clearInterval(uhr); $('#behalten').close(); try{ await api('setzen',{was:'behalten',wert:ja}); }catch(f){ melde('⛔ '+f.message); } setTimeout(()=>{ karte('anzeige'); karte('netzwerk'); if(SEITEN[seite]) seiteZeigen(); },800); }
 $('#ja').onclick = ()=>antworten(true); $('#verwerfen').onclick = ()=>antworten(false);
 $('#behalten').addEventListener('cancel', e=>{ e.preventDefault(); antworten(false); });
 document.addEventListener('click', async e=>{

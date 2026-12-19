@@ -8,6 +8,24 @@ const schieber = (was, min, max, wert, ziel='', einheit='') => `<input type="ran
 const minuten = m => m ? (m < 60 ? m+' Minuten' : (m/60)+(m===60?' Stunde':' Stunden')) : 'nie';
 
 const SEITEN = {
+  anzeige: {titel:'Anzeige', worte:'bildschirm monitor auflösung drehen anordnung helligkeit', bau: d => {
+    const an = d.bildschirme.filter(b=>b.an).sort((a,b)=>a.x-b.x);
+    return karteS('Anordnung', 'von links nach rechts', `<div class="reihe">${an.map((b,i) => `<div class="schirm${b.haupt?' haupt':''}"><b>${esc(b.name)}</b><span class="d">${b.haupt?'Hauptbildschirm':'&nbsp;'}</span>${i?`<button class="b" data-was="nach_links" data-wert="1" data-ziel="${esc(b.name)}">◀ nach links</button>`:''}${b.haupt?'':`<button class="b" data-was="haupt" data-wert="1" data-ziel="${esc(b.name)}">Zum Hauptbildschirm</button>`}</div>`).join('')}</div>`)
+      + d.bildschirme.map(b => karteS(esc(b.name), b.an?'an':'aus', zeile('Eingeschaltet', schalter('bildschirm_an', b.an, b.name))
+        + (b.an ? zeile('Auflösung', wahl('modus', b.modi.map(m=>[m.id,`${m.groesse} · ${m.hz} Hz`]), b.modus, b.name)) + zeile('Skalierung', wahl('skala',[1,1.25,1.5,1.75,2].map(s=>[s,Math.round(s*100)+' %']), b.skala, b.name))
+          + zeile('Drehung', wahl('drehung', [['none','normal'],['left','nach links'],['right','nach rechts'],['inverted','auf dem Kopf']], b.drehung, b.name)) : ''))).join('')
+      + (d.helligkeit.length ? karteS('Helligkeit','', d.helligkeit.map(h=>zeile(esc(h.name), `<span class="z" style="flex:1">${regler('helligkeit',h.wert,h.id)}</span>`)).join('')) : ''); }},
+  klang: {titel:'Klang', quelle:'tonseite', worte:'ton lautstärke mikrofon lautsprecher headset soundkarte profil hdmi', bau: d =>
+      ['ausgabe','eingabe'].map(a => karteS(a==='ausgabe'?'Ausgabe':'Mikrofon', `${d[a].length}`, d[a].map(g => `<div class="z"><span><span class="punkt ${g.standard?'an':''}"></span>${esc(g.name)}</span>${g.standard?'<span class="d">Standard</span>':`<button class="b" data-was="standard" data-wert="1" data-ziel="${esc(g.id)}">Benutzen</button>`}</div><div class="z">${regler('lautstaerke',Math.min(100,g.laut),g.id)}<span class="d">Ton an</span>${schalter('stumm_um',!g.stumm,g.id)}</div>`).join('') || '<div class="d">Nichts gefunden.</div>')).join('')
+      + karteS('Soundkarten', 'Profil je Gerät', d.karten.map(k => zeile(esc(k.name), wahl('profil', k.profile, k.profil, k.id))).join(''))},
+  netzwerk: {titel:'Netzwerk', quelle:'netzseite', bereich:'netz', worte:'netzwerk verbindung ip adresse dns gateway wlan lan', bau: d =>
+      d.verbindungen.map(v => karteS(esc(v.name), v.art + (v.karte?' · '+v.karte:' · nicht aktiv'), v.teil_von ? `<div class="d">Gehört zur Brücke ${esc(v.teil_von)}; die Adresse stellst du dort ein.</div>` :
+        `${v.jetzt?zeile('Gerade', `<span>${esc(v.jetzt)}${v.jetzt_gateway?' · über '+esc(v.jetzt_gateway):''}</span>`):''}
+         <form data-netz="${esc(v.id)}">${zeile('Adresse', `<select name="methode"><option value="auto"${v.methode==='auto'?' selected':''}>automatisch (DHCP)</option><option value="manual"${v.methode==='manual'?' selected':''}>fest</option></select>`)}
+         ${zeile('Feste Adresse', `<input class="feld" name="adresse" value="${esc(v.adresse)}" placeholder="192.168.1.20/24">`)}${zeile('Gateway', `<input class="feld" name="gateway" value="${esc(v.gateway)}" placeholder="192.168.1.1">`)}${zeile('DNS', `<input class="feld" name="dns" value="${esc(v.dns)}" placeholder="leer = vom Router">`)}
+         <div class="knoepfe"><button class="o">Übernehmen</button></div></form>${zeile('Automatisch verbinden', sch('auto',v.auto,v.id))}`
+        + (v.karte?'':`<div class="knoepfe">${knopf('verbinden','Verbinden',v.id)}${knopf('loeschen','Löschen',v.id,true,'',true)}</div>`))).join('')
+      + (d.wlan===null ? '' : karteS('WLAN in der Nähe', d.wlan?'an':'aus', d.funde.map(f => `<div class="z"><span>${esc(f.ssid)} <span class="d">${f.staerke} %${f.offen?' · offen':''}</span></span>${knopf('wlan_verbinden','Verbinden',f.ssid)}</div>`).join('') + `<div class="d">Das WLAN-Passwort tippst du im Terminalfenster.</div><div class="knoepfe">${knopf('suchen','Neu suchen')}</div>`))},
   maus: {titel:'Maus', worte:'maus zeiger touchpad doppelklick scrollen', bau: d => (d.maeuse.map(m => karteS(esc(m.name), m.touchpad?'Touchpad':'Maus',
       zeile('Zeigertempo', `<span class="z" style="flex:1">${schieber('tempo',-100,100,m.tempo,m.id)}</span>`)
       + zeile('Beschleunigung aus (flach)', sch('flach',m.flach,m.id)) + zeile('Für Linkshänder', sch('links',m.links,m.id))
@@ -47,11 +65,13 @@ const SEITEN = {
 
 async function seiteZeigen(){
   const name = seite, s = SEITEN[name], e = $('#seite'); if(!s) return;
-  try{ const d = await api(name); if(seite !== name) return; e.innerHTML = s.bau(d); }
+  try{ const d = await api(s.quelle||name); if(seite !== name) return;
+    // Wer gerade in ein Feld tippt, dem wird die Seite nicht unter den Fingern neu gebaut.
+    if(e.contains(document.activeElement) && document.activeElement.matches('input.feld')) return; e.innerHTML = s.bau(d); }
   catch(f){ e.innerHTML = karteS(s.titel, '', `<div class="f">${esc(f.message)}</div>`); }
 }
 async function tun(was, wert, ziel){
-  try{ melde(''); await api('setzen', {bereich: seite, was, wert, ziel}); }
+  try{ melde(''); await api('setzen', {bereich: SEITEN[seite].bereich||seite, was, wert, ziel}); }
   catch(f){ melde('⛔ '+f.message); }
   // Passwortfragen laufen nebenher, deshalb später noch einmal nachsehen.
   setTimeout(seiteZeigen, 500); setTimeout(seiteZeigen, was==='suchen' ? 21000 : 6000);
@@ -67,6 +87,11 @@ document.addEventListener('click', async e => {
   const b = t.closest('button[data-s]'); if(!b) return;
   if(b.dataset.sicher && !b.dataset.gefragt){ b.dataset.gefragt = 1; b.textContent = 'Wirklich?'; return; }
   tun(b.dataset.s, JSON.parse(b.dataset.wert), b.dataset.ziel);
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-netz]'); if(!f) return; e.preventDefault(); document.activeElement.blur();
+  try{ melde(''); const a = await api('setzen', {was:'ip', wert:Object.fromEntries(new FormData(f)), ziel:f.dataset.netz}); if(a.bedenkzeit) bedenken(a.bedenkzeit); }
+  catch(x){ melde('⛔ '+x.message); }
 });
 document.addEventListener('change', e => { const t = e.target; if(!t.dataset.s) return;
   tun(t.dataset.s, t.type==='range' ? Number(t.value) : JSON.parse(t.value), t.dataset.ziel); });

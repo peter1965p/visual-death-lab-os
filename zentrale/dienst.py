@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Visual Death Cockpit: die wichtigsten Einstellungen in unserem Look. Ändert nur über die Werkzeuge von KDE und PipeWire,
-Seltenes öffnet das passende KDE-Fenster. Lauscht nur auf 127.0.0.1, jeder Aufruf braucht das Token dieses Starts."""
+Hinter KDE bleibt nur die Desktop-Optik. Lauscht nur auf 127.0.0.1, jeder Aufruf braucht das Token dieses Starts."""
 import json
 import os
 import re
@@ -24,8 +24,9 @@ try:
     from fehler import Fehler  # noqa: E402
     import einstellungen_system  # noqa: E402
     import geraete  # noqa: E402
+    import netz  # noqa: E402
 except ImportError:
-    einstellungen_system = geraete = None
+    einstellungen_system = geraete = netz = None
 
     class Fehler(Exception):
         pass
@@ -38,6 +39,7 @@ KDE = {"anzeige": "kcm_kscreen", "klang": "kcm_pulseaudio", "netzwerk": "kcm_net
        "drucker": "kcm_printer_manager", "tastatur": "kcm_keyboard", "maus": "kcm_mouse", "benutzer": "kcm_users",
        "schriften": "kcm_fonts", "alle": ""}
 BEDENKZEIT = 15
+DREHUNGEN = {1: "none", 2: "left", 4: "inverted", 8: "right"}
 GERAETE = ("maus", "tastatur", "drucker", "bluetooth", "benutzer")
 SYSTEM = ("zeit", "energie", "autostart", "programme")
 
@@ -117,17 +119,20 @@ class Zentrale:
         self.monitor = monitor.Monitor() if monitor else None
         self.geraete = geraete.Geraete(run, oeffnen) if geraete else None
         self.einstellungen = einstellungen_system.Einstellungen(run, oeffnen) if geraete else None
+        self.netz = netz.Netz(run, oeffnen) if netz else None
         self.schloss = threading.Lock()
 
     # ---- Lesen
     def anzeige(self):
         liste = []
         for o in json.loads(self.run("kscreen-doctor", "-j"))["outputs"]:
-            if not o.get("connected") or not o.get("enabled"):
+            if not o.get("connected"):
                 continue
             modi = [{"id": str(m["id"]), "groesse": f"{m['size']['width']} × {m['size']['height']}",
                      "hz": round(m["refreshRate"])} for m in o["modes"]]
-            liste.append({"name": o["name"], "modus": str(o["currentModeId"]), "skala": o.get("scale", 1), "modi": modi})
+            liste.append({"name": o["name"], "modus": str(o.get("currentModeId", "")), "skala": o.get("scale", 1), "modi": modi,
+                          "an": o.get("enabled", False), "x": o.get("pos", {}).get("x", 0),
+                          "drehung": DREHUNGEN.get(o.get("rotation", 1), "none"), "haupt": o.get("priority") == 1})
         try:
             helligkeit = []
             for d in re.findall(r'"(\w+)"', self._eigenschaft("/org/kde/ScreenBrightness", "org.kde.ScreenBrightness", "DisplaysDBusNames")):
@@ -221,6 +226,7 @@ class Zentrale:
     def lesen(self, bereich):
         wege = {"anzeige": self.anzeige, "klang": self.klang, "netzwerk": self.netzwerk, "updates": self.updates,
                 "aussehen": self.aussehen, "system": self.system, "router": router.erkennen,
+                "tonseite": self.tonseite, "netzseite": self.netzseite,
                 "monitor": self.messwerte}
         if self.geraete:
             wege.update({n: getattr(self.geraete, n) for n in GERAETE})
@@ -236,13 +242,16 @@ class Zentrale:
     # ---- Ändern
     def setzen(self, was, wert=None, ziel=None, bereich=None):
         with self.schloss:
+            if bereich == "netz" and self.netz:
+                self.netz.setzen(str(was), wert, str(ziel or ""))
+                return {}
             if bereich:  # die eigenen Einstellungsseiten
                 teil = self.geraete if bereich in GERAETE else self.einstellungen if bereich in SYSTEM else None
                 if teil is None:
                     raise Fehler("Unbekannter Bereich.")
                 getattr(teil, f"{bereich}_setzen")(str(was), wert, str(ziel or ""))
                 return {}
-            f = getattr(self, f"_setze_{was}", None) if re.fullmatch(r"[a-z]+", str(was)) else None
+            f = getattr(self, f"_setze_{was}", None) if re.fullmatch(r"[a-z]+(_[a-z]+)*", str(was)) else None
             if f is None:
                 raise Fehler("Unbekannte Einstellung.")
             return f(wert, ziel)
@@ -253,20 +262,88 @@ class Zentrale:
             raise Fehler("Diesen Bildschirm gibt es nicht.")
         return b
 
-    def _mit_bedenkzeit(self, neu, alt):
+    def _warte_frei(self):
         if self.offen:
-            raise Fehler("Bitte erst die letzte Bildschirmänderung bestätigen oder verwerfen.")
-        self.run("kscreen-doctor", neu)
+            raise Fehler("Bitte erst die letzte Änderung bestätigen oder verwerfen.")
+
+    def _bedenken(self, rueckweg):
         uhr = self.zeitgeber(BEDENKZEIT, self._zurueckstellen)
         uhr.daemon = True
-        self.offen = (uhr, alt)
+        self.offen = (uhr, rueckweg)
         uhr.start()
         return {"bedenkzeit": BEDENKZEIT}
+
+    def _mit_bedenkzeit(self, neu, alt):
+        self._warte_frei()
+        neu, alt = ([x] if isinstance(x, str) else x for x in (neu, alt))
+        self.run("kscreen-doctor", *neu)
+        return self._bedenken(lambda: self.run("kscreen-doctor", *alt))
 
     def _zurueckstellen(self):
         offen, self.offen = self.offen, None
         if offen:
-            self.run("kscreen-doctor", offen[1])
+            offen[1]()
+
+    def _setze_drehung(self, wert, ziel):
+        b = self._bildschirm(ziel)
+        if wert not in DREHUNGEN.values():
+            raise Fehler("Diese Drehung gibt es nicht.")
+        return self._mit_bedenkzeit(f"output.{ziel}.rotation.{wert}", f"output.{ziel}.rotation.{b['drehung']}")
+
+    def _setze_bildschirm_an(self, wert, ziel):
+        self._bildschirm(ziel)
+        if not wert and not any(b["an"] and b["name"] != ziel for b in self.anzeige()["bildschirme"]):
+            raise Fehler("Der letzte Bildschirm bleibt an.")
+        ja, nein = f"output.{ziel}.enable", f"output.{ziel}.disable"
+        return self._mit_bedenkzeit(ja if wert else nein, nein if wert else ja)
+
+    def _setze_haupt(self, wert, ziel):
+        self._bildschirm(ziel)
+        self.run("kscreen-doctor", f"output.{ziel}.priority.1")
+        return {}
+
+    def _setze_nach_links(self, wert, ziel):
+        """Tauscht mit dem linken Nachbarn und stellt alle lückenlos nebeneinander."""
+        schirme = sorted((b for b in self.anzeige()["bildschirme"] if b["an"]), key=lambda b: b["x"])
+        namen = [b["name"] for b in schirme]
+        if ziel not in namen or namen.index(ziel) == 0:
+            raise Fehler("Weiter nach links geht nicht.")
+        alt = [f"output.{b['name']}.position.{b['x']},0" for b in schirme]
+        i = namen.index(ziel)
+        schirme[i - 1], schirme[i] = schirme[i], schirme[i - 1]
+        neu, x = [], 0
+        for b in schirme:
+            neu.append(f"output.{b['name']}.position.{x},0")
+            groesse = next((m["groesse"] for m in b["modi"] if m["id"] == b["modus"]), "1920 × 1080")
+            breite, hoehe = (int(t) for t in groesse.split(" × "))
+            x += round((hoehe if b["drehung"] in ("left", "right") else breite) / (b["skala"] or 1))
+        return self._mit_bedenkzeit(neu, alt)
+
+    def tonseite(self):
+        karten = []
+        for k in json.loads(self.run("pactl", "-f", "json", "list", "cards")):
+            aktiv = k.get("active_profile", "")
+            profile = [[n, p["description"]] for n, p in k["profiles"].items()
+                       if n == aktiv or (p.get("available", True) and n != "pro-audio")]
+            karten.append({"id": k["name"], "name": k["properties"].get("device.description", k["name"]),
+                           "profil": aktiv, "profile": profile})
+        return {**self.klang(), "karten": karten}
+
+    def _setze_profil(self, wert, ziel):
+        karte = next((k for k in self.tonseite()["karten"] if k["id"] == ziel), None)
+        if karte is None or wert not in [p[0] for p in karte["profile"]]:
+            raise Fehler("Dieses Profil gibt es nicht.")
+        self.run("pactl", "set-card-profile", ziel, wert)
+        return {}
+
+    def netzseite(self):
+        if not self.netz:
+            raise Fehler("Die Netzwerkseite kommt mit der nächsten Aktualisierung.")
+        return self.netz.lesen()
+
+    def _setze_ip(self, wert, ziel):
+        self._warte_frei()
+        return self._bedenken(self.netz.ip_aendern(str(ziel), wert))
 
     def _setze_modus(self, wert, ziel):
         b = self._bildschirm(ziel)
