@@ -21,8 +21,9 @@ fenster = QWebEngineView()
 fenster.setWindowTitle("Visual Death Cockpit")
 fenster.setWindowIcon(QIcon("/usr/share/itlab/icon.png"))
 fenster.resize(1500, 920)
-if "--monitor" in sys.argv:  # gleich den Systemmonitor zeigen
-    fenster.loadFinished.connect(lambda ok: fenster.page().runJavaScript("document.querySelector('aside a[data-seite=monitor]').click()"))
+seite = next((a.lstrip("-") for a in sys.argv[1:] if a.lstrip("-").isalpha()), "")  # z. B. --monitor oder --tastatur
+if seite:
+    fenster.loadFinished.connect(lambda ok: fenster.page().runJavaScript(f"document.querySelector('aside a[data-seite={seite}]')?.click()"))
 fenster.load(QUrl(adresse))
 fenster.show()
 sys.exit(app.exec())

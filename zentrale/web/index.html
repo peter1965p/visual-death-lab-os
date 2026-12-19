@@ -36,7 +36,14 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 .ringe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:auto 0}.ring{display:flex;flex-direction:column;align-items:center;gap:3px}
 .ring b{font-size:15px;margin-top:6px}.ring em{font-style:normal;font-weight:700;min-height:19px}.ring text{fill:currentColor;font-size:27px;font-weight:700}
 #monitor{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#monitor[hidden],.gitter[hidden],#seite[hidden]{display:none}
-#seite{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#seite .k{min-height:0}#seite .z input[type=range]{min-width:120px}#seite .z select{min-width:0;max-width:62%;text-overflow:ellipsis}#seite .z>span.d{flex:0 1 auto}#treffer{margin-top:12px}.reihe{display:flex;gap:10px;flex-wrap:wrap}.schirm{flex:1;min-width:150px;border:2px solid #383b47;border-radius:10px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}.schirm.haupt{border-color:#f5a623}#seite form{display:flex;flex-direction:column;gap:10px}
+#seite{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-top:16px;align-content:start}#seite .k{min-height:0}#seite .z input[type=range]{min-width:120px}#seite .z select{min-width:0;max-width:62%;text-overflow:ellipsis}#seite .z>span.d{flex:0 1 auto}#seite .ganz{grid-column:1/-1}#probefeld{width:100%;resize:vertical;font-size:15px}
+.tastatur{display:block;width:100%;max-width:1180px;margin:0 auto;user-select:none}
+.tastatur .gehaeuse{fill:#0f1014;stroke:#383b47;stroke-width:2}.tastatur .sockel{fill:#090a0d}.tastatur .kappe path{fill:#2f323d;stroke:#4a4e5c;stroke-width:1}
+.tastatur .taste{cursor:pointer}.tastatur .kappe{transform:translateY(-2px)}.tastatur .taste:hover .kappe path{fill:#3a3e4b}
+.tastatur text{fill:#eef0f4;font-family:inherit;pointer-events:none}.tastatur .wort{font-size:11.5px;text-anchor:middle}.tastatur .gross-t{font-size:15px;font-weight:600;text-anchor:middle}.tastatur .klein-t{font-size:13px;text-anchor:middle}.tastatur .alt-t{font-size:11px;fill:#5aa0e6;text-anchor:middle}
+.tastatur .geprueft .kappe path{stroke:#39ff14;stroke-width:1.6}.tastatur .unten .kappe{transform:translateY(1px)}.tastatur .unten .kappe path{fill:#f5a623;stroke:#ffd27a}.tastatur .unten text{fill:#17120a}
+.tastatur .marke{font-size:13px;font-weight:700;letter-spacing:4px;fill:#9a9eab}.tastatur .marke-k{font-size:9px;text-anchor:middle;fill:#9a9eab}.tastatur .lampe{fill:#2b2e37}.tastatur .lampe.an{fill:#39ff14}
+#treffer{margin-top:12px}.reihe{display:flex;gap:10px;flex-wrap:wrap}.schirm{flex:1;min-width:150px;border:2px solid #383b47;border-radius:10px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}.schirm.haupt{border-color:#f5a623}#seite form{display:flex;flex-direction:column;gap:10px}
 .feld{background:#1d1f26;color:#e7e8ec;border:1px solid #383b47;border-radius:7px;padding:5px 9px;font:inherit;user-select:text}
 #monitor .k{min-height:0}#monitor .ganz{grid-column:1/-1}#monitor .zwei{grid-column:span 2}@media(max-width:1100px){#monitor .zwei{grid-column:1/-1}}
 .fakten{flex-direction:row;flex-wrap:wrap;gap:10px 34px}.fakten div{display:flex;flex-direction:column;gap:2px}.fakten b{font-size:15px}
@@ -143,4 +150,4 @@ document.addEventListener('input', e=>{ if(e.target.type==='range') e.target.nex
 $('#suche').oninput = filtern;
 $('#gitter').innerHTML = Object.keys(KARTEN).map(id=>`<div class="k${KARTEN[id].breit?' breit':''}" data-id="${id}"><h2>${KARTEN[id].titel}</h2><div class="d">wird gelesen …</div></div>`).join('');
 Object.keys(KARTEN).forEach(karte); system(); setInterval(()=>{ if(!document.hidden) karte('system'); }, 3000);
-</script><script src="monitor.js"></script><script src="seiten.js"></script></body></html>
+</script><script src="monitor.js"></script><script src="seiten.js"></script><script src="tasten.js"></script></body></html>

@@ -115,3 +115,16 @@ def test_standardprogramm_und_energie(tmp_path):
     assert any(x[-1] == "1800" for x in b.gelaufen)
     with pytest.raises(Fehler):
         e.energie_setzen("schlafen", 7, "")
+
+
+def test_tastatur_erkennt_nur_echte_tastaturen_und_liest_die_belegung(tmp_path):
+    from geraete import belegung, tastaturen
+    liste = tmp_path / "devices"
+    liste.write_text('I: Bus=0003 Vendor=046a Product=c098 Version=0111\nN: Name="Cherry GmbH CHERRY Corded Device"\n'
+                     "B: KEY=1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe\n\n"
+                     'I: Bus=0019 Vendor=0000 Product=0001 Version=0000\nN: Name="Power Button"\nB: KEY=10000000000000 0\n')
+    assert tastaturen(liste) == [{"name": "Cherry GmbH CHERRY Corded Device", "hersteller": "CHERRY",
+                                  "kennung": "046a:c098"}]
+    de, us = belegung("de"), belegung("us")
+    assert de["KeyY"][:2] == ["z", "Z"] and us["KeyY"][:2] == ["y", "Y"]
+    assert de["KeyQ"][2] == "@" and de["KeyE"][2] == "€" and de["Quote"][0] == "ä"

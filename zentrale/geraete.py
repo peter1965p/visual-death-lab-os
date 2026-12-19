@@ -2,7 +2,7 @@
 
 Jede Änderung geht über die Werkzeuge des Systems (bluetoothctl, CUPS, KWin, kwriteconfig6, polkit). Angenommen wird
 nur, was vorher selbst angeboten wurde; Passwörter fragt immer das System ab, nie das Cockpit."""
-import json
+import ctypes
 import os
 import pwd
 import re
@@ -22,6 +22,79 @@ LAYOUTS = {"de": "Deutsch", "us": "Englisch (USA)", "gb": "Englisch (UK)", "at":
            "ru": "Russisch", "tr": "Türkisch"}
 
 
+# Tastencodes des Kernels je Position, unter dem Namen, den auch der Browser verwendet
+POSITIONEN = {"Backquote": 41, "Minus": 12, "Equal": 13, "BracketLeft": 26, "BracketRight": 27, "Semicolon": 39,
+              "Quote": 40, "Backslash": 43, "IntlBackslash": 86, "Comma": 51, "Period": 52, "Slash": 53,
+              **{f"Digit{z}": 1 + (z or 10) for z in range(10)},
+              **{f"Key{b}": c for reihe, c0 in (("QWERTYUIOP", 16), ("ASDFGHJKL", 30), ("ZXCVBNM", 44))
+                 for c, b in enumerate(reihe, c0)}}
+TOTE = {"dead_circumflex": "^", "dead_acute": "´", "dead_grave": "`", "dead_diaeresis": "¨", "dead_tilde": "~",
+        "dead_cedilla": "¸", "dead_abovering": "°"}
+SPRACHE_LAYOUT = {"de_DE": "de", "de_AT": "at", "de_CH": "ch", "en_US": "us", "en_GB": "gb", "fr_FR": "fr",
+                  "es_ES": "es", "it_IT": "it", "pl_PL": "pl", "ru_RU": "ru", "tr_TR": "tr"}
+
+
+def belegung(layout: str) -> dict:
+    """Was auf jeder Position liegt: {Position: [normal, mit Umschalt, mit AltGr]}, direkt aus libxkbcommon."""
+    try:
+        x = ctypes.CDLL("libxkbcommon.so.0")
+    except OSError:
+        return {}
+
+    class Namen(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_char_p) for n in ("rules", "model", "layout", "variant", "options")]
+
+    v, u32 = ctypes.c_void_p, ctypes.c_uint32
+    x.xkb_context_new.restype = x.xkb_keymap_new_from_names.restype = v
+    x.xkb_context_new.argtypes = [ctypes.c_int]
+    x.xkb_keymap_new_from_names.argtypes = [v, ctypes.POINTER(Namen), ctypes.c_int]
+    x.xkb_keymap_key_get_syms_by_level.argtypes = [v, u32, u32, u32, ctypes.POINTER(ctypes.POINTER(u32))]
+    x.xkb_keysym_to_utf32.argtypes, x.xkb_keysym_to_utf32.restype = [u32], u32
+    x.xkb_keysym_get_name.argtypes = [u32, ctypes.c_char_p, ctypes.c_size_t]
+    x.xkb_keymap_unref.argtypes = x.xkb_context_unref.argtypes = [v]
+    kontext = x.xkb_context_new(0)
+    karte = x.xkb_keymap_new_from_names(kontext, ctypes.byref(Namen(layout=layout.encode())), 0)
+    liste = {}
+    if karte:
+        for position, code in POSITIONEN.items():
+            zeichen = []
+            for stufe in range(3):
+                syms = ctypes.POINTER(u32)()
+                if not x.xkb_keymap_key_get_syms_by_level(karte, code + 8, 0, stufe, ctypes.byref(syms)):
+                    zeichen.append("")
+                    continue
+                name = ctypes.create_string_buffer(64)
+                x.xkb_keysym_get_name(syms[0], name, 64)
+                c = x.xkb_keysym_to_utf32(syms[0])
+                zeichen.append(TOTE.get(name.value.decode(), chr(c) if c >= 32 else ""))
+            liste[position] = zeichen
+        x.xkb_keymap_unref(karte)
+    x.xkb_context_unref(kontext)
+    return liste
+
+
+def tastaturen(quelle: Path) -> list[dict]:
+    """Angeschlossene Geräte mit Buchstabentasten (Netzschalter, Headsets und Mäuse zählen nicht)."""
+    try:
+        bloecke = quelle.read_text(errors="replace").split("\n\n")
+    except OSError:
+        return []
+    funde = {}
+    for block in bloecke:
+        tasten = re.search(r"^B: KEY=(.+)$", block, re.M)
+        ids = re.search(r"Vendor=(\w{4}) Product=(\w{4})", block)
+        name = re.search(r'^N: Name="(.*)"$', block, re.M)
+        if not (tasten and ids and name):
+            continue
+        bits = int("".join(w.zfill(16) for w in tasten.group(1).split()), 16)
+        if not all(bits >> c & 1 for c in (16, 17, 18, 30, 44)):
+            continue
+        roh = name.group(1).strip()
+        hersteller = "CHERRY" if ids.group(1) == "046a" else roh.split()[0].upper()
+        funde[ids.groups()] = {"name": roh, "hersteller": hersteller, "kennung": ":".join(ids.groups())}
+    return list(funde.values())
+
+
 def _wert(text: str):
     """Antwort von busctl get-property („b true“, „d 0.4“, „s "Name"“) als Python-Wert."""
     art, _, rest = text.strip().partition(" ")
@@ -33,10 +106,12 @@ def _wert(text: str):
 
 
 class Geraete:
-    def __init__(self, run, oeffnen, heim: Path | None = None, sys_bt="/sys/class/bluetooth"):
+    def __init__(self, run, oeffnen, heim: Path | None = None, sys_bt="/sys/class/bluetooth",
+                 eingabeliste="/proc/bus/input/devices"):
         self.run, self.oeffnen = run, oeffnen
         self.heim = Path(heim or Path.home())
         self.sys_bt = Path(sys_bt)
+        self.eingabeliste = Path(eingabeliste)
 
     def _config(self, datei: str, gruppe: list[str], schluessel: str, sonst: str = "") -> str:
         gruppen = [a for g in gruppe for a in ("--group", g)]
@@ -101,7 +176,11 @@ class Geraete:
     def tastatur(self) -> dict:
         system = dict(re.findall(r"^\s*(X11 Layout|VC Keymap): (\S+)", self.run("localectl", "status"), re.M))
         liste = self._config("kxkbrc", ["Layout"], "LayoutList") or system.get("X11 Layout", "de")
-        return {"layout": liste.split(",")[0], "layouts": [[k, v] for k, v in LAYOUTS.items()],
+        layout = liste.split(",")[0]
+        sprache = re.search(r"LANG=([a-z]{2}_[A-Z]{2})", self.run("localectl", "status"))
+        return {"layout": layout, "layouts": [[k, v] for k, v in LAYOUTS.items()],
+                "geraete": tastaturen(self.eingabeliste), "belegung": belegung(layout),
+                "empfohlen": SPRACHE_LAYOUT.get(sprache.group(1) if sprache else "", "de"),
                 "system": system.get("X11 Layout", "?"),
                 "pause": int(self._config("kcminputrc", ["Keyboard"], "RepeatDelay", "600")),
                 "rate": round(float(self._config("kcminputrc", ["Keyboard"], "RepeatRate", "25"))),

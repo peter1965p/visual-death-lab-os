@@ -32,8 +32,7 @@ const SEITEN = {
       + zeile('Natürliches Scrollen', sch('natuerlich',m.natuerlich,m.id)) + zeile('Mausrad', auswahl('rad',[[0.5,'halb so schnell'],[1,'normal'],[1.5,'1,5-fach'],[2,'doppelt'],[3,'dreifach']],m.rad,m.id)))).join('') || karteS('Maus','', '<div class="d">Keine Maus gefunden.</div>'))
     + karteS('Klicken', 'alle Programme', zeile('Ein Klick öffnet Dateien', sch('einfachklick',d.einfachklick)) + zeile('Doppelklickzeit', `<span class="z" style="flex:1">${schieber('doppelklick',100,2000,d.doppelklick,'',' ms')}</span>`))},
   tastatur: {titel:'Tastatur', worte:'tastatur belegung layout wiederholung numlock', bau: d =>
-      karteS('Belegung', d.layout, zeile('Am Schreibtisch', auswahl('layout',d.layouts,d.layout)) + zeile('Anmeldung und Konsole', auswahl('systemlayout',d.layouts,d.system))
-        + zeile('Hier ausprobieren', '<input class="feld" placeholder="Umlaute, y und z …">'))
+      tastaturKarten(d) + karteS('Belegung', d.layout, zeile('Am Schreibtisch', auswahl('layout',d.layouts,d.layout)) + zeile('Anmeldung und Konsole', auswahl('systemlayout',d.layouts,d.system)))
       + karteS('Verhalten', '', zeile('Wartezeit bis zur Wiederholung', `<span class="z" style="flex:1">${schieber('pause',150,1500,d.pause,'',' ms')}</span>`)
         + zeile('Zeichen pro Sekunde', `<span class="z" style="flex:1">${schieber('rate',2,80,d.rate)}</span>`) + zeile('Ziffernblock beim Start an', sch('numlock',d.numlock)))},
   drucker: {titel:'Drucker', worte:'drucker drucken auftrag warteschlange testseite', bau: d =>
@@ -67,7 +66,7 @@ async function seiteZeigen(){
   const name = seite, s = SEITEN[name], e = $('#seite'); if(!s) return;
   try{ const d = await api(s.quelle||name); if(seite !== name) return;
     // Wer gerade in ein Feld tippt, dem wird die Seite nicht unter den Fingern neu gebaut.
-    if(e.contains(document.activeElement) && document.activeElement.matches('input.feld')) return; e.innerHTML = s.bau(d); }
+    if(e.contains(document.activeElement) && document.activeElement.matches('input.feld, textarea.feld') && !e.dataset.neu) return; e.innerHTML = s.bau(d); }
   catch(f){ e.innerHTML = karteS(s.titel, '', `<div class="f">${esc(f.message)}</div>`); }
 }
 async function tun(was, wert, ziel){
