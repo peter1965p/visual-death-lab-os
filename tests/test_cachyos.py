@@ -39,3 +39,11 @@ def test_boot_eintraege(tmp_path):
     assert cachyos.kern(tmp_path) == "linux-cachyos"
     e = motor.starteintraege("root=UUID=x rw", "linux-cachyos", False)
     assert "vmlinuz-linux-cachyos" in e and "fallback" not in e and "initramfs-linux-cachyos.img" in e
+
+
+def test_pacman_bekommt_farbe_und_den_fressenden_pacman():
+    k = cachyos.konfiguration(ARCH, True)
+    assert "\nColor\n" in k and "\nILoveCandy\n" in k
+    ohne = cachyos.konfiguration(ARCH.replace("Color\n", ""), False)
+    assert "\nColor\n" in ohne and "\nILoveCandy\n" in ohne
+    assert cachyos.konfiguration(k.split("[cachyos-v3]")[0] + "[core]\nInclude = x\n", False).count("ILoveCandy") == 1

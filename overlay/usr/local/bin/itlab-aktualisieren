@@ -26,6 +26,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
         "aktualisieren.py", "version.py")],
     ("overlay/usr/local/bin", "usr/local/bin"),
     ("overlay/usr/share/itlab/anmeldung", "usr/share/itlab/anmeldung"),
+    ("overlay/usr/share/itlab/bashrc", "usr/share/itlab/bashrc"),
+    ("overlay/usr/share/itlab/farben.sh", "usr/share/itlab/farben.sh"),
     ("overlay/etc/pacman.d/hooks/visualdeath-name.hook", "etc/pacman.d/hooks/visualdeath-name.hook"),
     ("overlay/usr/share/applications", "usr/share/applications"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.service", "etc/systemd/system/itlab-aktualisieren.service"),
