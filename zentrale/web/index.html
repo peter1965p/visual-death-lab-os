@@ -56,12 +56,19 @@ const regler = (was, wert, ziel) => `<input type="range" min="${was==='helligkei
 const wahl = (was, werte, an, ziel='') => `<select data-was="${was}" data-ziel="${esc(ziel)}">${werte.map(([w,t])=>`<option value="${esc(w)}"${String(w)===String(an)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
 const kde = (was, text, kl='b') => `<button class="${kl}" data-kde="${was}">${text}</button>`;
 const GRUEN = '#3ddc5a', ORANGE = '#f5a623', ROT = '#ff1020';
+// Die Zonen liegen auf dem Ring: bis 80 % grün, bis 95 % orange, die letzten 5 % knallrot.
 function ring(anteil, name, werte, platte){
   anteil = Math.max(0, Math.min(100, Math.round(anteil)));
-  const [farbe, hinweis] = platte && anteil >= 90 ? [ROT,'⚠ fast voll'] : platte && anteil >= 80 ? [ORANGE,'wird knapp'] : [GRUEN,''], u = 2*Math.PI*58;
+  const farbe = anteil > 95 ? ROT : anteil > 80 ? ORANGE : GRUEN, u = 2*Math.PI*58;
+  const hinweis = !platte ? '' : anteil > 95 ? '⚠ fast voll' : anteil > 80 ? 'wird knapp' : '';
+  // Jede Zone ist ein eigenes Bogenstück; runde Enden nur, solange der Ring nicht fast geschlossen ist.
+  const bogen = (von, bis, f) => bis <= von ? '' : `<circle cx="74" cy="74" r="58" fill="none" stroke="${f}" stroke-width="14" stroke-dasharray="${u*(bis-von)/100} ${u}" stroke-dashoffset="${-u*von/100}" transform="rotate(-90 74 74)"/>`;
+  const punkt = (bei, f) => `<circle cx="${74+58*Math.sin(2*Math.PI*bei/100)}" cy="${74-58*Math.cos(2*Math.PI*bei/100)}" r="7" fill="${f}"/>`;
+  const ringe = !anteil ? '' : bogen(0, Math.min(anteil,80), GRUEN) + bogen(80, Math.min(anteil,95), ORANGE) + bogen(95, anteil, ROT)
+    + (anteil > 95 ? '' : punkt(0, GRUEN) + punkt(anteil, farbe));
   return `<div class="ring"><svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="${esc(name)} ${anteil} %">
     <circle cx="74" cy="74" r="58" fill="none" stroke="${farbe}" stroke-opacity="${farbe===ROT?.32:.17}" stroke-width="14"/>
-    ${anteil ? `<circle cx="74" cy="74" r="58" fill="none" stroke="${farbe}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${u*anteil/100} ${u}" transform="rotate(-90 74 74)"/>` : ''}
+    ${ringe}
     <text x="74" y="83" text-anchor="middle">${anteil} %</text></svg><b>${esc(name)}</b><span class="d">${esc(werte)}</span><em style="color:${farbe}">${hinweis}</em></div>`;
 }
 const zahl = b => (b/1073741824).toFixed(1).replace('.',','), ganz = b => Math.round(b/1073741824);
