@@ -137,3 +137,13 @@ def test_tastaturlampen_kommen_vom_kernel(tmp_path):
         (tmp_path / name).mkdir()
         (tmp_path / name / "brightness").write_text(wert + "\n")
     assert lampen(tmp_path) == {"numlock": True, "capslock": True, "scrolllock": False}
+
+
+def test_abgebrochenes_passwort_beim_drucker_wird_gemeldet(tmp_path):
+    def run(*befehl, gut=(0,)):
+        if befehl[0] == "pkexec":
+            raise Fehler("Error executing command as another user: Request dismissed")
+        return "printer HP is idle.\n" if befehl[:2] == ("lpstat", "-p") else ""
+    g = Geraete(run, lambda b: None, tmp_path, tmp_path / "bt")
+    with pytest.raises(Fehler, match="Abgebrochen"):
+        g.drucker_setzen("entfernen", True, "HP")

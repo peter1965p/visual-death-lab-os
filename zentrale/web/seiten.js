@@ -62,11 +62,18 @@ const SEITEN = {
       karteS('Womit wird geöffnet?', '', d.arten.map(a => zeile(a.name, a.wahl.length ? auswahl('programm',a.jetzt?a.wahl:[['','nicht festgelegt'],...a.wahl],a.jetzt,a.id) : '<span class="d">kein Programm da</span>')).join(''))},
 };
 
+let stand = '';
+// Drucker, Bluetooth und Benutzer ändern sich auch von selbst: nur neu zeichnen, wenn sich wirklich etwas getan hat.
+setInterval(async () => {
+  if(!['drucker','bluetooth','benutzer'].includes(seite) || document.hidden || document.querySelector('#seite input.feld:focus')) return;
+  try{ const name = seite, d = await api(name); if(seite === name && JSON.stringify(d) !== stand) seiteZeigen(); }catch(f){}
+}, 4000);
 async function seiteZeigen(){
   const name = seite, s = SEITEN[name], e = $('#seite'); if(!s) return;
   try{ const d = await api(s.quelle||name); if(seite !== name) return;
     // Wer gerade in ein Feld tippt, dem wird die Seite nicht unter den Fingern neu gebaut.
-    if(e.contains(document.activeElement) && document.activeElement.matches('input.feld, textarea.feld') && !e.dataset.neu) return; e.innerHTML = s.bau(d); }
+    if(e.contains(document.activeElement) && document.activeElement.matches('input.feld, textarea.feld') && !e.dataset.neu) return;
+    const funde = $('#funde')?.innerHTML; stand = JSON.stringify(d); e.innerHTML = s.bau(d); if(funde && $('#funde')) $('#funde').innerHTML = funde; }
   catch(f){ e.innerHTML = karteS(s.titel, '', `<div class="f">${esc(f.message)}</div>`); }
 }
 async function tun(was, wert, ziel){
@@ -78,9 +85,10 @@ async function tun(was, wert, ziel){
 document.addEventListener('click', async e => {
   const t = e.target;
   if(t.dataset.suche){ $('#funde').innerHTML = '<div class="d">Suche läuft …</div>';
-    try{ const r = await api('druckersuche'); $('#funde').innerHTML = r.dienst===false ? `<div class="d">Zum Suchen braucht es den Suchdienst (Avahi).</div><div class="knoepfe">${knopf('suchdienst','Suchdienst einschalten')}</div>` : r.funde.map(f => `<div class="z"><span>${esc(f.name)}</span><span><input class="feld" value="${esc(f.name.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,40))}"> <button class="b" data-hinzu="${esc(f.uri)}">Hinzufügen</button></span></div>`).join('') || '<div class="d">Keinen gefunden.</div>'; }
+    try{ const r = await api('druckersuche'); $('#funde').innerHTML = r.dienst===false ? `<div class="d">Zum Suchen braucht es den Suchdienst (Avahi).</div><div class="knoepfe">${knopf('suchdienst','Suchdienst einschalten')}</div>` : r.funde.map(f => `<div class="z"><span>${esc(f.name)}</span><span><input class="feld" value="${esc(f.name.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,40).replace(/^_+|_+$/g,''))}"> <button class="b" data-hinzu="${esc(f.uri)}">Hinzufügen</button></span></div>`).join('') || '<div class="d">Keinen gefunden.</div>'; }
     catch(f){ $('#funde').innerHTML = `<div class="f">${esc(f.message)}</div>`; } return; }
-  if(t.dataset.hinzu) return tun('neu', t.previousElementSibling.value.trim(), t.dataset.hinzu);
+  if(t.dataset.hinzu){ const n = t.previousElementSibling.value.trim(), uri = t.dataset.hinzu; t.textContent = 'Wird eingerichtet …'; t.disabled = true;
+    await tun('neu', n, uri); $('#funde') && ($('#funde').innerHTML = ''); return; }
   if(t.dataset.neu) return tun('neu', $('#neu-voll').value.trim(), $('#neu-name').value.trim());
   if(t.dataset.name) return tun('vollername', t.previousElementSibling.value.trim(), t.dataset.name);
   const b = t.closest('button[data-s]'); if(!b) return;

@@ -252,6 +252,15 @@ class Geraete:
                 funde.append({"uri": uri, "name": roh})
         return {"funde": funde, "dienst": True}
 
+    def _verwalten(self, *befehl):
+        """Mit Verwaltungsrechten: polkit fragt das Passwort, gewartet wird bis zum Ergebnis."""
+        try:
+            self.run("pkexec", *befehl)
+        except Fehler as e:
+            if "dismissed" in str(e) or "Not authorized" in str(e):
+                raise Fehler("Abgebrochen – ohne Passwort wurde nichts geändert.") from e
+            raise
+
     def _laeuft(self, dienst: str) -> bool:
         return self.run("systemctl", "is-active", dienst, gut=(0, 1, 3, 4)).strip() == "active"
 
@@ -264,7 +273,7 @@ class Geraete:
         if was == "neu":
             if ziel not in [f["uri"] for f in self.drucker_suchen()["funde"]] or not DRUCKERNAME.fullmatch(str(wert)):
                 raise Fehler("Bitte einen gefundenen Drucker und einen Namen aus Buchstaben, Ziffern, _ und - wählen.")
-            return self.oeffnen(["pkexec", "lpadmin", "-p", wert, "-E", "-v", ziel, "-m", "everywhere"])
+            return self._verwalten("lpadmin", "-p", wert, "-E", "-v", ziel, "-m", "everywhere")
         stand = self.drucker()
         if was == "abbrechen":
             if ziel not in [a["id"] for a in stand["auftraege"]]:
@@ -277,7 +286,7 @@ class Geraete:
         elif was == "testseite":
             self.run("lp", "-d", ziel, "/usr/share/cups/data/testprint")
         elif was == "entfernen":
-            self.oeffnen(["pkexec", "lpadmin", "-x", ziel])
+            self._verwalten("lpadmin", "-x", ziel)
         else:
             raise Fehler("Unbekannte Einstellung.")
 
