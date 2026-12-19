@@ -15,6 +15,11 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER.parent / "homelab"))
 import router  # noqa: E402
+sys.path.insert(0, str(HIER))
+try:
+    import monitor  # noqa: E402
+except ImportError:  # ältere Aktualisierer kennen die Datei noch nicht – sie kommt beim nächsten Lauf
+    monitor = None
 
 WEB = HIER / "web"
 PROGRAMME = HIER.parent
@@ -24,6 +29,23 @@ KDE = {"anzeige": "kcm_kscreen", "klang": "kcm_pulseaudio", "netzwerk": "kcm_net
        "drucker": "kcm_printer_manager", "tastatur": "kcm_keyboard", "maus": "kcm_mouse", "benutzer": "kcm_users",
        "schriften": "kcm_fonts", "alle": ""}
 BEDENKZEIT = 15
+
+
+def takt(wurzel=Path("/sys/devices/system/cpu")) -> tuple[float | None, float | None]:
+    """(jetzt im Mittel aller Threads, Höchsttakt) in GHz; in VMs oft nicht vorhanden."""
+    try:
+        jetzt = [int(f.read_text()) for f in wurzel.glob("cpu[0-9]*/cpufreq/scaling_cur_freq")]
+        spitze = int((wurzel / "cpu0/cpufreq/cpuinfo_max_freq").read_text())
+    except (OSError, ValueError):
+        return None, None
+    return (round(sum(jetzt) / len(jetzt) / 1e6, 2), round(spitze / 1e6, 2)) if jetzt else (None, None)
+
+
+def regler_moeglich() -> list[str]:
+    try:
+        return Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors").read_text().split()
+    except OSError:
+        return []
 
 
 class Fehler(Exception):
@@ -85,6 +107,7 @@ class Zentrale:
         self.run, self.oeffnen_mit, self.zeitgeber = run, oeffnen, zeitgeber
         self.offen = None  # Bildschirmänderung, die noch bestätigt werden muss
         self.cpu_vorher = None
+        self.monitor = monitor.Monitor() if monitor else None
         self.schloss = threading.Lock()
 
     # ---- Lesen
@@ -175,13 +198,21 @@ class Zentrale:
         osname = eigen.read_text().strip() if eigen.is_file() else dict(
             z.split("=", 1) for z in Path("/etc/os-release").read_text().split("\n") if "=" in z).get("PRETTY_NAME", "Linux")
         return {"name": os.uname().nodename, "os": osname.strip('"'), "ram": mem["MemTotal"] - mem["MemAvailable"],
-                "ram_max": mem["MemTotal"], "cpu": max(0, min(100, cpu)), "kerne": kerne,
+                "ram_max": mem["MemTotal"], "cpu": max(0, min(100, cpu)), "kerne": kerne, "ghz": takt()[0], "ghz_max": takt()[1],
                 "platten": platten(Path("/proc/mounts").read_text()),
                 "platte": platte.used, "platte_max": platte.total, "benutzer": os.environ.get("USER", "")}
 
+    def messwerte(self):
+        if not self.monitor:
+            raise Fehler("Der Systemmonitor kommt mit der nächsten Aktualisierung.")
+        werte = self.monitor.lesen()
+        werte["schalter"] = bool(shutil.which("pkexec") and shutil.which("cpupower") and "performance" in regler_moeglich())
+        return werte
+
     def lesen(self, bereich):
         wege = {"anzeige": self.anzeige, "klang": self.klang, "netzwerk": self.netzwerk, "updates": self.updates,
-                "aussehen": self.aussehen, "system": self.system, "router": router.erkennen}
+                "aussehen": self.aussehen, "system": self.system, "router": router.erkennen,
+                "monitor": self.messwerte}
         if bereich not in wege:
             raise Fehler("Unbekannter Bereich.")
         try:
@@ -295,6 +326,12 @@ class Zentrale:
         if bild is None:
             raise Fehler("Dieses Bild gibt es nicht.")
         self.run("plasma-apply-wallpaperimage", str(bild))
+        return {}
+
+    def _setze_leistung(self, wert, ziel):
+        """Nur der Frequenzregler, kein Übertakten; nach einem Neustart steht alles wieder wie vorher."""
+        normal = "schedutil" if "schedutil" in regler_moeglich() else "powersave"
+        self.oeffnen_mit(["pkexec", "cpupower", "frequency-set", "-g", "performance" if wert else normal])
         return {}
 
     def _setze_nacht(self, wert, ziel):

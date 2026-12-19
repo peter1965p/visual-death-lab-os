@@ -21,6 +21,8 @@ fenster = QWebEngineView()
 fenster.setWindowTitle("Visual Death Cockpit")
 fenster.setWindowIcon(QIcon("/usr/share/itlab/icon.png"))
 fenster.resize(1500, 920)
+if "--monitor" in sys.argv:  # gleich den Systemmonitor zeigen
+    fenster.loadFinished.connect(lambda ok: fenster.page().runJavaScript("document.querySelector('aside a[data-seite=monitor]').click()"))
 fenster.load(QUrl(adresse))
 fenster.show()
 sys.exit(app.exec())
