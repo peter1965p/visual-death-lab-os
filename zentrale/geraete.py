@@ -120,7 +120,13 @@ DRUCK_OPTIONEN = {"PageSize": "Papierformat", "InputSlot": "Papierfach", "MediaT
                   "Duplex": "Beidseitig", "ColorModel": "Farbe", "cupsPrintQuality": "Qualität"}
 DRUCK_WERTE = {"None": "einseitig", "DuplexNoTumble": "lange Kante", "DuplexTumble": "kurze Kante", "Gray": "Schwarzweiß",
                "RGB": "Farbe", "Draft": "Entwurf", "Normal": "normal", "High": "hoch", "Auto": "automatisch",
-               "Manual": "manuell", "Tray1": "Fach 1", "Tray2": "Fach 2", "Envelope": "Umschlag", "Plain": "Normalpapier"}
+               "Manual": "manuell", "Tray1": "Fach 1", "Tray2": "Fach 2", "Envelope": "Umschlag", "Plain": "Normalpapier",
+               "Stationery": "Normalpapier", "StationeryLightweight": "leicht", "ExtraLight": "sehr leicht",
+               "Midweight": "mittelschwer", "StationeryHeavyweight": "schwer", "ExtraHeavy": "sehr schwer",
+               "ColorTransparency": "Folie", "Labels": "Etiketten", "StationeryLetterhead": "Briefpapier",
+               "StationeryPreprinted": "vorgedruckt", "StationeryPrepunched": "gelocht", "Env10": "Umschlag Nr. 10",
+               "EnvC5": "Umschlag C5", "EnvDL": "Umschlag DL", "EnvMonarch": "Umschlag Monarch", "Postcard": "Postkarte",
+               "DoublePostcardRotated": "Doppelpostkarte", "FanFoldGermanLegal": "Endlos (German Legal)"}
 DRUCK_MELDUNGEN = {"media-empty": "Papier fehlt", "media-needed": "Papier nachlegen", "media-jam": "Papierstau",
                    "media-low": "Papier wird knapp", "toner-low": "Toner wird knapp", "toner-empty": "Toner leer",
                    "marker-supply-low": "Toner wird knapp", "marker-supply-empty": "Toner leer",
