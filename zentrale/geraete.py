@@ -95,6 +95,20 @@ def tastaturen(quelle: Path) -> list[dict]:
     return list(funde.values())
 
 
+def lampen(ordner: Path) -> dict:
+    """Die echten Lämpchen der Tastaturen, wie der Kernel sie führt."""
+    stand = {}
+    for name in ("numlock", "capslock", "scrolllock"):
+        an = False
+        for datei in ordner.glob(f"*::{name}/brightness"):
+            try:
+                an = an or datei.read_text().strip() != "0"
+            except OSError:
+                pass
+        stand[name] = an
+    return stand
+
+
 def _wert(text: str):
     """Antwort von busctl get-property („b true“, „d 0.4“, „s "Name"“) als Python-Wert."""
     art, _, rest = text.strip().partition(" ")
@@ -107,11 +121,13 @@ def _wert(text: str):
 
 class Geraete:
     def __init__(self, run, oeffnen, heim: Path | None = None, sys_bt="/sys/class/bluetooth",
-                 eingabeliste="/proc/bus/input/devices"):
+                 eingabeliste="/proc/bus/input/devices",
+                 leds="/sys/class/leds"):
         self.run, self.oeffnen = run, oeffnen
         self.heim = Path(heim or Path.home())
         self.sys_bt = Path(sys_bt)
         self.eingabeliste = Path(eingabeliste)
+        self.leds = Path(leds)
 
     def _config(self, datei: str, gruppe: list[str], schluessel: str, sonst: str = "") -> str:
         gruppen = [a for g in gruppe for a in ("--group", g)]
@@ -173,6 +189,9 @@ class Geraete:
                      "pointerAccelerationProfileAdaptive", "b", "false" if wert else "true")
 
     # ---- Tastatur
+    def lampen(self) -> dict:
+        return lampen(self.leds)
+
     def tastatur(self) -> dict:
         system = dict(re.findall(r"^\s*(X11 Layout|VC Keymap): (\S+)", self.run("localectl", "status"), re.M))
         liste = self._config("kxkbrc", ["Layout"], "LayoutList") or system.get("X11 Layout", "de")

@@ -1,5 +1,5 @@
 // Die gezeichnete Tastatur: sinkt beim Tippen ein, merkt sich geprüfte Tasten und schreibt beim Anklicken mit.
-const probe = {text:'', geprueft:new Set(), unten:new Set(), shift:false, altgr:false, caps:false, aufdruck:'', fragt:false, d:null};
+const probe = {text:'', geprueft:new Set(), unten:new Set(), shift:false, altgr:false, caps:false, num:false, rollen:false, aufdruck:'', fragt:false, d:null};
 const AUFDRUCK = '²³{[]}\\@€µ~|#£¤';  // nur was auf Tastenkappen wirklich steht; schreiben kann man alles
 const E = 46;  // eine Tasteneinheit in Bildpunkten
 
@@ -52,7 +52,7 @@ function zeichnen(belegung){
   return `<svg class="tastatur" viewBox="${-rand} ${-rand-kopf} ${B+2*rand} ${H+2*rand+kopf}">
     <rect class="gehaeuse" x="${-rand}" y="${-rand-kopf}" width="${B+2*rand}" height="${H+2*rand+kopf}" rx="16"/>
     <text class="marke" x="0" y="-12">${esc(probe.d.geraete[0]?.hersteller || 'TASTATUR')}</text>
-    ${lampe(19.2*E, false, 'Num')}${lampe(20.2*E, probe.caps, 'Caps')}${lampe(21.2*E, false, 'Rollen')}
+    ${lampe(19.2*E, probe.num, 'Num')}${lampe(20.2*E, probe.caps, 'Caps')}${lampe(21.2*E, probe.rollen, 'Rollen')}
     ${tasten}</svg>`;
 }
 
@@ -93,10 +93,19 @@ document.addEventListener('keydown', e => {
     const art = {KeyY:'QWERTZ – deutsch oder schweizerisch beschriftet ✓', KeyZ:'QWERTY – englisch beschriftet', KeyW:'AZERTY – französisch beschriftet'}[e.code];
     probe.aufdruck = art ? `Aufdruck erkannt: ${art}` : 'Das war keine Taste, an der ich den Aufdruck erkenne.'; seiteZeigen(); return; }
   if(e.target.id !== 'probefeld' || /^(F\d+|Tab|Alt|Meta|Context)/.test(e.code)) e.preventDefault();
-  probe.unten.add(e.code); probe.geprueft.add(e.code); probe.caps = e.getModifierState('CapsLock'); brettNeu();
+  probe.unten.add(e.code); probe.geprueft.add(e.code); brettNeu();
 });
 document.addEventListener('keyup', e => { if(seite !== 'tastatur') return; probe.geprueft.add(e.code); probe.unten.delete(e.code); brettNeu(); });
 window.addEventListener('blur', () => { probe.unten.clear(); brettNeu(); });
+// Die Lämpchen kommen vom Rechner selbst, so stimmen sie auch, wenn anderswo umgeschaltet wurde.
+async function lampenLesen(){
+  if(seite !== 'tastatur' || document.hidden || !probe.d) return;
+  try{ const l = await api('lampen');
+    if(l.numlock !== probe.num || l.capslock !== probe.caps || l.scrolllock !== probe.rollen){ probe.num = l.numlock; probe.caps = l.capslock; probe.rollen = l.scrolllock; brettNeu(); }
+  }catch(f){}
+}
+setInterval(lampenLesen, 700);
+document.addEventListener('keyup', e => { if(/Lock$/.test(e.code)) setTimeout(lampenLesen, 80); });
 document.addEventListener('input', e => { if(e.target.id === 'probefeld') probe.text = e.target.value; });
 document.addEventListener('mousedown', e => { const t = e.target.closest && e.target.closest('g.taste'); if(!t) return; e.preventDefault(); schreiben(t.dataset.code); probe.unten.add(t.dataset.code); brettNeu(); });
 document.addEventListener('mouseup', () => { if(seite === 'tastatur' && probe.unten.size){ probe.unten.clear(); brettNeu(); } });

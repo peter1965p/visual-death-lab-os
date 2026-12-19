@@ -128,3 +128,11 @@ def test_tastatur_erkennt_nur_echte_tastaturen_und_liest_die_belegung(tmp_path):
     de, us = belegung("de"), belegung("us")
     assert de["KeyY"][:2] == ["z", "Z"] and us["KeyY"][:2] == ["y", "Y"]
     assert de["KeyQ"][2] == "@" and de["KeyE"][2] == "€" and de["Quote"][0] == "ä"
+
+
+def test_tastaturlampen_kommen_vom_kernel(tmp_path):
+    from geraete import lampen
+    for name, wert in (("input6::numlock", "1"), ("input6::capslock", "0"), ("input9::capslock", "1")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "brightness").write_text(wert + "\n")
+    assert lampen(tmp_path) == {"numlock": True, "capslock": True, "scrolllock": False}

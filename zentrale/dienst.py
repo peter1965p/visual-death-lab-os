@@ -232,6 +232,7 @@ class Zentrale:
             wege.update({n: getattr(self.geraete, n) for n in GERAETE})
             wege.update({n: getattr(self.einstellungen, n) for n in SYSTEM})
             wege["druckersuche"] = self.geraete.drucker_suchen
+            wege["lampen"] = self.geraete.lampen
         if bereich not in wege:
             raise Fehler("Unbekannter Bereich.")
         try:
