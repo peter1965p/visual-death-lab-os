@@ -117,3 +117,23 @@ def test_nur_mit_token():
         except urllib.error.HTTPError as e:
             assert e.code == soll
     server.shutdown()
+
+
+def test_platten_jede_einmal_und_prozent_wie_df():
+    from collections import namedtuple
+    B = namedtuple("B", "total used free")
+    G = 1024 ** 3
+    mounts = ("/dev/nvme0n1p3 /home btrfs rw 0 0\n/dev/nvme0n1p3 / btrfs rw 0 0\n/dev/nvme0n1p2 /boot vfat rw 0 0\n"
+              "/dev/sda1 /home/p/Dev ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/loop0 /snap squashfs ro 0 0\n")
+    werte = {"/": B(237 * G, 112 * G, 124 * G), "/home/p/Dev": B(916 * G, 879 * G, 37 * G)}
+    p = d.platten(mounts, werte.__getitem__)
+    assert [(x["name"], x["ort"], x["prozent"]) for x in p] == [("System-Platte", "/", 47), ("Daten-Platte", "/home/p/Dev", 96)]
+
+
+def test_cpu_zeiten_ohne_leerlauf_und_warten():
+    assert d.cpu_zeiten("cpu  10 0 10 70 10 0 0 0 0 0\ncpu0 1 2 3\n") == (20, 100)
+
+
+def test_system_liefert_ringwerte():
+    s = d.Zentrale().system()
+    assert 0 <= s["cpu"] <= 100 and s["kerne"] >= 1 and s["platten"][0]["ort"] == "/"

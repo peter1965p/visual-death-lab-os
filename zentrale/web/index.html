@@ -31,6 +31,9 @@ button.o{border-color:#f5a623;color:#f5a623;font-weight:700}button.b{border-colo
 .liste{max-height:150px;overflow:auto;font:12px "JetBrains Mono","DejaVu Sans Mono",monospace;color:#9a9eab;user-select:text}
 #meldung{background:#3f2a12;color:#f5a623;border-radius:8px;padding:8px 14px;margin-top:10px;display:none}
 dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;border-radius:14px;padding:22px;width:430px}dialog::backdrop{background:#0009}dialog .knoepfe{margin-top:16px;justify-content:flex-end}
+.k.breit{grid-column:1/-1}@media(min-width:1756px){.k.breit{grid-column:span 3}}.gitter.einzeln .k.breit{grid-column:1/-1}
+.ringe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:auto 0}.ring{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ring b{font-size:15px;margin-top:6px}.ring em{font-style:normal;font-weight:700;min-height:19px}.ring text{fill:currentColor;font-size:27px;font-weight:700}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#383b47;border-radius:5px}
 </style></head><body>
 <aside><img src="logo-hell.png" alt="Päffgen IT">
@@ -52,6 +55,16 @@ const schalter = (was, an, ziel='') => `<button class="sch ${an?'an':''}" role="
 const regler = (was, wert, ziel) => `<input type="range" min="${was==='helligkeit'?5:0}" max="100" value="${wert}" data-was="${was}" data-ziel="${esc(ziel)}"><span style="width:38px;text-align:right">${wert} %</span>`;
 const wahl = (was, werte, an, ziel='') => `<select data-was="${was}" data-ziel="${esc(ziel)}">${werte.map(([w,t])=>`<option value="${esc(w)}"${String(w)===String(an)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
 const kde = (was, text, kl='b') => `<button class="${kl}" data-kde="${was}">${text}</button>`;
+const GRUEN = '#3ddc5a', ORANGE = '#f5a623', ROT = '#ff1020';
+function ring(anteil, name, werte, platte){
+  anteil = Math.max(0, Math.min(100, Math.round(anteil)));
+  const [farbe, hinweis] = platte && anteil >= 90 ? [ROT,'⚠ fast voll'] : platte && anteil >= 80 ? [ORANGE,'wird knapp'] : [GRUEN,''], u = 2*Math.PI*58;
+  return `<div class="ring"><svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="${esc(name)} ${anteil} %">
+    <circle cx="74" cy="74" r="58" fill="none" stroke="${farbe}" stroke-opacity="${farbe===ROT?.32:.17}" stroke-width="14"/>
+    ${anteil ? `<circle cx="74" cy="74" r="58" fill="none" stroke="${farbe}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${u*anteil/100} ${u}" transform="rotate(-90 74 74)"/>` : ''}
+    <text x="74" y="83" text-anchor="middle">${anteil} %</text></svg><b>${esc(name)}</b><span class="d">${esc(werte)}</span><em style="color:${farbe}">${hinweis}</em></div>`;
+}
+const zahl = b => (b/1073741824).toFixed(1).replace('.',','), ganz = b => Math.round(b/1073741824);
 const KARTEN = {
  anzeige:{titel:'Anzeige', worte:'bildschirm auflösung monitor helligkeit skalierung', bau:d=>[d.bildschirme.map(b=>b.name).join(', '),
    d.bildschirme.map(b=>`<div class="z"><span class="d">${esc(b.name)}</span>${wahl('modus', b.modi.map(m=>[m.id,`${m.groesse} · ${m.hz} Hz`]), b.modus, b.name)}</div><div class="z"><span class="d">Skalierung</span>${wahl('skala',[1,1.25,1.5,1.75,2].map(s=>[s,Math.round(s*100)+' %']), b.skala, b.name)}</div>`).join('')
@@ -65,7 +78,9 @@ const KARTEN = {
    `<div class="z"><span class="d">Dunkles Design</span>${schalter('dunkel',d.dunkel)}</div><div class="z"><span class="d">Akzentfarbe</span><span>${d.akzente.map(f=>`<button class="farbe ${f===d.akzent?'an':''}" style="background:${f}" title="${f}" data-was="akzent" data-wert="${f}"></button>`).join('')}</span></div>`
    + (d.bilder.length?`<div class="z"><span class="d">Hintergrundbild</span>${wahl('hintergrund',[['','wählen …'],...d.bilder.map(b=>[b,b.replace(/\.\w+$/,'')])],'')}</div>`:'') + `<div class="z"><span class="d">Nachtfarben</span>${schalter('nacht',d.nacht)}</div><div class="knoepfe">${kde('schriften','Schriften ↗')}</div>`]},
  updates:{titel:'Updates', worte:'aktualisieren programme installieren pakete', bau:d=>['Visual Death SysUpdate',
-   `<div class="gross">${d.anzahl} <small>${d.anzahl===1?'Aktualisierung bereit':'Aktualisierungen bereit'}</small></div><div class="d">Automatisch jede Nacht: ${d.automatisch?'an':'aus'}</div><div class="liste">${d.pakete.map(esc).join('<br>')}</div><div class="knoepfe">${kde('sysupdate','Aktualisieren und installieren','o')}</div>`]}
+   `<div class="gross">${d.anzahl} <small>${d.anzahl===1?'Aktualisierung bereit':'Aktualisierungen bereit'}</small></div><div class="d">Automatisch jede Nacht: ${d.automatisch?'an':'aus'}</div><div class="liste">${d.pakete.map(esc).join('<br>')}</div><div class="knoepfe">${kde('sysupdate','Aktualisieren und installieren','o')}</div>`]},
+ system:{titel:'System', breit:true, worte:'cpu prozessor ram speicher arbeitsspeicher festplatte platte kapazität voll', bau:s=>[`${s.name} · live`,
+   `<div class="ringe">${ring(s.cpu,'CPU',`${s.kerne} Threads`)}${ring(100*s.ram/s.ram_max,'RAM',`${zahl(s.ram)} von ${zahl(s.ram_max)} GB`)}${s.platten.map(p=>ring(p.prozent,p.name,`${ganz(p.belegt)} von ${ganz(p.gesamt)} GB`,true)).join('')}</div>`]}
 };
 async function karte(id){
   const e = document.querySelector(`.k[data-id="${id}"]`), k = KARTEN[id];
@@ -74,7 +89,7 @@ async function karte(id){
     if(id==='netzwerk') api('router').then(r=>{ const z=e.querySelector('#router'); if(z) z.textContent = `Router: ${r.modell||r.gateway||'unbekannt'} · Anschluss ${r.art}${r.sicher?'':' ?'}`; }).catch(()=>{});
   }catch(f){ e.innerHTML = `<h2>${k.titel}</h2><div class="f">${esc(f.message)}</div><div class="knoepfe">${kde(id==='updates'?'sysupdate':id,'Fenster öffnen ↗')}</div>`; }
 }
-async function system(){ try{ const s = await api('system'); $('#system').innerHTML = `<b>${esc(s.name)}</b>${esc(s.os)}<br>CPU ${Math.min(100,s.last)} % · RAM ${GB(s.ram)} / ${GB(s.ram_max)}<div class="balken"><i style="width:${s.ram/s.ram_max*100}%"></i></div>Platte ${GB(s.platte)} / ${GB(s.platte_max)}<div class="balken"><i style="width:${s.platte/s.platte_max*100}%"></i></div>`; }catch(f){} }
+async function system(){ try{ const s = await api('system'); $('#system').innerHTML = `<b>${esc(s.name)}</b>${esc(s.os)}`; }catch(f){} }
 let seite = '';
 function filtern(){ const q = $('#suche').value.trim().toLowerCase();
   document.querySelectorAll('.k').forEach(e=>{ const id=e.dataset.id, k=KARTEN[id]; e.hidden = q ? !(k.titel+' '+k.worte).toLowerCase().includes(q) : !!seite && seite!==id; });
@@ -104,6 +119,6 @@ document.addEventListener('change', e=>{ const t=e.target, was=t.dataset.was; if
   if(t.value!=='') aendern(was, t.value, t.dataset.ziel); });
 document.addEventListener('input', e=>{ if(e.target.type==='range') e.target.nextElementSibling.textContent = e.target.value+' %'; });
 $('#suche').oninput = filtern;
-$('#gitter').innerHTML = Object.keys(KARTEN).map(id=>`<div class="k" data-id="${id}"><h2>${KARTEN[id].titel}</h2><div class="d">wird gelesen …</div></div>`).join('');
-Object.keys(KARTEN).forEach(karte); system(); setInterval(system, 5000);
+$('#gitter').innerHTML = Object.keys(KARTEN).map(id=>`<div class="k${KARTEN[id].breit?' breit':''}" data-id="${id}"><h2>${KARTEN[id].titel}</h2><div class="d">wird gelesen …</div></div>`).join('');
+Object.keys(KARTEN).forEach(karte); system(); setInterval(()=>{ if(!document.hidden) karte('system'); }, 3000);
 </script></body></html>

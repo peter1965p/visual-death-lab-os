@@ -50,10 +50,41 @@ def starten_losgeloest(befehl):
                      stderr=subprocess.DEVNULL)
 
 
+def platten(mounts, belegung=shutil.disk_usage):
+    """Eingehängte echte Platten, jede einmal (btrfs-Unterordner und /boot zählen nicht extra)."""
+    gesehen, liste = set(), []
+    zeilen = [z.split() for z in mounts.split("\n") if z.startswith("/dev/")]
+    for geraet, ort, art, *_ in sorted(zeilen, key=lambda z: len(z[1])):
+        ort = ort.replace("\\040", " ")
+        if geraet in gesehen or art in ("squashfs", "iso9660", "udf") or ort.startswith(("/boot", "/efi")):
+            continue
+        try:
+            b = belegung(ort)
+        except OSError:
+            continue
+        gesehen.add(geraet)
+        if b.total < 8 * 1024 ** 3:
+            continue
+        # wie df: die für root reservierten Blöcke zählen nicht zum verfügbaren Platz
+        liste.append({"ort": ort, "belegt": b.used, "gesamt": b.total,
+                      "prozent": round(100 * b.used / max(1, b.used + b.free))})
+    daten = [x for x in liste if x["ort"] != "/"]
+    for x in liste:
+        x["name"] = "System-Platte" if x["ort"] == "/" else "Daten-Platte" if len(daten) == 1 else os.path.basename(x["ort"])
+    return liste
+
+
+def cpu_zeiten(stat):
+    """(Arbeit, gesamt) aus der ersten Zeile von /proc/stat."""
+    z = [int(x) for x in stat.split("\n", 1)[0].split()[1:9]]
+    return sum(z) - z[3] - z[4], sum(z)
+
+
 class Zentrale:
     def __init__(self, run=lauf, oeffnen=starten_losgeloest, zeitgeber=threading.Timer):
         self.run, self.oeffnen_mit, self.zeitgeber = run, oeffnen, zeitgeber
         self.offen = None  # Bildschirmänderung, die noch bestätigt werden muss
+        self.cpu_vorher = None
         self.schloss = threading.Lock()
 
     # ---- Lesen
@@ -133,11 +164,19 @@ class Zentrale:
     def system(self, wurzel="/"):
         mem = {z.split(":")[0]: int(z.split()[1]) * 1024 for z in Path("/proc/meminfo").read_text().split("\n") if z}
         platte = shutil.disk_usage(wurzel)
+        kerne = os.cpu_count() or 1
+        jetzt, vorher = cpu_zeiten(Path("/proc/stat").read_text()), self.cpu_vorher
+        self.cpu_vorher = jetzt
+        if vorher and jetzt[1] > vorher[1]:
+            cpu = round(100 * (jetzt[0] - vorher[0]) / (jetzt[1] - vorher[1]))
+        else:  # erster Aufruf: noch kein Vergleichswert
+            cpu = round(100 * os.getloadavg()[0] / kerne)
         eigen = Path("/etc/vdlab-release")
         osname = eigen.read_text().strip() if eigen.is_file() else dict(
             z.split("=", 1) for z in Path("/etc/os-release").read_text().split("\n") if "=" in z).get("PRETTY_NAME", "Linux")
         return {"name": os.uname().nodename, "os": osname.strip('"'), "ram": mem["MemTotal"] - mem["MemAvailable"],
-                "ram_max": mem["MemTotal"], "last": round(100 * os.getloadavg()[0] / (os.cpu_count() or 1)),
+                "ram_max": mem["MemTotal"], "cpu": max(0, min(100, cpu)), "kerne": kerne,
+                "platten": platten(Path("/proc/mounts").read_text()),
                 "platte": platte.used, "platte_max": platte.total, "benutzer": os.environ.get("USER", "")}
 
     def lesen(self, bereich):
