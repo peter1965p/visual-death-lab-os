@@ -73,6 +73,7 @@ ln -sf /usr/share/zoneinfo/Europe/Berlin "$A/etc/localtime"
 cp "$R/pacman.conf" "$P/pacman.conf"
 printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$P/pacman.conf"
 sed -i 's/^#Color/Color/' "$P/pacman.conf"
+grep -q '^ILoveCandy' "$P/pacman.conf" || sed -i 's/^Color$/Color\nILoveCandy/' "$P/pacman.conf"   # Pacman-Fortschrittsbalken
 install -Dm644 "$P/pacman.conf" "$A/usr/share/itlab/pacman.conf"
 (cd "$Q/installer" && python3 -c 'from itlab import katalog; print("\n".join(katalog.GRUND))') > "$P/packages.x86_64"
 printf '%s\n' mkinitcpio-archiso syslinux arch-install-scripts qemu-guest-agent konsole >> "$P/packages.x86_64"

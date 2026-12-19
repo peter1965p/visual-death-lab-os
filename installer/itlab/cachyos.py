@@ -30,6 +30,10 @@ def konfiguration(arch: str, v3: bool) -> str:
     text = "\n".join(zeilen)
     if "[options]" not in text or "\n[core]" not in text:
         raise ValueError("Unerwartete pacman.conf.")
+    if "\nILoveCandy" not in text:  # der Pacman, der die Punkte frisst – Fortschrittsbalken, der Spaß macht
+        text = text.replace("[options]", "[options]\nILoveCandy", 1)
+    if "\nColor" not in text:
+        text = text.replace("[options]", "[options]\nColor", 1)
     if v3:
         text = text.replace("[options]", "[options]\nArchitecture = x86_64 x86_64_v3", 1)
     else:

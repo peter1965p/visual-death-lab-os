@@ -22,6 +22,7 @@ alias grep='grep --color=auto'
 alias ip='ip -color=auto'
 alias df='df -h'
 alias free='free -h'
+[[ -r /usr/share/itlab/farben.sh ]] && . /usr/share/itlab/farben.sh   # Orange und Blau auch bei ls, grep, man
 
 __itlab_prompt() {
     local code=$? zweig="" kopf n='\[\e[0m\]'
