@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lab-Zentrale: die wichtigsten Einstellungen in unserem Look. Ändert nur über die Werkzeuge von KDE und PipeWire,
+"""Visual Death Cockpit: die wichtigsten Einstellungen in unserem Look. Ändert nur über die Werkzeuge von KDE und PipeWire,
 Seltenes öffnet das passende KDE-Fenster. Lauscht nur auf 127.0.0.1, jeder Aufruf braucht das Token dieses Starts."""
 import json
 import os

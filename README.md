@@ -24,7 +24,7 @@ Ferngesteuert, ohne Fenster (für Tests): `build/test-vm.py`.
 
 ## ISO: Download und Prüfsumme
 
-Die **Releases** enthalten den Quelltext (Installer, Lab-Zentrale, HomeLab mit Geräteerkennung, Umzug, Overlay). Die **ISO** (ca. 2,4 GB) liegt nicht dabei, sie ist größer als die 2 GiB, die GitHub je Release-Datei erlaubt. Sie entsteht mit `build/iso.sh` in einer Arch-Bau-VM (`build/vm.sh start`, erwartet ein Arch-Cloud-Image unter `~/Dev/vm/itlab-build/Arch.qcow2`). Das Skript vergleicht die SHA256 der ISO in der VM mit der abgeholten Datei. Selbst prüfen: `sha256sum out/visual-death-lab-os-0.1.iso`.
+Die **Releases** enthalten den Quelltext (Installer, Visual Death Cockpit, HomeLab mit Geräteerkennung, Umzug, Overlay). Die **ISO** (ca. 2,4 GB) liegt nicht dabei, sie ist größer als die 2 GiB, die GitHub je Release-Datei erlaubt. Sie entsteht mit `build/iso.sh` in einer Arch-Bau-VM (`build/vm.sh start`, erwartet ein Arch-Cloud-Image unter `~/Dev/vm/itlab-build/Arch.qcow2`). Das Skript vergleicht die SHA256 der ISO in der VM mit der abgeholten Datei. Selbst prüfen: `sha256sum out/visual-death-lab-os-0.1.iso`.
 
 ## Bestandteile
 
@@ -32,7 +32,7 @@ Ein eigenes Linux auf Arch-Basis mit eigenem grafischem Installer (PyQt6), KDE P
 
 - **Installer** (`installer/`): grafisch von Anfang bis Ende, Festplattenkarte, Btrfs mit Schnappschüssen, Limine. Erkennt vorhandene Systeme (Windows, Linux), kann Daten und Programme übernehmen, ein System umbauen oder ein abgebrochenes reparieren.
 - **Heim-Lab** (`homelab/`): Netzplan mit **Geräteerkennung** (Router, dieser Rechner, Rechner, Drucker, Handys und Gäste im Heimnetz, nur passiv und lesend), virtuelle Maschinen, Container und Docker, **Speicher & Sicherung** (Platten, Belegung, Docker-Platz, Alter der Sicherungen), **Firewall** (Schutz, offene Ports, Ein/Aus per polkit) und **Einstellungen**.
-- **Lab-Zentrale** (`zentrale/`), **Umzug** (`umzug/`), **Overlay** und **Theme**.
+- **Visual Death Cockpit** (`zentrale/`), **Umzug** (`umzug/`), **Overlay** und **Theme**.
 - **Bauen** (`build/`): ISO mit archiso in einer Arch-VM (`build/iso.sh`), Testlauf in QEMU (`build/test-vm.py`).
 - **Doku** (`docs/`): Pflichtenheft, Testprotokoll und die Anleitung „Betriebssystem selbst bauen“.
 

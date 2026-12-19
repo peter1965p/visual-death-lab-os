@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lab-Zentrale als Fenster."""
+"""Visual Death Cockpit als Fenster."""
 import sys
 from pathlib import Path
 
@@ -12,13 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dienst  # noqa: E402
 
 app = QApplication(sys.argv)
-app.setApplicationName("Lab-Zentrale")
+app.setApplicationName("Visual Death Cockpit")
 app.setDesktopFileName("itlab-zentrale")
 zentrale = dienst.Zentrale()
 server, adresse = dienst.starten(zentrale=zentrale)
 app.aboutToQuit.connect(zentrale._zurueckstellen)  # unbestätigte Bildschirmänderung nie stehen lassen
 fenster = QWebEngineView()
-fenster.setWindowTitle("Lab-Zentrale")
+fenster.setWindowTitle("Visual Death Cockpit")
 fenster.setWindowIcon(QIcon("/usr/share/itlab/icon.png"))
 fenster.resize(1500, 920)
 fenster.load(QUrl(adresse))

@@ -27,6 +27,7 @@ install -Dm644 "$S/auto-update-gui.desktop" -t "$Z/usr/share/applications/"
 install -Dm644 "$S/auto-update-gui-autostart.desktop" "$Z/etc/xdg/autostart/auto-update-gui.desktop"
 install -Dm644 "$S/visual-death-sysupdate.png" -t "$Z/usr/share/icons/hicolor/256x256/apps/"
 mkdir -p "$Z/usr/share/itlab" && cp -r "$Q/homelab" "$Z/usr/share/itlab/homelab"   # der ganze Ordner, nichts einzeln
+cp -r "$Q/zentrale" "$Z/usr/share/itlab/zentrale"   # Visual Death Cockpit
 # Private Programme (nicht auf GitHub abrufbar) liegen der ISO bei; lokal/ kommt nie ins Git
 if [ -d "$Q/lokal/programme" ]; then cp -r "$Q/lokal/programme" "$Z/usr/share/itlab/programme"; fi
 # Visual Death Würfel (Meta+C) mit dem Werkstatt-Pinguin als Hintergrund, vier Arbeitsflächen

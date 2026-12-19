@@ -17,7 +17,7 @@ Es gibt drei Wege, und sie unterscheiden sich um Größenordnungen im Aufwand:
 | **C. Angepasste Installation** | nur Einstellungen und Skripte auf einem fertigen System | Tage | Dotfiles, Ansible |
 
 Visual Death Lab OS ist **Weg B**: Der Kernel, die Treiber, der Paketmanager und der Desktop kommen von Arch Linux und KDE.
-Neu geschrieben sind der Installer, die Plattenwahl, der Windows-Umzug, das HomeLab, die Lab-Zentrale, der Look und die
+Neu geschrieben sind der Installer, die Plattenwahl, der Windows-Umzug, das HomeLab, das Visual Death Cockpit, der Look und die
 Zusammenstellung. Das ist ehrlich gesagt der übliche Weg: Auch große „eigene“ Systeme sind Distributionen.
 
 **Wer Weg A gehen will**, startet besser mit einem Lehrprojekt (xv6, „Writing an OS in Rust“, OSDev-Wiki), nicht mit einem
@@ -167,7 +167,7 @@ Lehre: Alles, was Netz braucht, muss Wiederholung und Wiederaufnahme können.
 ### Schritt 8: Eigene Programme
 
 Standardmäßig dabei und über **Visual Death SysUpdate** aktualisierbar: Visual Death Studio, Art, Route, dazu das **HomeLab**,
-die **Lab-Zentrale** (Einstellungen an einem Ort) und der **Windows-Umzug**. Wichtig für Nachbauer: Eigene Programme gehören in
+das **Visual Death Cockpit** (Einstellungen an einem Ort) und der **Windows-Umzug**. Wichtig für Nachbauer: Eigene Programme gehören in
 ein eigenes Verzeichnis (`/usr/share/itlab/…`), nicht in Systemordner, damit Updates sie nicht überschreiben.
 
 ### Schritt 9: Hardware sichtbar machen
@@ -275,7 +275,7 @@ Netzwerk-Hänger, Tastaturlayouts, Grafiktreiber, Akku. Der erste echte Lauf dec
 
 ## 11. Wie lange das gedauert hat
 
-Der erste lauffähige Stand (Live-System, Installer, HomeLab, Windows-Umzug, Lab-Zentrale, Look) entstand am **2026-12-01** in
+Der erste lauffähige Stand (Live-System, Installer, HomeLab, Windows-Umzug, Visual Death Cockpit, Look) entstand am **2026-12-01** in
 enger Zusammenarbeit zwischen Entwickler und KI-Assistent: Der Entwickler gab Ziele, Aussehen und Entscheidungen vor, der
 Assistent setzte um, testete in VMs und dokumentierte. Der erste echte Hardware-Lauf am Morgen des 2026-12-02 zeigte sofort einen
 Fehler, den keine VM gezeigt hatte. Das ist normal und der Grund, warum Schritt 7 nie fehlen darf.
@@ -291,7 +291,7 @@ Fehler, den keine VM gezeigt hatte. Das ist normal und der Grund, warum Schritt 
 - Umzug eines laufenden **CachyOS** in dieses System
 - Einheitliche **Netzkarte** (NetMap) als Standard in jeder Installation
 - HomeLab: LXC, Netze und Gäste anlegen, Speicher, Browser-Konsole, Fernzugriff
-- Änderung von Auflösung, Skalierung und Ton in der Lab-Zentrale
+- Änderung von Auflösung, Skalierung und Ton im Visual Death Cockpit
 - Langzeittest: Aktualisierungen über Monate
 
 ---

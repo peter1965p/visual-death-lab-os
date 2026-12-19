@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VM=build/vm.sh
 NAME=visual-death-os-0.2
-TEILE="build iso installer overlay homelab theme wuerfel"
+TEILE="build iso installer overlay homelab zentrale theme wuerfel"
 # Visual Death Haushalt ist privat: aus dem lokalen Stand beilegen
 HAUSHALT=${HAUSHALT:-$HOME/Dev/visual-death-haushalt}
 if [ -d "$HAUSHALT/.git" ]; then
