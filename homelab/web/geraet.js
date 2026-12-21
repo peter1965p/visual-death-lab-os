@@ -82,7 +82,7 @@
   const anschlussZeilen = k => anschluesse(k).map(([p,l])=>zeile(p, l.join(', '))).join('');
   function tippRouter(k){
     const mit = [...plan.knoten.filter(q=>q.netz===k.netz&&!q.synthetisch), ...AGENDA_AUS.filter(q=>q.netz===k.netz)], an = mit.filter(q=>!aus(q)).length, n = netz(k.netz);   // Geräte in der Agenda zählen als offline mit
-    return `<h4><b>${esc(k.name)}</b> · Router</h4><div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'')}${zeile('Hängt an', 'Internet · '+(INTERNET.art||''))}${zeile('Adresse', [k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}${zeile('Trägt', `${mit.length} Geräte (${an} online, ${mit.length-an} offline)`)}
+    return `<h4><b>${esc(k.name)}</b> · Router</h4><div class="z">Zugehörigkeit</div>${zeile('Netz', n?`${n.name} · ${n.sub}`:'')}${zeile('Hängt an', 'Internet · '+(INTERNET.art||''))}${zeile('Adresse', [k.ip,...(k.weitere_ip||[])].filter(Boolean).join(', '))}${zeile('Mobilrufnummer', k.mobil)}${zeile('Trägt', `${mit.length} Geräte (${an} online, ${mit.length-an} offline)`)}
       <div class="z">Anschlüsse</div>${anschlussZeilen(k)}
       <div class="z">Änderbar</div><div>• Aktiv suchen an/aus, Geräte aus der Agenda nehmen</div><div class="klick">Klick: Agenda aller Geräte</div>`;
   }

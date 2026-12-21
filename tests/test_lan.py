@@ -537,7 +537,7 @@ def test_router_ist_wurzel_zweite_adresse_ist_keine_karte_und_nicht_in_der_agend
     h = lan.Heimnetz(run=run, gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: dash, gueltig=0, agenda=ag,
                      routermodell=lambda tor: "FRITZ!Box 6850 LTE", uhr=lambda: 1000)
     netze, karten = h.lesen()
-    assert netze[0]["router"] == {"ip": "192.168.178.1", "weitere": ["192.168.178.201"], "modell": "FRITZ!Box 6850 LTE", "hersteller": "AVM"}
+    assert netze[0]["router"] == {"ip": "192.168.178.1", "weitere": ["192.168.178.201"], "modell": "FRITZ!Box 6850 LTE", "hersteller": "AVM", "mobil": ""}
     assert [k["ip"] for k in karten if not k["ip"].endswith(".86")] == ["192.168.178.47"]  # keine Karte für den Router selbst, auch nicht als „offline“
     assert "d4:24:dd:06:22:26" not in _json.loads(ag.read_text())
 
@@ -607,3 +607,22 @@ def test_karten_zaehler_liest_proc_net_dev():
             "  br0: 1000 5 0 0 0 0 0 0 2000 6 0 0 0 0 0 0\n    lo: 9 1 0 0 0 0 0 0 9 1 0 0 0 0 0 0\n")
     assert lan.karten_zaehler("br0", lesen=lambda: text) == (1000, 2000)
     assert lan.karten_zaehler("eth9", lesen=lambda: text) is None
+
+
+def test_dashboard_mobilnummer_nur_wenn_gueltig_sonst_leer():
+    import json as _json
+    basis = {"geraete": _DASH if isinstance(_DASH, list) else _DASH.get("geraete", [])}
+    assert dashboard.pruefen(_json.dumps({**basis, "mobil": "+49 171 1234567"})).mobil == "+49 171 1234567"
+    assert dashboard.pruefen(_json.dumps({**basis, "mobil": "0171/1234567"})).mobil == "0171/1234567"
+    for schlecht in ("", None, "<script>", "abc", "1"):
+        assert dashboard.pruefen(_json.dumps({**basis, "mobil": schlecht})).mobil == ""
+    assert dashboard.pruefen(_json.dumps(basis)).mobil == ""  # ältere Dashboards liefern kein Feld
+
+
+def test_router_zeigt_mobilrufnummer_nur_wenn_das_dashboard_sie_liefert():
+    liste = dashboard.Liste([{"name": "x", "ip": "192.168.178.47", "mac": "aa:bb:cc:dd:ee:ff", "online": True}])
+    liste.mobil = "0171 1234567"
+    h = lan.Heimnetz(run=lambda *a, **k: "", gateway=lambda: ("192.168.178.1", "br0"), tabelle={}, name="tower", dashboard=lambda: liste, gueltig=0,
+                     agenda=lan.Agenda(Path("/nonexistent/x.json")) if hasattr(lan, "Agenda") else None, routermodell=lambda tor: "FRITZ!Box 6850 LTE", uhr=lambda: 1000)
+    netze, _ = h.lesen()
+    assert netze[0]["router"]["mobil"] == "0171 1234567"

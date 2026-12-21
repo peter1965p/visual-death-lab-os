@@ -256,7 +256,7 @@ function zeichnen(){
   s += '<g id="funken"></g>';
   for(const k of plan.knoten){
     const a=alt(k.id), g=!a||a.netz!==k.netz||a.speicher!==k.speicher||a.nutzt.join()!==k.nutzt.join();
-    s += `<g class="knoten${g?' neuplan':''}${ECHT&&k.laeuft===false?' aus':''}${pr(k.ip)&&!pr(k.ip).ok&&k.laeuft!==false?' tot':''}${k.synthetisch?' switch':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name.length>24?k.name.slice(0,23)+'…':k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${esc((k.art+(k.modell?' · '+k.modell:'')).slice(0,34))}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?(k.info||k.ip):'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':(ECHT&&k.fest?'var(--dim)':'var(--fehler)')}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
+    s += `<g class="knoten${g?' neuplan':''}${ECHT&&k.laeuft===false?' aus':''}${pr(k.ip)&&!pr(k.ip).ok&&k.laeuft!==false?' tot':''}${k.synthetisch?' switch':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name.length>24?k.name.slice(0,23)+'…':k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${esc((k.art+(k.modell?' · '+k.modell:'')).slice(0,34))}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?(k.info||k.ip):'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)||esc(k.extra||'')}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':(ECHT&&k.fest?'var(--dim)':'var(--fehler)')}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
   }
   if(zug?.art==='port'){ const k=jetzt(zug.id); s += `<path class="linie plan" d="M${k.x+B-16} ${k.y+H-15}L${zug.x} ${zug.y}"/>`; }
   welt.innerHTML = s;
@@ -376,7 +376,7 @@ async function laden(){
   if(ECHT){ try{ EIN = await api('einstellungen'); }catch(e){ EIN = {positionen:{},geraeteinfo:{}}; } }
   for(const n of s.netze.filter(n=>n.id.startsWith('lan:'))){ const mit = s.knoten.filter(k=>k.netz===n.id&&!k.synthetisch), an = mit.filter(k=>k.laeuft!==false).length;
     const r = n.router || {};   // der echte Router (Gateway) – Wurzel des Heimnetzes, kein erfundener Switch
-    s.knoten.push({id:'router:'+n.id, name:r.modell||'Router', art:'⇄ Router', gruppe:'Router', ip:r.ip||'', modell:r.modell||'', hersteller:r.hersteller||'', weitere_ip:r.weitere||[], info:`${an} online · ${mit.length-an} offline`, netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
+    s.knoten.push({id:'router:'+n.id, name:r.modell||'Router', art:'⇄ Router', gruppe:'Router', ip:r.ip||'', modell:r.modell||'', hersteller:r.hersteller||'', weitere_ip:r.weitere||[], info:`${an} online · ${mit.length-an} offline`, mobil:r.mobil||'', extra:r.mobil?`📞 ${r.mobil}`:'', netz:n.id, weitere:[], fest:true, laeuft:true, synthetisch:true, aktionen:[]}); }
   AGENDA_AUS = ECHT ? s.knoten.filter(k=>k.laeuft===false&&/^lan:\d/.test(k.id)) : [];   // wer aus ist, fliegt aus der Karte
   if(AGENDA_AUS.length) s.knoten = s.knoten.filter(k=>!AGENDA_AUS.includes(k));
   for(const k of s.knoten){ const o = EIN.geraeteinfo?.[k.id]; if(!o) continue;   // eigene Namen, Arten und Zuordnungen

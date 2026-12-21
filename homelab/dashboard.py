@@ -9,7 +9,7 @@ import json
 import re
 import subprocess
 
-SKRIPT = '''import asyncio, json, sys
+SKRIPT = '''import asyncio, json, re, sys
 sys.path.insert(0, "/opt/dashboard/app")
 import httpx
 import app
@@ -25,10 +25,28 @@ async def main():
                 pass
         liste = await app.geraete_liste(c)  # ... und liest danach das Ergebnis
     gaeste = {m: list(w) for m, w in app.erkennung._pve.items()}  # Proxmox: MAC -> (System, "CT 101 name")
-    print(json.dumps({"geraete": liste, "gaeste": gaeste}, ensure_ascii=False))
+    mobil = ""  # Mobilrufnummer der Box (Nummer vom Typ eGSM); ohne Mobilfunk-Telefonie bleibt es leer
+    try:
+        async with httpx.AsyncClient(timeout=8, verify=False) as c2:
+            n = await app.soap(c2, "X_VoIP:1", "X_AVM-DE_GetNumbers")
+        for it in re.findall(r"<Item>(.*?)</Item>", n.get("NewNumberList") or "", re.S):
+            t = re.search(r"<Type>([^<]*)", it)
+            z = re.search(r"<Number>([^<]*)", it)
+            if t and z and t.group(1).strip().lower() == "egsm":
+                mobil = z.group(1).strip()
+                break
+    except Exception:
+        pass
+    print(json.dumps({"geraete": liste, "gaeste": gaeste, "mobil": mobil}, ensure_ascii=False))
 asyncio.run(main())
 '''
 MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+NUMMER = re.compile(r"\+?[0-9][0-9 ()/-]{4,24}")
+
+
+class Liste(list):
+    """Die Geräteliste; `mobil` ist die Mobilrufnummer der FRITZ!Box (leer, wenn es keine gibt)."""
+    mobil = ""
 
 
 def pruefen(roh: str) -> list[dict]:
@@ -74,7 +92,10 @@ def pruefen(roh: str) -> list[dict]:
         if MAC.fullmatch(mac) and mac not in bekannt and g:
             aus.append({"mac": mac, "ip": "", "online": False, "name": g.group(3), "art": "", "port": 0, "speed": 0, "system": re.sub(r"[^\w .-]", "", system)[:60],
                         "gast_name": wer, "gast": False, "gesperrt": False})
-    return aus
+    erg = Liste(aus)
+    mobil = str(daten.get("mobil") or "").strip() if isinstance(daten, dict) else ""
+    erg.mobil = mobil if NUMMER.fullmatch(mobil) else ""
+    return erg
 
 
 def verbindung(e: dict) -> str:

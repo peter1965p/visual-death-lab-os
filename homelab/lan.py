@@ -785,7 +785,8 @@ class Heimnetz:
                    {"name": "Router-Liste", "ok": bool(router) if self.fritz else None},
                    {"name": "Dashboard", "ok": (dash is not None) if self.dashboard else None},
                    {"name": "Ping-Rundruf", "ok": True if self._rundruf is not None else None}, {"name": "UPnP", "ok": bool(beschr) if self.ssdp else None}]
-        router_ = {"ip": tor, "weitere": zusatz, "modell": self._router_modell(tor) if tor else "", "hersteller": "AVM"}
+        router_ = {"ip": tor, "weitere": zusatz, "modell": self._router_modell(tor) if tor else "", "hersteller": "AVM",
+                   "mobil": getattr(dash, "mobil", "") or ""}  # Mobilrufnummer der Box; leer = wird nicht angezeigt
         return [{"id": NETZ, "name": "Heimnetz", "sub": str(netz), "quellen": quellen, "router": router_}], karten
 
     @staticmethod
