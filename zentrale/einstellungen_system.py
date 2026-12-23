@@ -35,6 +35,9 @@ def desktop_eintrag(datei: Path) -> dict | None:
             "nur": e.get("OnlyShowIn", ""), "nicht": e.get("NotShowIn", "")}
 
 
+SITZUNG = "@sitzung"   # Pseudo-Eintrag im Autostart: Sitzung wiederherstellen (ksmserverrc loginMode)
+
+
 class Einstellungen:
     def __init__(self, run, oeffnen, heim: Path | None = None, wurzel: Path = Path("/")):
         self.run, self.oeffnen = run, oeffnen
@@ -108,11 +111,19 @@ class Einstellungen:
                     continue
                 liste[datei.name] = {"id": datei.name, "name": e["name"], "an": not e["versteckt"], "herkunft": herkunft,
                                      "fest": herkunft == "System" and any(t in datei.name.lower() for t in FEST)}
+        # Plasma öffnet beim Anmelden die Programme der letzten Sitzung wieder – das ist kein Autostart-Eintrag, wirkt aber so
+        liste[SITZUNG] = {"id": SITZUNG, "name": "Programme der letzten Sitzung wieder öffnen", "herkunft": "Eigene", "fest": False,
+                          "an": self.run("kreadconfig6", "--file", "ksmserverrc", "--group", "General", "--key", "loginMode",
+                                         "--default", "restorePreviousLogout").strip() != "emptySession"}
         return {"eintraege": sorted(liste.values(), key=lambda e: (e["herkunft"], e["name"].lower()))}
 
     def autostart_setzen(self, was: str, wert, ziel: str):
         if was != "an" or ziel not in [e["id"] for e in self.autostart()["eintraege"] if not e["fest"]]:
             raise Fehler("Diesen Eintrag gibt es nicht oder er gehört fest zum System.")
+        if ziel == SITZUNG:
+            self.run("kwriteconfig6", "--file", "ksmserverrc", "--group", "General", "--key", "loginMode",
+                     "restorePreviousLogout" if wert else "emptySession")
+            return
         eigen, system = self._autostart_orte()
         datei = eigen / ziel
         eigen.mkdir(parents=True, exist_ok=True)

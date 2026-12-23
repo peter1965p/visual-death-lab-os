@@ -172,3 +172,18 @@ def test_drucker_auskunft_vorgaben_und_eigene_seite(tmp_path):
         g.drucker_setzen("option", ["Duplex", "x; rm"], "HP")
     g.drucker_setzen("webseite", True, "HP")
     assert b.geoeffnet == [["xdg-open", "http://192.168.1.47/"]]
+
+
+def test_sitzung_wiederherstellen_ist_im_autostart_schaltbar(tmp_path):
+    befehle = []
+
+    def run(*a):
+        befehle.append(a)
+        return "emptySession\n" if a[0] == "kreadconfig6" else ""
+    e = Einstellungen(run, lambda *a: None, heim=tmp_path / "heim", wurzel=tmp_path / "wurzel")
+    eintrag_ = {x["id"]: x for x in e.autostart()["eintraege"]}["@sitzung"]
+    assert not eintrag_["an"] and not eintrag_["fest"]
+    e.autostart_setzen("an", True, "@sitzung")
+    assert befehle[-1][-1] == "restorePreviousLogout" and "ksmserverrc" in befehle[-1]
+    e.autostart_setzen("an", False, "@sitzung")
+    assert befehle[-1][-1] == "emptySession"
