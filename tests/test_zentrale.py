@@ -191,3 +191,4 @@ def test_homenet_hat_eigenes_symbol():
     assert (W / "homelab/web/icon.png").stat().st_size > 1000 and (W / "homelab/web/homenet.svg").is_file()
     assert "Icon=/usr/share/itlab/homelab/web/icon.png" in (W / "overlay/usr/share/applications/visual-death-homelab.desktop").read_text()
     assert "icon.png" in (W / "homelab/desktop.py").read_text()
+    assert 'class="prog"><img src="icon.png"' in (W / "homelab/web/index.html").read_text()   # Seitenleiste zeigt Symbol und Namen

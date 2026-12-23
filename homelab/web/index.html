@@ -11,6 +11,7 @@
 body{background:var(--bg);color:var(--text);font:13px "Noto Sans",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none}
 aside{width:230px;background:var(--seite);border-right:1px solid var(--rand);display:flex;flex-direction:column;padding:14px 11px;flex:none}
 aside img{width:190px;margin:2px 4px 10px;object-fit:contain;object-position:left}
+aside .prog{display:flex;align-items:center;gap:10px;margin:0 4px 14px;padding:9px 10px;background:var(--karte);border:1px solid var(--rand);border-radius:12px}aside .prog img{width:40px;height:40px;margin:0;border-radius:10px;flex:none}aside .prog b{display:block;font-size:13.5px;line-height:1.25}aside .prog span{font-size:11px;color:var(--dim)}
 aside h4{font-size:11px;color:var(--dim);margin:14px 0 6px 16px;text-transform:uppercase}
 aside a{display:block;padding:9px 14px;border-radius:8px;color:var(--text)}
 aside a.an{background:var(--aktiv);color:var(--orange)}
@@ -70,6 +71,7 @@ dialog ul{margin:8px 0 8px 18px;line-height:1.6}dialog .leiste{justify-content:f
 <body>
 <aside>
   <img id="logo" src="logo-hell.png" alt="Päffgen IT">
+  <div class="prog"><img src="icon.png" alt=""><div><b>Visual Death HomeNet</b><span>Netzplan fürs Heim-Lab</span></div></div>
   <h4>Heim-Lab</h4>
   <a class="an" data-seite="netz">Netzplan <span class="neu">NEU</span></a>
   <a data-seite="alle">Übersicht</a><a data-seite="VM">Virtuelle Maschinen</a><a data-seite="Container">Container</a><a data-seite="Docker">Docker</a>
