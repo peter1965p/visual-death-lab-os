@@ -181,4 +181,6 @@ def test_cockpit_hat_eigenes_symbol():
     """Das Cockpit hat ein eigenes Symbol (nicht das Päffgen-P der anderen Programme), im Fenster und im Startereintrag."""
     assert (W / "zentrale/cockpit.png").stat().st_size > 1000 and (W / "zentrale/cockpit.svg").is_file()
     assert "cockpit.png" in (W / "zentrale/desktop.py").read_text()
+    assert (W / "zentrale/web/cockpit.png").read_bytes() == (W / "zentrale/cockpit.png").read_bytes()   # Kopfzeile der Oberfläche
+    assert 'src="cockpit.png"' in (W / "zentrale/web/index.html").read_text()
     assert "Icon=/usr/share/itlab/zentrale/cockpit.png" in (W / "overlay/usr/share/applications/itlab-zentrale.desktop").read_text()
