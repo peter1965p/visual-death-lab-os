@@ -15,6 +15,7 @@ Rows=1
 
 [Effect-vdwuerfel]
 Hintergrund=/usr/share/itlab/wuerfel/pinguin.jpg
+Unabhaengig=true
 
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae.v2

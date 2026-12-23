@@ -207,3 +207,9 @@ def test_alle_apps_programmkarte_oben_logo_unten():
         assert (W / "overlay/usr/share/itlab" / symbol).stat().st_size > 1000
     assert "umzug.png" in (W / "overlay/usr/share/applications/itlab-umzug.desktop").read_text()
     assert "installer.png" in (W / "iso/airootfs/usr/share/applications/itlab-installer.desktop").read_text()
+
+
+def test_wuerfel_je_monitor_eigene_arbeitsflaeche():
+    """Der Würfel schaltet jeden Monitor einzeln (Unabhängig an), sonst wechseln beide Monitore im Gleichschritt."""
+    assert "Unabhaengig=true" in (W / "overlay/etc/xdg/kwinrc").read_text().split("[Effect-vdwuerfel]")[1].split("[")[0]
+    assert '<entry name="Unabhaengig" type="Bool">\n            <default>true</default>' in (W / "wuerfel/contents/config/main.xml").read_text()

@@ -5,7 +5,7 @@
     <kcfgfile name=""/>
     <group name="">
         <entry name="Unabhaengig" type="Bool">
-            <default>false</default>
+            <default>true</default>
         </entry>
         <entry name="Hintergrund" type="String">
             <default></default>
