@@ -8,7 +8,9 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,6 +41,9 @@ KDE = {"anzeige": "kcm_kscreen", "klang": "kcm_pulseaudio", "netzwerk": "kcm_net
        "drucker": "kcm_printer_manager", "tastatur": "kcm_keyboard", "maus": "kcm_mouse", "benutzer": "kcm_users",
        "schriften": "kcm_fonts", "alle": ""}
 BEDENKZEIT = 15
+UPDATES_FRISCH = 300   # Sekunden, so lange gilt eine Zählung
+UPDATES_FRIST = 45     # Sekunden, danach gilt checkupdates als hängend
+UPDATES_DB = Path(tempfile.gettempdir()) / f"vd-zentrale-checkup-{os.getuid()}"
 DREHUNGEN = {1: "none", 2: "left", 4: "inverted", 8: "right"}
 GERAETE = ("maus", "tastatur", "drucker", "bluetooth", "benutzer")
 SYSTEM = ("zeit", "energie", "autostart", "programme")
@@ -121,6 +126,7 @@ class Zentrale:
         self.einstellungen = einstellungen_system.Einstellungen(run, oeffnen) if geraete else None
         self.netz = netz.Netz(run, oeffnen) if netz else None
         self.schloss = threading.Lock()
+        self._updates_stand, self._updates_schloss = None, threading.Lock()
 
     # ---- Lesen
     def anzeige(self):
@@ -179,12 +185,29 @@ class Zentrale:
         return {"karten": karten, "wlan": wlan}
 
     def updates(self):
-        pakete = [z for z in self.run("checkupdates", gut=(0, 2)).split("\n") if z.strip()]
+        """Zahl der Updates. checkupdates gleicht dabei die Paketlisten übers Netz ab und kann hängen; deshalb: eigene
+        Arbeitsdatenbank (SysUpdate nutzt die Standard-Datenbank, beide stören sich sonst gegenseitig), höchstens
+        eine Prüfung gleichzeitig, kurze Frist und bei Fehlschlag der letzte bekannte Stand statt einer Fehlermeldung."""
+        stand = self._updates_stand
+        if not stand or time.time() - stand[0] > UPDATES_FRISCH:
+            with self._updates_schloss:
+                stand = self._updates_stand
+                if not stand or time.time() - stand[0] > UPDATES_FRISCH:
+                    try:
+                        roh = self.run("timeout", str(UPDATES_FRIST), "env", f"CHECKUPDATES_DB={UPDATES_DB}/",
+                                       "checkupdates", gut=(0, 2))
+                        stand = self._updates_stand = (time.time(), [z for z in roh.split("\n") if z.strip()], False)
+                    except Fehler:
+                        if not stand:
+                            raise
+                        stand = (stand[0], stand[1], True)   # alter Stand, als veraltet gekennzeichnet
         try:
             auto = self.run("systemctl", "is-enabled", "auto-update.timer", gut=(0, 1, 4)).strip() == "enabled"
         except Fehler:
             auto = False
-        return {"anzahl": len(pakete), "pakete": pakete[:200], "automatisch": auto}
+        zeit, pakete, veraltet = stand
+        return {"anzahl": len(pakete), "pakete": pakete[:200], "automatisch": auto, "veraltet": veraltet,
+                "stand": time.strftime("%H:%M", time.localtime(zeit))}
 
     def aussehen(self):
         schema = self.run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme").strip()

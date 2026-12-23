@@ -57,11 +57,14 @@ def zentrale():
             return WPCTL
         if b[0] == "busctl" and "get-property" in b:
             return {"DisplaysDBusNames": 'as 1 "display0"', "Brightness": "i 50", "MaxBrightness": "i 200", "Label": 's "Monitor"'}[b[-1]]
-        if b[0] == "checkupdates":
+        if b[:1] == ("timeout",) and "checkupdates" in b:
+            if getattr(run, "haengt", False):
+                raise d.Fehler("checkupdates antwortet nicht.")
             return "a 1 -> 2\nb 1 -> 2\n"
         return ""
 
     auf = []
+    zentrale.run = run
     return d.Zentrale(run, auf.append, Uhr), rufe, auf
 
 
@@ -73,6 +76,39 @@ def test_lesen():
     a = z.anzeige()
     assert a["bildschirme"][0]["modi"][1]["hz"] == 75 and a["helligkeit"] == [{"id": "display0", "name": "Monitor", "wert": 25}]
     assert z.updates()["anzahl"] == 2
+
+
+def test_updates_eigene_datenbank_und_zwischenspeicher():
+    z, rufe, _ = zentrale()
+    assert z.updates()["anzahl"] == 2 and z.updates()["anzahl"] == 2
+    pruefungen = [b for b in rufe if "checkupdates" in b]
+    assert len(pruefungen) == 1                                  # zweiter Aufruf kommt aus dem Zwischenspeicher
+    assert any(a.startswith("CHECKUPDATES_DB=") and "vd-zentrale" in a for a in pruefungen[0])   # nicht die von SysUpdate
+
+
+def test_updates_haengt_dann_letzter_stand():
+    z, rufe, _ = zentrale()
+    assert z.updates()["veraltet"] is False
+    z._updates_stand = (z._updates_stand[0] - 10_000, z._updates_stand[1], False)   # Zählung ist alt, neu prüfen
+    zentrale.run.haengt = True
+    try:
+        r = z.updates()
+    finally:
+        zentrale.run.haengt = False
+    assert r["anzahl"] == 2 and r["veraltet"] is True
+
+
+def test_updates_haengt_ohne_stand_meldet_fehler():
+    z, _, _ = zentrale()
+    zentrale.run.haengt = True
+    try:
+        try:
+            z.updates()
+            raise AssertionError("Fehler erwartet")
+        except d.Fehler:
+            pass
+    finally:
+        zentrale.run.haengt = False
 
 
 def test_bildschirm_stellt_sich_ohne_bestaetigung_zurueck():
