@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Aktualisiert alle Visual-Death-Programme, die auf diesem Rechner installiert sind (aus den GitHub-Releases).
+
+Wird von SysUpdate im Lauf „Visual-Death-Programme“ aufgerufen, nur auf Visual Death OS. Als root arbeitet es für jeden
+Benutzer mit eigenem Heimverzeichnis, aber mit dessen Rechten (nie als root in fremden Ordnern). Läuft ein Programm gerade,
+wird es übersprungen und beim nächsten Lauf aktualisiert. Eigene Änderungen in Git-Ordnern werden nie überschrieben.
+
+Aufruf: itlab-programme-aktualisieren [--pruefen] [--json]
+  --pruefen  nur nachsehen, nichts ändern
+  --json     Ergebnis als JSON-Liste (für SysUpdate)"""
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+# kuerzel: (Name, Repo, Art, Ordner unter ~, Version aus Datei/Befehl, Paketname, Prüfsummen-Datei)
+#   Art: paket = Release-Archiv (Prüfsumme), git = Klon auf das Release-Tag vorspulen, git-main = Klon auf main vorspulen,
+#        eigen = das Programm bringt sein eigenes „--update“ mit
+PROGRAMME = [
+    {"k": "vdnet", "name": "Visual Death Net", "repo": "peter1965p/visual-death-net", "art": "eigen",
+     "pruefen": ".local/bin/vdnet", "version": ["{heim}/.local/bin/vdnet", "--info"], "muster": r"Visual Death Net (\d[\d.]*)",
+     "update": ["{heim}/.local/bin/vdnet", "--update"], "prozess": "vdnet|visual-death-net"},
+    {"k": "dbstudio", "name": "Visual Death DB Studio", "repo": "peter1965p/visual-death-db-studio", "art": "paket",
+     "ordner": "Programme/VisualDeathDBStudio", "version": ["{ort}/VisualDeathDBStudio", "--version"], "muster": r"(\d+\.\d+\.\d+)",
+     "paket": "VisualDeathDBStudio-Linux-x86_64.tar.gz", "summen": "SHA256SUMS-Linux.txt", "innen": "VisualDeathDBStudio",
+     "prozess": "VisualDeathDBStudio"},
+    {"k": "vds", "name": "Visual Death Studio", "repo": "peter1965p/visual-death-studio", "art": "git", "ordner": "Programme/visual-death-studio",
+     "prozess": "visual-death-studio/run.py"},
+    {"k": "art", "name": "Visual Death Art", "repo": "peter1965p/visual-death-art", "art": "paket", "ordner": "Programme/visual-death-art",
+     "datei": "vda/__init__.py", "paket": "VisualDeathArt-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-art|-m vda"},
+    {"k": "route", "name": "Visual Death Route", "repo": "peter1965p/visual-death-route", "art": "paket", "ordner": "Programme/visual-death-route",
+     "datei": "vdr/__init__.py", "paket": "VisualDeathRoute-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-route|-m vdr"},
+    {"k": "mail", "name": "Visual Death Mail", "repo": "peter1965p/visual-death-mail", "art": "paket", "ordner": "Programme/visual-death-mail",
+     "datei": "vdmail/__init__.py", "paket": "VisualDeathMail-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-mail|-m vdmail"},
+    {"k": "beatstudio", "name": "Visual Death BeatStudio", "repo": "peter1965p/visual-death-beatstudio", "art": "paket",
+     "ordner": "Programme/visual-death-beatstudio", "datei": "beatstudio/__init__.py", "paket": "VisualDeathBeatStudio-Linux.tar.gz",
+     "summen": "SHA256SUMS.txt", "prozess": "visual-death-beatstudio|-m beatstudio"},
+    {"k": "security", "name": "Visual Death Security", "repo": "peter1965p/visual-death-security", "art": "git-main",
+     "ordner": "Programme/visual-death-security", "prozess": "visual-death-security|-m vdsecurity"},
+    {"k": "phone", "name": "Visual Death Phone Agent", "repo": "peter1965p/visual-death-phone", "art": "git", "ordner": "Dev/visual-death-phone",
+     "prozess": "vdphone"},
+]
+VERSION_MUSTER = re.compile(r"""^(?:__version__|VERSION)\s*=\s*["']([^"']+)["']""", re.M)
+MAX_BYTES = 600 * 1024 * 1024
+
+
+def nummer(text: str) -> tuple:
+    return tuple(int(t) for t in re.sub(r"[^0-9]+", " ", text or "").split())
+
+
+def json_holen(url: str) -> dict:
+    anfrage = urllib.request.Request(url, headers={"User-Agent": "itlab-programme-aktualisieren", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(anfrage, timeout=30) as a:
+        return json.load(a)
+
+
+def datei_holen(url: str, ziel: Path) -> None:
+    anfrage = urllib.request.Request(url, headers={"User-Agent": "itlab-programme-aktualisieren"})
+    gelesen = 0
+    with urllib.request.urlopen(anfrage, timeout=120) as a, open(ziel, "wb") as f:
+        while block := a.read(1 << 20):
+            gelesen += len(block)
+            if gelesen > MAX_BYTES:
+                raise RuntimeError("Das Paket ist ungewöhnlich groß – abgebrochen.")
+            f.write(block)
+
+
+def ort_von(p: dict, heim: Path) -> Path | None:
+    if "ordner" in p:
+        return heim / p["ordner"]
+    return None
+
+
+def installiert(p: dict, heim: Path) -> bool:
+    if p["art"] == "eigen":
+        return (heim / p["pruefen"]).exists()
+    ort = ort_von(p, heim)
+    return bool(ort and ort.is_dir() and any(ort.iterdir()))
+
+
+def version_lesen(p: dict, heim: Path, run=subprocess.run) -> str:
+    """Installierte Version oder „“ (unbekannt)."""
+    ort = ort_von(p, heim)
+    try:
+        if p["art"] in ("git", "git-main"):
+            r = run(["git", "-C", str(ort), "describe", "--tags", "--abbrev=0"], capture_output=True, text=True, timeout=30)
+            return r.stdout.strip().lstrip("v") if r.returncode == 0 else ""
+        if "datei" in p:
+            m = VERSION_MUSTER.search((ort / p["datei"]).read_text(errors="replace"))
+            return m.group(1) if m else ""
+        befehl = [x.format(heim=heim, ort=ort) for x in p["version"]]
+        r = run(befehl, capture_output=True, text=True, timeout=30)
+        m = re.search(p["muster"], r.stdout + r.stderr)
+        return m.group(1) if m else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def laeuft(p: dict, benutzer: str, run=subprocess.run) -> bool:
+    r = run(["pgrep", "-u", benutzer, "-f", p["prozess"]], capture_output=True)
+    return r.returncode == 0
+
+
+def neueste(p: dict, holen=json_holen) -> tuple[str, dict]:
+    """(Version, Release-Angaben) – bei „git-main“ ohne Release: („“, {})."""
+    try:
+        d = holen(f"https://api.github.com/repos/{p['repo']}/releases/latest")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return "", {}
+        raise
+    return d.get("tag_name", "").lstrip("v"), d
+
+
+def paket_einspielen(p: dict, ort: Path, tag: str, hole=datei_holen) -> None:
+    basis = f"https://github.com/{p['repo']}/releases/download/v{tag}"
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as t:
+        tmp = Path(t)
+        hole(f"{basis}/{p['summen']}", tmp / "summen.txt")
+        soll = next((z.split()[0] for z in (tmp / "summen.txt").read_text().splitlines() if z.split() and z.split()[-1].lstrip("*") == p["paket"]), "")
+        hole(f"{basis}/{p['paket']}", tmp / p["paket"])
+        if not soll or hashlib.sha256((tmp / p["paket"]).read_bytes()).hexdigest() != soll:
+            raise RuntimeError("Prüfsumme stimmt nicht – nichts verändert.")
+        with tarfile.open(tmp / p["paket"]) as a:
+            a.extractall(tmp / "entpackt", filter="data")
+        neu = tmp / "entpackt"
+        kinder = [k for k in neu.iterdir()]
+        if len(kinder) == 1 and kinder[0].is_dir():
+            neu = kinder[0]
+        if "innen" in p:                      # fertig gebautes Programm (PyInstaller): Ordner ersetzen, alten als Rückfall behalten
+            if not (neu / p["innen"]).exists():
+                raise RuntimeError("Das Paket sieht anders aus als erwartet – nichts verändert.")
+            alt = ort.with_name(ort.name + ".alt")
+            shutil.rmtree(alt, ignore_errors=True)
+            ort.rename(alt)
+            try:
+                shutil.copytree(neu, ort)
+            except OSError:
+                shutil.rmtree(ort, ignore_errors=True)
+                alt.rename(ort)
+                raise
+            shutil.rmtree(alt, ignore_errors=True)
+            return
+        if not (neu / Path(p["datei"]).parts[0]).is_dir():
+            raise RuntimeError("Das Paket sieht anders aus als erwartet – nichts verändert.")
+        shutil.copytree(neu, ort, dirs_exist_ok=True)   # eigene Umgebung (venv) und Daten bleiben unberührt
+
+
+def git_einspielen(p: dict, ort: Path, tag: str, run=subprocess.run) -> None:
+    def g(*a):
+        r = run(["git", "-C", str(ort), *a], capture_output=True, text=True, timeout=180)
+        if r.returncode:
+            raise RuntimeError(f"git {a[0]} fehlgeschlagen: {r.stderr.strip()[:200]}")
+        return r.stdout.strip()
+    if g("status", "--porcelain", "--untracked-files=no"):
+        raise RuntimeError("eigene Änderungen im Ordner – nichts verändert")
+    if p["art"] == "git-main":
+        g("pull", "--quiet", "--ff-only")
+    else:
+        g("fetch", "--quiet", "origin", f"refs/tags/v{tag}:refs/tags/v{tag}")
+        g("merge", "--quiet", "--ff-only", f"refs/tags/v{tag}")
+
+
+def pruefen_eines(p: dict, heim: Path, benutzer: str, nur_pruefen: bool, holen=json_holen, run=subprocess.run,
+                  paket=paket_einspielen, git=git_einspielen, ist_aktiv=laeuft) -> dict:
+    erg = {"k": p["k"], "name": p["name"], "alt": "", "neu": "", "status": "aktuell"}
+    if not installiert(p, heim):
+        return {**erg, "status": "nicht installiert"}
+    try:
+        erg["alt"] = version_lesen(p, heim, run)
+        tag, _ = neueste(p, holen)
+        erg["neu"] = tag or erg["alt"]
+        if p["art"] == "git-main":
+            erg["neu"] = ""
+            if nur_pruefen:
+                return {**erg, "status": "prüft nur beim Lauf"}
+        elif not tag:
+            return {**erg, "status": "kein Release"}
+        elif nummer(tag) <= nummer(erg["alt"]) and erg["alt"]:
+            return {**erg, "status": "aktuell"}
+        if nur_pruefen:
+            return {**erg, "status": "neu"}
+        if ist_aktiv(p, benutzer, run):
+            return {**erg, "status": "läuft – später"}
+        ort = ort_von(p, heim)
+        if p["art"] == "eigen":
+            r = run([x.format(heim=heim) for x in p["update"]], capture_output=True, text=True, timeout=600)
+            if r.returncode:
+                raise RuntimeError((r.stderr or r.stdout).strip()[:200] or "Update nicht möglich")
+        elif p["art"] == "paket":
+            paket(p, ort, tag)
+        else:
+            git(p, ort, tag)
+        erg["alt"], erg["status"] = erg["alt"], "fertig"
+        neu_gelesen = version_lesen(p, heim, run)
+        if neu_gelesen:
+            erg["neu"] = neu_gelesen
+    except Exception as e:  # noqa: BLE001 – ein Programm darf die übrigen nie aufhalten
+        erg["status"] = f"Fehler: {str(e)[:120]}"
+    return erg
+
+
+def benutzer_liste() -> list[tuple[str, Path]]:
+    aus = []
+    for u in pwd.getpwall():
+        if 1000 <= u.pw_uid < 60000 and Path(u.pw_dir).is_dir() and u.pw_shell not in ("/usr/bin/nologin", "/bin/false", "/sbin/nologin"):
+            aus.append((u.pw_name, Path(u.pw_dir)))
+    return aus
+
+
+def ergebnisse_fuer(heim: Path, benutzer: str, nur_pruefen: bool, **kw) -> list[dict]:
+    return [pruefen_eines(p, heim, benutzer, nur_pruefen, **kw) for p in PROGRAMME]
+
+
+def zeile(e: dict) -> str:
+    version = f"{e['alt']} → {e['neu']}" if e["status"] in ("neu", "fertig") and e["alt"] != e["neu"] else (e["alt"] or "")
+    return f"[programme] {e['name']}: {version} · {e['status']}".replace(":  ·", ":")
+
+
+def main(argv=None) -> int:
+    a = sys.argv[1:] if argv is None else argv
+    nur, als_json = "--pruefen" in a, "--json" in a
+    if "--als-benutzer" in a:                            # vom root-Lauf aufgerufen: arbeitet mit den Rechten des Benutzers
+        u = pwd.getpwuid(os.getuid())
+        print(json.dumps(ergebnisse_fuer(Path(u.pw_dir), u.pw_name, nur)))
+        return 0
+    alle = []
+    if os.geteuid() == 0:
+        for name, heim in benutzer_liste():
+            r = subprocess.run(["runuser", "-u", name, "--", sys.executable, __file__, "--als-benutzer", *(["--pruefen"] if nur else [])],
+                               capture_output=True, text=True, timeout=1800, env={"PATH": "/usr/local/bin:/usr/bin", "HOME": str(heim), "USER": name})
+            try:
+                alle += [{**e, "benutzer": name} for e in json.loads(r.stdout.strip().splitlines()[-1])]
+            except (ValueError, IndexError):
+                print(f"[programme] {name}: Lauf fehlgeschlagen: {(r.stderr or r.stdout).strip()[:200]}")
+    else:
+        u = pwd.getpwuid(os.getuid())
+        alle = [{**e, "benutzer": u.pw_name} for e in ergebnisse_fuer(Path.home(), u.pw_name, nur)]
+    if als_json:
+        print(json.dumps(alle))
+        return 0
+    sichtbar = [e for e in alle if e["status"] != "nicht installiert"]
+    for e in sichtbar:
+        print(zeile(e))
+    if not sichtbar:
+        print("[programme] Keine Visual-Death-Programme gefunden.")
+    return 1 if any(e["status"].startswith("Fehler") for e in alle) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
