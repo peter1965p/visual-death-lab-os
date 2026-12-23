@@ -183,6 +183,7 @@ def test_cockpit_hat_eigenes_symbol():
     assert "cockpit.png" in (W / "zentrale/desktop.py").read_text()
     assert (W / "zentrale/web/cockpit.png").read_bytes() == (W / "zentrale/cockpit.png").read_bytes()   # Kopfzeile der Oberfläche
     assert 'src="cockpit.png"' in (W / "zentrale/web/index.html").read_text()
+    assert 'class="sym"' not in (W / "zentrale/web/index.html").read_text()   # nicht doppelt: nur die Karte oben links
     assert "Icon=/usr/share/itlab/zentrale/cockpit.png" in (W / "overlay/usr/share/applications/itlab-zentrale.desktop").read_text()
 
 

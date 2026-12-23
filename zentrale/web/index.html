@@ -13,7 +13,7 @@ aside img{width:190px;margin:2px 4px 6px}aside img.fuss{width:150px;margin:14px 
 aside a{display:flex;justify-content:space-between;padding:7px 14px;border-radius:8px;cursor:pointer}aside a:hover,aside a.an{background:#2c303b}aside a.an{color:#f5a623}aside a i{color:#9a9eab;font-style:normal}
 .stat{margin-top:auto;background:#252833;border:1px solid #383b47;border-left:4px solid #f5a623;border-radius:12px;padding:10px 12px;color:#9a9eab;line-height:1.6}.stat b{color:#e7e8ec;display:block;font-size:14px}
 main{flex:1;padding:14px 22px;display:flex;flex-direction:column;overflow:auto}
-header{display:flex;gap:14px;align-items:flex-start}header .sym{width:54px;height:54px;border-radius:13px;flex:none;box-shadow:0 0 18px rgba(79,156,255,.25)}h1{font-size:22px}.u{color:#9a9eab;margin-top:3px}
+header{display:flex;gap:14px;align-items:flex-start}h1{font-size:22px}.u{color:#9a9eab;margin-top:3px}
 input[type=search]{margin-left:auto;background:#1d1f26;border:1px solid #383b47;border-radius:9px;padding:9px 14px;width:320px;color:#e7e8ec;font:inherit}
 input:focus,select:focus{outline:1px solid #f5a623}
 .gitter{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:16px}
@@ -60,7 +60,7 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 <h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-seite="benutzer">Benutzer</a>
 <h4>System</h4><a data-seite="monitor">Systemmonitor</a><a data-seite="updates">Updates und Programme</a><a data-seite="zeit">Datum und Sprache</a><a data-seite="energie">Energie</a><a data-seite="autostart">Autostart</a><a data-seite="programme">Standardprogramme</a><a data-kde="homelab">HomeNet <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Desktop-Optik (KDE) <i>↗</i></a>
 <div class="stat" id="system"></div><img class="fuss" src="logo-hell.png" alt="Päffgen IT"></aside>
-<main><header><img class="sym" src="cockpit.png" alt=""><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
+<main><header><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
 <div id="meldung"></div><div class="gitter" id="gitter"></div><div id="monitor" hidden></div><div id="seite" hidden></div><div id="treffer" class="knoepfe"></div></main>
 <dialog id="behalten"><b>Änderung so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>
 <script>
