@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="grund" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#1a2547"/><stop offset="0.65" stop-color="#0c1327"/><stop offset="1" stop-color="#070b17"/></radialGradient>
+    <linearGradient id="rand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cff"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient>
+    <linearGradient id="kern" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff7a00"/></linearGradient>
+    <filter id="glut" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#grund)"/>
+  <rect x="3" y="3" width="250" height="250" rx="55" fill="none" stroke="url(#rand)" stroke-width="3" opacity=".75"/>
+  <circle cx="128" cy="134" r="98" fill="none" stroke="#5aa0e6" stroke-opacity=".2" stroke-width="3" stroke-dasharray="2 7"/>
+  <!-- Verbindungen vom Hub zu den Geräten -->
+  <g stroke="#4f9cff" stroke-width="4" stroke-linecap="round" opacity=".85" filter="url(#glut)">
+    <path d="M128 134 L60 78"/><path d="M128 134 L196 78"/><path d="M128 134 L48 160"/><path d="M128 134 L208 160"/><path d="M128 134 L128 214"/>
+  </g>
+  <!-- Geräte: Bildschirm, Server, Handy, Drucker, Speicher -->
+  <g fill="#0e1730" stroke="#7db4f5" stroke-width="4">
+    <rect x="40" y="60" width="40" height="30" rx="6"/>
+    <rect x="176" y="60" width="40" height="36" rx="6"/>
+    <rect x="28" y="144" width="40" height="32" rx="6"/>
+    <rect x="188" y="144" width="40" height="32" rx="6"/>
+    <rect x="108" y="196" width="40" height="34" rx="6"/>
+  </g>
+  <g stroke="#7db4f5" stroke-width="3.5" stroke-linecap="round" fill="none">
+    <path d="M48 95H72"/>                              <!-- Bildschirmfuß -->
+    <path d="M184 72H208M184 82H208M184 90H198"/>      <!-- Serverschlitze -->
+    <path d="M36 160H60"/>
+    <path d="M196 160H220"/>
+    <path d="M116 213H140"/>
+  </g>
+  <g fill="#ff8a1f"><circle cx="196" cy="72" r="0"/><circle cx="212" cy="90" r="3.5"/><circle cx="60" cy="152" r="3.5"/><circle cx="132" cy="205" r="3.5"/></g>
+  <!-- Hub: Haus mit Netz -->
+  <path d="M128 92 L170 126 V170 Q170 176 164 176 H92 Q86 176 86 170 V126 Z" fill="url(#kern)" filter="url(#glut)" stroke="#ffd08a" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="#0c1327" stroke-width="6" stroke-linecap="round">
+    <path d="M107 138 A29 29 0 0 1 149 138"/>
+    <path d="M115 148 A17 17 0 0 1 141 148"/>
+  </g>
+  <circle cx="128" cy="158" r="6" fill="#0c1327"/>
+</svg>

@@ -184,3 +184,10 @@ def test_cockpit_hat_eigenes_symbol():
     assert (W / "zentrale/web/cockpit.png").read_bytes() == (W / "zentrale/cockpit.png").read_bytes()   # Kopfzeile der Oberfläche
     assert 'src="cockpit.png"' in (W / "zentrale/web/index.html").read_text()
     assert "Icon=/usr/share/itlab/zentrale/cockpit.png" in (W / "overlay/usr/share/applications/itlab-zentrale.desktop").read_text()
+
+
+def test_homenet_hat_eigenes_symbol():
+    """HomeNet hat ein eigenes Symbol (Haus als Netz-Knoten), im Fenster und im Startereintrag."""
+    assert (W / "homelab/web/icon.png").stat().st_size > 1000 and (W / "homelab/web/homenet.svg").is_file()
+    assert "Icon=/usr/share/itlab/homelab/web/icon.png" in (W / "overlay/usr/share/applications/visual-death-homelab.desktop").read_text()
+    assert "icon.png" in (W / "homelab/desktop.py").read_text()
