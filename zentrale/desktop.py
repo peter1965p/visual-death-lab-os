@@ -19,7 +19,7 @@ server, adresse = dienst.starten(zentrale=zentrale)
 app.aboutToQuit.connect(zentrale._zurueckstellen)  # unbestätigte Bildschirmänderung nie stehen lassen
 fenster = QWebEngineView()
 fenster.setWindowTitle("Visual Death Cockpit")
-fenster.setWindowIcon(QIcon("/usr/share/itlab/icon.png"))
+fenster.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "cockpit.png")))
 fenster.resize(1500, 920)
 seite = next((a.lstrip("-") for a in sys.argv[1:] if a.lstrip("-").isalpha()), "")  # z. B. --monitor oder --tastatur
 if seite:

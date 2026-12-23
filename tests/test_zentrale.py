@@ -175,3 +175,10 @@ def test_cpu_zeiten_ohne_leerlauf_und_warten():
 def test_system_liefert_ringwerte():
     s = d.Zentrale().system()
     assert 0 <= s["cpu"] <= 100 and s["kerne"] >= 1 and s["platten"][0]["ort"] == "/"
+
+
+def test_cockpit_hat_eigenes_symbol():
+    """Das Cockpit hat ein eigenes Symbol (nicht das Päffgen-P der anderen Programme), im Fenster und im Startereintrag."""
+    assert (W / "zentrale/cockpit.png").stat().st_size > 1000 and (W / "zentrale/cockpit.svg").is_file()
+    assert "cockpit.png" in (W / "zentrale/desktop.py").read_text()
+    assert "Icon=/usr/share/itlab/zentrale/cockpit.png" in (W / "overlay/usr/share/applications/itlab-zentrale.desktop").read_text()
