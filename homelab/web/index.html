@@ -11,7 +11,7 @@
 body{background:var(--bg);color:var(--text);font:13px "Noto Sans",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none}
 aside{width:230px;background:var(--seite);border-right:1px solid var(--rand);display:flex;flex-direction:column;padding:14px 11px;flex:none}
 aside img{width:190px;margin:2px 4px 10px;object-fit:contain;object-position:left}
-aside .prog{display:flex;align-items:center;gap:10px;margin:0 4px 14px;padding:9px 10px;background:var(--karte);border:1px solid var(--rand);border-radius:12px}aside .prog img{width:40px;height:40px;margin:0;border-radius:10px;flex:none}aside .prog b{display:block;font-size:13.5px;line-height:1.25}aside .prog span{font-size:11px;color:var(--dim)}
+aside img.fuss{width:150px;margin:12px 4px 2px;opacity:.9}aside .prog{display:flex;align-items:center;gap:10px;margin:0 4px 14px;padding:9px 10px;background:var(--karte);border:1px solid var(--rand);border-radius:12px}aside .prog img{width:40px;height:40px;margin:0;border-radius:10px;flex:none}aside .prog b{display:block;font-size:13.5px;line-height:1.25}aside .prog span{font-size:11px;color:var(--dim)}
 aside h4{font-size:11px;color:var(--dim);margin:14px 0 6px 16px;text-transform:uppercase}
 aside a{display:block;padding:9px 14px;border-radius:8px;color:var(--text)}
 aside a.an{background:var(--aktiv);color:var(--orange)}
@@ -70,7 +70,6 @@ dialog ul{margin:8px 0 8px 18px;line-height:1.6}dialog .leiste{justify-content:f
 </head>
 <body>
 <aside>
-  <img id="logo" src="logo-hell.png" alt="Päffgen IT">
   <div class="prog"><img src="icon.png" alt=""><div><b>Visual Death HomeNet</b><span>Netzplan fürs Heim-Lab</span></div></div>
   <h4>Heim-Lab</h4>
   <a class="an" data-seite="netz">Netzplan <span class="neu">NEU</span></a>
@@ -80,6 +79,7 @@ dialog ul{margin:8px 0 8px 18px;line-height:1.6}dialog .leiste{justify-content:f
   <div class="stat"><b>itlab-server</b>Demo-Server<div>CPU 18 %</div><div class="balken"><i style="width:18%"></i></div><div>RAM 9,4 / 16 GB</div><div class="balken"><i style="width:59%"></i></div></div>
   <button class="leise" id="thema">☀ Helles Design</button>
   <button class="leise" disabled>Version 0.1 Demo</button>
+  <img id="logo" class="fuss" src="logo-hell.png" alt="Päffgen IT">
 </aside>
 <main>
   <header><div><h1>Netzplan</h1><p>Karte in ein anderes Netz ziehen = umstecken · blauen Punkt auf Netz, Speicher oder Dienst ziehen = verbinden · Linie anklicken = trennen · Mausrad = Zoom</p></div><span class="pille">Demo · ändert nichts am System</span></header>
@@ -176,9 +176,12 @@ function aenderungen(){
 let INTERNET = {art:'Glasfaser', erkannt:'Glasfaser', sicher:true, modell:'Demo-Router', gateway:'10.0.10.1', down:1000, up:500, von_hand:false,
   arten:['Glasfaser','DSL','Kabel','LTE / 5G','T1 / Standleitung','Satellit','Sonstiges']};
 const anschluss = () => `${INTERNET.art}${INTERNET.sicher?'':' ?'}`.slice(0,30);
+// Kleine FRITZ!Box zum Einsetzen (HTML und SVG): rotes Gehäuse, LED-Reihe, Funkbogen
+const istFritz = m => /fritz/i.test(m||'');
+const fritzSvg = (px, extra='') => `<svg ${extra} width="${px}" height="${px}" viewBox="0 0 32 32" aria-label="FRITZ!Box" style="display:inline-block;width:${px}px;height:${px}px;vertical-align:-5px"><g><path d="M5 12 L10 5 H27 Q29 5 29 7 V22 Q29 25 26 25 H5 Q3 25 3 23 V14 Q3 12 5 12 Z" fill="#e2102a"/><path d="M5 12 H29" stroke="#ff6b7a" stroke-width="1.6"/><rect x="7" y="19" width="14" height="2.4" rx="1.2" fill="#fff" opacity=".95"/><circle cx="24.5" cy="20.2" r="1.5" fill="#ffd23f"/><circle cx="24.5" cy="15.8" r="1.2" fill="#fff"/><path d="M9 9.2 Q13.5 5.8 18 9.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M11.4 11 Q13.5 9.4 15.6 11" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><rect x="6" y="25" width="3" height="2.4" rx="1" fill="#7a0a18"/><rect x="23" y="25" width="3" height="2.4" rx="1" fill="#7a0a18"/></g></svg>`;
 function routerZeigen(){
   const i = INTERNET, k = $('#router'), mb = v => v?String(v).replace('.',',')+' MBit/s':'unbekannt';
-  k.innerHTML = `<b>🌐 ${esc(i.modell||'Router')}</b><br><span class="i">${esc(i.gateway||'kein Gateway')} · ↓ ${mb(i.down)} · ↑ ${mb(i.up)}</span><br>
+  k.innerHTML = `<b>${istFritz(i.modell)?fritzSvg(20)+' ':'🌐 '}${esc(i.modell||'Router')}</b><br><span class="i">${esc(i.gateway||'kein Gateway')} · ↓ ${mb(i.down)} · ↑ ${mb(i.up)}</span><br>
     Anschluss <select id="art"><option value="">automatisch (${esc(i.erkannt)})</option>${i.arten.map(a=>`<option${i.von_hand&&i.art===a?' selected':''}>${a}</option>`).join('')}</select>
     ${i.sicher?'':'<br><span class="w">Nicht sicher erkannt – bitte wählen.</span>'}`;
   $('#art').onchange = async e => { const a = e.target.value;
@@ -258,7 +261,7 @@ function zeichnen(){
   s += '<g id="funken"></g>';
   for(const k of plan.knoten){
     const a=alt(k.id), g=!a||a.netz!==k.netz||a.speicher!==k.speicher||a.nutzt.join()!==k.nutzt.join();
-    s += `<g class="knoten${g?' neuplan':''}${ECHT&&k.laeuft===false?' aus':''}${pr(k.ip)&&!pr(k.ip).ok&&k.laeuft!==false?' tot':''}${k.synthetisch?' switch':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/><text class="n" x="${k.x+12}" y="${k.y+21}">${esc(k.name.length>24?k.name.slice(0,23)+'…':k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${esc((k.art+(k.modell?' · '+k.modell:'')).slice(0,34))}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?(k.info||k.ip):'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)||esc(k.extra||'')}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':(ECHT&&k.fest?'var(--dim)':'var(--fehler)')}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
+    s += `<g class="knoten${g?' neuplan':''}${ECHT&&k.laeuft===false?' aus':''}${pr(k.ip)&&!pr(k.ip).ok&&k.laeuft!==false?' tot':''}${k.synthetisch?' switch':''}" data-id="${k.id}"><rect x="${k.x}" y="${k.y}" width="${B}" height="${H}"/>${k.gruppe==='Router'&&istFritz(k.name+k.modell)?fritzSvg(24,`x="${k.x+9}" y="${k.y+5}"`):''}<text class="n" x="${k.x+(k.gruppe==='Router'&&istFritz(k.name+k.modell)?38:12)}" y="${k.y+21}">${esc(k.name.length>24?k.name.slice(0,23)+'…':k.name)}</text><text class="art" x="${k.x+12}" y="${k.y+39}">${esc((k.art+(k.modell?' · '+k.modell:'')).slice(0,34))}</text><text x="${k.x+12}" y="${k.y+57}">${k.netz?(k.info||k.ip):'ohne Netz'}</text><text class="rate" id="rate-${k.id}" x="${k.x+12}" y="${k.y+73}">${rate(k.id)||esc(k.extra||'')}</text><circle cx="${k.x+B-9}" cy="${k.y+9}" r="4" fill="${(ECHT?k.laeuft:k.netz&&k.speicher)?'var(--ok)':(ECHT&&k.fest?'var(--dim)':'var(--fehler)')}"/>${k.fest?'':`<circle class="port" data-port="${k.id}" cx="${k.x+B-16}" cy="${k.y+H-15}" r="7"/>`}</g>`;
   }
   if(zug?.art==='port'){ const k=jetzt(zug.id); s += `<path class="linie plan" d="M${k.x+B-16} ${k.y+H-15}L${zug.x} ${zug.y}"/>`; }
   welt.innerHTML = s;

@@ -47,6 +47,8 @@ QSS = """
 QWidget { background: #1a1c22; color: #e7e8ec; font-size: 14px; }
 #seite, #seite QWidget { background: #1c1e24; }
 #seite { border-right: 1px solid #383b47; }
+#seite #prog, #seite #prog QWidget { background: #252833; }
+#seite #prog { border: 1px solid #383b47; border-radius: 12px; }
 #schritt { padding: 9px 14px; border-radius: 8px; }
 #schritt[an="true"] { background: #2c303b; color: #f5a623; }
 #titel { font-size: 24px; font-weight: 700; }
@@ -80,6 +82,43 @@ def label(text, name="", umbruch=True):
     w = QLabel(text, objectName=name)
     w.setWordWrap(umbruch)
     return w
+
+
+def programmkopf(icon: str, titel: str, unter: str) -> QFrame:
+    """Karte oben in der Seitenleiste: Symbol der App, Name und eine Zeile darunter."""
+    k = QFrame(objectName="prog")
+    z = QHBoxLayout(k)
+    z.setContentsMargins(10, 8, 10, 8)
+    z.setSpacing(10)
+    bild = QLabel()
+    pm = QPixmap(str(BILDER / icon))
+    if not pm.isNull():
+        bild.setPixmap(pm.scaled(40, 40, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+    bild.setFixedSize(40, 40)
+    text = QVBoxLayout()
+    text.setSpacing(0)
+    t = QLabel(titel)
+    t.setStyleSheet("font-weight: 700; font-size: 13px;")
+    t.setWordWrap(True)
+    text.addWidget(t)
+    u = QLabel(unter, objectName="dim")
+    u.setStyleSheet("font-size: 11px;")
+    u.setWordWrap(True)
+    text.addWidget(u)
+    z.addWidget(bild)
+    z.addLayout(text, 1)
+    return k
+
+
+def fusslogo(breite: int = 150) -> QLabel:
+    """Päffgen-Logo, unten in der Seitenleiste."""
+    logo = QLabel()
+    bild = QPixmap(str(BILDER / "logo-hell.png"))
+    if bild.isNull():
+        logo.setText("Päffgen IT")
+    else:
+        logo.setPixmap(bild.scaledToWidth(breite, Qt.TransformationMode.SmoothTransformation))
+    return logo
 
 
 def startmedium() -> set[str]:
@@ -140,19 +179,14 @@ class Installer(QWidget):
         seite = QFrame(objectName="seite")
         seite.setFixedWidth(240)
         s = QVBoxLayout(seite)
-        logo = QLabel()
-        bild = QPixmap(str(BILDER / "logo-hell.png"))
-        if bild.isNull():
-            logo.setText("Visual Death OS")
-        else:
-            logo.setPixmap(bild.scaledToWidth(200, Qt.TransformationMode.SmoothTransformation))
-        s.addWidget(logo)
+        s.addWidget(programmkopf("installer.png", "Visual Death OS installieren", "Installation"))
         s.addWidget(label("INSTALLATION", "dim"))
         self.schritte = [label(n, "schritt") for n in SCHRITTE]
         for w in self.schritte:
             s.addWidget(w)
         s.addStretch()
         s.addWidget(label("Visual Death OS 0.2", "dim"))
+        s.addWidget(fusslogo())
 
         rechts = QVBoxLayout()
         rechts.setContentsMargins(28, 22, 28, 18)
@@ -503,7 +537,7 @@ def main():
     app.setApplicationName("Visual Death OS Installer")
     app.setDesktopFileName("itlab-installer")
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(BILDER / "icon.png")))
+    app.setWindowIcon(QIcon(str(BILDER / "installer.png")))
     f = Installer()
     f.showMaximized()
     sys.exit(app.exec())

@@ -192,3 +192,17 @@ def test_homenet_hat_eigenes_symbol():
     assert "Icon=/usr/share/itlab/homelab/web/icon.png" in (W / "overlay/usr/share/applications/visual-death-homelab.desktop").read_text()
     assert "icon.png" in (W / "homelab/desktop.py").read_text()
     assert 'class="prog"><img src="icon.png"' in (W / "homelab/web/index.html").read_text()   # Seitenleiste zeigt Symbol und Namen
+
+
+def test_alle_apps_programmkarte_oben_logo_unten():
+    """Seitenleiste aller Apps: oben Karte mit Symbol und Namen, das Päffgen-Logo ganz unten."""
+    for datei, symbol in (("homelab/web/index.html", "icon.png"), ("zentrale/web/index.html", "cockpit.png")):
+        html = (W / datei).read_text()
+        assert html.index('class="prog"') < html.index("logo-hell.png") and f'class="prog"><img src="{symbol}"' in html
+    for datei, symbol in (("umzug/fenster.py", "umzug.png"), ("installer/itlab/oberflaeche.py", "installer.png")):
+        quelle = (W / datei).read_text()
+        assert f'programmkopf("{symbol}"' in quelle and "fusslogo()" in quelle
+        assert quelle.index("programmkopf(\"") < quelle.index("s.addWidget(fusslogo())")
+        assert (W / "overlay/usr/share/itlab" / symbol).stat().st_size > 1000
+    assert "umzug.png" in (W / "overlay/usr/share/applications/itlab-umzug.desktop").read_text()
+    assert "installer.png" in (W / "iso/airootfs/usr/share/applications/itlab-installer.desktop").read_text()

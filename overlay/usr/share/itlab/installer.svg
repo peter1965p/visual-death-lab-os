@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="grund" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#1a2547"/><stop offset="0.65" stop-color="#0c1327"/><stop offset="1" stop-color="#070b17"/></radialGradient>
+    <linearGradient id="rand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cff"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient>
+    <linearGradient id="pfeil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc266"/><stop offset="1" stop-color="#ff7a00"/></linearGradient>
+    <filter id="glut" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#grund)"/>
+  <rect x="3" y="3" width="250" height="250" rx="55" fill="none" stroke="url(#rand)" stroke-width="3" opacity=".75"/>
+  <circle cx="128" cy="128" r="106" fill="none" stroke="#5aa0e6" stroke-opacity=".22" stroke-width="3" stroke-dasharray="2 7"/>
+  <path d="M 128 22 A 106 106 0 0 1 234 128" fill="none" stroke="#ff8a1f" stroke-width="6" stroke-linecap="round" filter="url(#glut)"/>
+  <path d="M 128 234 A 106 106 0 0 1 22 128" fill="none" stroke="#4f9cff" stroke-width="6" stroke-linecap="round" opacity=".85" filter="url(#glut)"/>
+  <!-- Laufwerk -->
+  <rect x="56" y="150" width="144" height="56" rx="14" fill="#0e1730" stroke="url(#rand)" stroke-width="5"/>
+  <rect x="72" y="172" width="64" height="8" rx="4" fill="#7db4f5" opacity=".6"/>
+  <circle cx="172" cy="176" r="6" fill="#ff8a1f"/><circle cx="188" cy="176" r="0"/>
+  <!-- Pfeil hinein -->
+  <path d="M112 54 H144 V96 H166 L128 138 L90 96 H112 Z" fill="url(#pfeil)" filter="url(#glut)"/>
+</svg>

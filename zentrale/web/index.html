@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#1a1c22;color:#e7e8ec;font:13px "Noto Sans",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;user-select:none}
 aside{width:230px;flex:none;overflow-x:hidden;background:#1c1e24;border-right:1px solid #383b47;padding:14px 11px;display:flex;flex-direction:column;overflow-y:auto}
-aside img{width:190px;margin:2px 4px 6px}h4{font-size:11px;color:#9a9eab;margin:12px 0 4px 14px;text-transform:uppercase}
+aside img{width:190px;margin:2px 4px 6px}aside img.fuss{width:150px;margin:14px 4px 2px;opacity:.9}aside .prog{display:flex;align-items:center;gap:10px;margin:0 4px 6px;padding:9px 10px;background:#252833;border:1px solid #383b47;border-radius:12px}aside .prog img{width:40px;height:40px;margin:0;border-radius:10px;flex:none}aside .prog b{display:block;font-size:13.5px;line-height:1.25}aside .prog span{font-size:11px;color:#9a9eab}:root.hell aside .prog{background:#fff;border-color:#d5d8df}h4{font-size:11px;color:#9a9eab;margin:12px 0 4px 14px;text-transform:uppercase}
 aside a{display:flex;justify-content:space-between;padding:7px 14px;border-radius:8px;cursor:pointer}aside a:hover,aside a.an{background:#2c303b}aside a.an{color:#f5a623}aside a i{color:#9a9eab;font-style:normal}
 .stat{margin-top:auto;background:#252833;border:1px solid #383b47;border-left:4px solid #f5a623;border-radius:12px;padding:10px 12px;color:#9a9eab;line-height:1.6}.stat b{color:#e7e8ec;display:block;font-size:14px}
 main{flex:1;padding:14px 22px;display:flex;flex-direction:column;overflow:auto}
@@ -54,12 +54,12 @@ dialog{margin:auto;background:#252833;color:#e7e8ec;border:1px solid #f5a623;bor
 #monitor .balken{height:8px;flex:1}#monitor .k>.balken{flex:none}.takt{font-size:18px}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#383b47;border-radius:5px}
 </style></head><body>
-<aside><img src="logo-hell.png" alt="Päffgen IT">
+<aside><div class="prog"><img src="cockpit.png" alt=""><div><b>Visual Death Cockpit</b><span>Zentrale Einstellungen</span></div></div>
 <h4>Zentrale</h4><a class="an" data-seite="">Überblick</a>
 <h4>Gerät</h4><a data-seite="anzeige">Anzeige</a><a data-seite="klang">Klang</a><a data-seite="netzwerk">Netzwerk</a><a data-seite="bluetooth">Bluetooth</a><a data-seite="drucker">Drucker</a><a data-seite="tastatur">Tastatur</a><a data-seite="maus">Maus</a>
 <h4>Persönlich</h4><a data-seite="aussehen">Aussehen</a><a data-seite="benutzer">Benutzer</a>
 <h4>System</h4><a data-seite="monitor">Systemmonitor</a><a data-seite="updates">Updates und Programme</a><a data-seite="zeit">Datum und Sprache</a><a data-seite="energie">Energie</a><a data-seite="autostart">Autostart</a><a data-seite="programme">Standardprogramme</a><a data-kde="homelab">HomeNet <i>↗</i></a><a data-kde="umzug">Umzug <i>↗</i></a><a data-kde="alle">Desktop-Optik (KDE) <i>↗</i></a>
-<div class="stat" id="system"></div></aside>
+<div class="stat" id="system"></div><img class="fuss" src="logo-hell.png" alt="Päffgen IT"></aside>
 <main><header><img class="sym" src="cockpit.png" alt=""><div><h1 id="titel">Visual Death Cockpit</h1><div class="u">Das Wichtigste direkt hier · ↗ öffnet das passende Fenster</div></div><input type="search" id="suche" placeholder="Einstellung suchen …"></header>
 <div id="meldung"></div><div class="gitter" id="gitter"></div><div id="monitor" hidden></div><div id="seite" hidden></div><div id="treffer" class="knoepfe"></div></main>
 <dialog id="behalten"><b>Änderung so lassen?</b><p class="d" style="margin-top:8px">Ohne Bestätigung stellt sich in <span id="rest">15</span> Sekunden alles zurück.</p><div class="knoepfe"><button id="verwerfen">Zurückstellen</button><button class="o" id="ja">So lassen</button></div></dialog>

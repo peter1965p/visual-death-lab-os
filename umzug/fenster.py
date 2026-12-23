@@ -53,6 +53,43 @@ def label(text, name=""):
     return w
 
 
+def programmkopf(icon: str, titel: str, unter: str) -> QFrame:
+    """Karte oben in der Seitenleiste: Symbol der App, Name und eine Zeile darunter."""
+    k = QFrame(objectName="prog")
+    z = QHBoxLayout(k)
+    z.setContentsMargins(10, 8, 10, 8)
+    z.setSpacing(10)
+    bild = QLabel()
+    pm = QPixmap(str(BILDER / icon))
+    if not pm.isNull():
+        bild.setPixmap(pm.scaled(40, 40, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+    bild.setFixedSize(40, 40)
+    text = QVBoxLayout()
+    text.setSpacing(0)
+    t = QLabel(titel)
+    t.setStyleSheet("font-weight: 700; font-size: 13px;")
+    t.setWordWrap(True)
+    text.addWidget(t)
+    u = QLabel(unter, objectName="dim")
+    u.setStyleSheet("font-size: 11px;")
+    u.setWordWrap(True)
+    text.addWidget(u)
+    z.addWidget(bild)
+    z.addLayout(text, 1)
+    return k
+
+
+def fusslogo(breite: int = 150) -> QLabel:
+    """Päffgen-Logo, unten in der Seitenleiste."""
+    logo = QLabel()
+    bild = QPixmap(str(BILDER / "logo-hell.png"))
+    if bild.isNull():
+        logo.setText("Päffgen IT")
+    else:
+        logo.setPixmap(bild.scaledToWidth(breite, Qt.TransformationMode.SmoothTransformation))
+    return logo
+
+
 class Umzug(QWidget):
     def __init__(self):
         super().__init__()
@@ -64,10 +101,7 @@ class Umzug(QWidget):
         seite = QFrame(objectName="seite")
         seite.setFixedWidth(240)
         s = QVBoxLayout(seite)
-        logo = QLabel()
-        bild = QPixmap(str(BILDER / "logo-hell.png"))
-        logo.setPixmap(bild.scaledToWidth(200, Qt.TransformationMode.SmoothTransformation)) if not bild.isNull() else logo.setText("Lab OS")
-        s.addWidget(logo)
+        s.addWidget(programmkopf("umzug.png", "Visual Death Umzug", "Daten aus Windows mitnehmen"))
         s.addWidget(label("UMZUG", "dim"))
         self.k_sichern = QPushButton("1 · Aus Windows sichern")
         self.k_zurueck = QPushButton("2 · Daten zurückholen")
@@ -77,6 +111,7 @@ class Umzug(QWidget):
         s.addWidget(self.k_zurueck)
         s.addStretch()
         s.addWidget(label("Windows wird nur gelesen, nie verändert.", "dim"))
+        s.addWidget(fusslogo())
 
         rechts = QVBoxLayout()
         rechts.setContentsMargins(28, 22, 28, 18)
@@ -319,7 +354,7 @@ def main():
     app.setApplicationName("Umzug von Windows")
     app.setDesktopFileName("itlab-umzug")
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(BILDER / "icon.png")))
+    app.setWindowIcon(QIcon(str(BILDER / "umzug.png")))
     pakete = []
     if "--erster-start" in sys.argv:  # still, wenn es nichts zu tun gibt
         if ERLEDIGT.exists() or Path.home() == Path("/home/itlab"):
