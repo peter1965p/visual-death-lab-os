@@ -196,17 +196,23 @@ class Zentrale:
                     try:
                         roh = self.run("timeout", str(UPDATES_FRIST), "env", f"CHECKUPDATES_DB={UPDATES_DB}/",
                                        "checkupdates", gut=(0, 2))
-                        stand = self._updates_stand = (time.time(), [z for z in roh.split("\n") if z.strip()], False)
+                        repo = [z for z in roh.split("\n") if z.strip()]
+                        try:   # wie SysUpdate: auch AUR-Pakete zählen (paru fehlt oder antwortet nicht: dann ohne AUR)
+                            aur = [z for z in self.run("timeout", str(UPDATES_FRIST), "paru", "-Qua", gut=(0, 1)).split("\n") if z.strip()]
+                        except Fehler:
+                            aur = stand[2] if stand else []
+                        stand = self._updates_stand = (time.time(), repo, aur, False)
                     except Fehler:
                         if not stand:
                             raise
-                        stand = (stand[0], stand[1], True)   # alter Stand, als veraltet gekennzeichnet
+                        stand = (*stand[:3], True)   # alter Stand, als veraltet gekennzeichnet
         try:
             auto = self.run("systemctl", "is-enabled", "auto-update.timer", gut=(0, 1, 4)).strip() == "enabled"
         except Fehler:
             auto = False
-        zeit, pakete, veraltet = stand
-        return {"anzahl": len(pakete), "pakete": pakete[:200], "automatisch": auto, "veraltet": veraltet,
+        zeit, repo, aur, veraltet = stand
+        return {"anzahl": len(repo) + len(aur), "system": len(repo), "aur": len(aur), "pakete": repo[:200],
+                "aur_pakete": aur[:50], "automatisch": auto, "veraltet": veraltet,
                 "stand": time.strftime("%H:%M", time.localtime(zeit))}
 
     def aussehen(self):
