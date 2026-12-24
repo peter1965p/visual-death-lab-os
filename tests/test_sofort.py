@@ -35,7 +35,7 @@ def vorbereiten(tmp_path, monkeypatch, liste=LISTE, alt=None):
     s["STAND"] = tmp_path / "sofort.json"
     if alt is not None:
         s["STAND"].write_text(json.dumps(alt))
-    monkeypatch.setattr(s["urllib"].request, "urlopen", lambda *a, **k: Antwort(liste))
+    monkeypatch.setattr(s["urllib"].request, "urlopen", lambda a, *x, **k: Antwort(liste) if a.get_header("User-agent") else (_ for _ in ()).throw(OSError("403")))
     aufrufe = []
 
     class R:

@@ -25,7 +25,8 @@ OS_REPO, SYSUPDATE_REPO = "peter1965p/visual-death-lab-os", "peter1965p/auto-upd
 def liste_holen() -> dict:
     """{repo: tag} aus der Versionsliste; leer, wenn sie nicht erreichbar oder kaputt ist."""
     try:
-        with urllib.request.urlopen(LISTE, timeout=20) as a:
+        anfrage = urllib.request.Request(LISTE, headers={"User-Agent": "VisualDeathOS"})  # ohne Kennung antwortet Cloudflare mit 403
+        with urllib.request.urlopen(anfrage, timeout=20) as a:
             roh = json.loads(a.read(2_000_000))
     except (OSError, ValueError):
         return {}
