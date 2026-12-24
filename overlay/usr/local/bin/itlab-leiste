@@ -1,0 +1,29 @@
+#!/bin/sh
+# Einmal je Benutzer (Version in MARKE): Startknopf der Leiste = Tux, Uhr = Visual-Death-Uhr (Uhrzeit blau, Datum orange).
+# Läuft beim Anmelden (Autostart) und wartet, bis Plasma bereit ist. Ändert nur diese beiden Elemente der Leiste.
+MARKE="${XDG_CONFIG_HOME:-$HOME/.config}/itlab-leiste-v1"
+[ -e "$MARKE" ] && exit 0
+SKRIPT='
+panels().forEach(function (p) {
+    var uhr = false, alt = [], tag = false;
+    p.widgetIds.forEach(function (id) {
+        var w = p.widgetById(id);
+        if (w.type == "org.kde.plasma.kickoff") { w.currentConfigGroup = ["General"]; w.writeConfig("icon", "visualdeath-start"); w.reloadConfig(); }
+        if (w.type == "eu.visualdeath.uhr") uhr = true;
+        if (w.type == "org.kde.plasma.digitalclock") alt.push(w);
+        if (w.type == "org.kde.plasma.showdesktop") { tag = true; alt.push(w); }
+    });
+    if (!uhr && alt.length) {
+        alt.forEach(function (w) { w.remove(); });
+        p.addWidget("eu.visualdeath.uhr");
+        if (tag) p.addWidget("org.kde.plasma.showdesktop");
+    }
+});'
+for _ in $(seq 30); do
+    if busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$SKRIPT" >/dev/null 2>&1; then
+        mkdir -p "$(dirname "$MARKE")" && touch "$MARKE"
+        exit 0
+    fi
+    sleep 2
+done
+exit 0

@@ -1,0 +1,3 @@
+Der Startknopf von Visual Death OS zeigt Tux, das Maskottchen des Linux-Kerns.
+Tux wurde 1996 von Larry Ewing (lewing@isc.tamu.edu) mit GIMP gezeichnet. Das Bild darf frei verwendet und verändert werden,
+wenn man den Urheber nennt. Hier ist es freigestellt und in Symbolgrößen umgerechnet.

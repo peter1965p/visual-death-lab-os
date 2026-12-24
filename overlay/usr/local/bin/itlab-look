@@ -12,12 +12,16 @@ var p = new Panel;
 p.location = "bottom";
 p.height = 32;
 p.floating = true;
-p.addWidget("org.kde.plasma.kickoff");
+var k = p.addWidget("org.kde.plasma.kickoff");
+k.currentConfigGroup = ["General"];
+k.writeConfig("icon", "visualdeath-start");
 p.addWidget("eu.visualdeath.pager");
 var t = p.addWidget("org.kde.plasma.icontasks");
 t.currentConfigGroup = ["General"];
 t.writeConfig("launchers", "applications:visual-death-homelab.desktop,applications:org.kde.dolphin.desktop,applications:firefox.desktop,applications:org.kde.konsole.desktop");
-["marginsseparator", "systemtray", "digitalclock", "showdesktop"].forEach(function (w) { p.addWidget("org.kde.plasma." + w); });'
+["marginsseparator", "systemtray"].forEach(function (w) { p.addWidget("org.kde.plasma." + w); });
+p.addWidget("eu.visualdeath.uhr");
+p.addWidget("org.kde.plasma.showdesktop");'
         busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$SKRIPT" >/dev/null 2>&1
         # die laufende Leiste liest die neue Liste nicht von selbst: Oberfläche einmal neu starten (nur beim ersten Anmelden)
         systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || { nohup plasmashell --replace >/dev/null 2>&1 & }

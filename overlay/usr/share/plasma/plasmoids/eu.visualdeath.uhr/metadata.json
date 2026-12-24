@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "eu.visualdeath.uhr",
+        "Name": "Visual Death Uhr",
+        "Description": "Uhr für die Leiste: Uhrzeit in Blau, Datum in Orange, Klick zeigt den Monat",
+        "Icon": "preferences-system-time",
+        "Category": "Date and Time",
+        "License": "GPL",
+        "Version": "0.1.0"
+    }
+}

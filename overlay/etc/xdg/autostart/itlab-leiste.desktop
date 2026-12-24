@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death Leiste einrichten
+Exec=/usr/local/bin/itlab-leiste
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-after=panel
