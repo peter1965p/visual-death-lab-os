@@ -139,3 +139,37 @@ def test_fehler_eines_programms_stoppt_die_anderen_nicht(tmp_path):
 def test_ausgabezeile_fuer_sysupdate():
     z = T.zeile({"name": "Visual Death Net", "alt": "0.2.7", "neu": "0.2.8", "status": "fertig"})
     assert z == "[programme] Visual Death Net: 0.2.7 → 0.2.8 · fertig"
+
+
+def test_neueste_version_kommt_ohne_api_ueber_die_weiterleitung(monkeypatch):
+    import urllib.error
+
+    class Opener:
+        def open(self, anfrage, timeout=0):
+            assert anfrage.full_url == "https://github.com/peter1965p/visual-death-net/releases/latest"
+            assert anfrage.get_method() == "HEAD"
+            raise urllib.error.HTTPError(anfrage.full_url, 302, "Found", {"Location": "https://github.com/peter1965p/visual-death-net/releases/tag/v0.2.9"}, None)
+    monkeypatch.setattr(T.urllib.request, "build_opener", lambda *a: Opener())
+    assert T.tag_per_weiterleitung("peter1965p/visual-death-net") == "0.2.9"
+    assert "api.github.com" not in T.neueste.__code__.co_consts   # der Standardweg braucht die API nicht
+
+
+def test_ohne_release_leitet_github_auf_die_release_liste(monkeypatch):
+    import urllib.error
+
+    class Opener:
+        def open(self, anfrage, timeout=0):
+            raise urllib.error.HTTPError(anfrage.full_url, 302, "Found", {"Location": "https://github.com/peter1965p/x/releases"}, None)
+    monkeypatch.setattr(T.urllib.request, "build_opener", lambda *a: Opener())
+    assert T.tag_per_weiterleitung("peter1965p/x") == ""
+
+
+def test_zwischenspeicher_gilt_20_minuten_und_nie_mit_fehlern(tmp_path):
+    ok = [{"k": "a", "name": "A", "alt": "1", "neu": "1", "status": "aktuell"}]
+    T.cache_schreiben(tmp_path, ok)
+    assert T.cache_lesen(tmp_path) == ok
+    import time
+    assert T.cache_lesen(tmp_path, jetzt=time.time() + T.CACHE_SEKUNDEN + 5) is None
+    T.cache_schreiben(tmp_path, [{**ok[0], "status": "Fehler: HTTP Error 403: rate limit exceeded"}])
+    assert T.cache_lesen(tmp_path) is None          # ein Fehler wird nie festgehalten, die nächste Prüfung fragt neu
+    assert T.cache_lesen(tmp_path / "gibt-es-nicht") is None

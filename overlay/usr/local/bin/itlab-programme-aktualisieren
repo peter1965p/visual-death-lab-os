@@ -109,8 +109,32 @@ def laeuft(p: dict, benutzer: str, run=subprocess.run) -> bool:
     return r.returncode == 0
 
 
-def neueste(p: dict, holen=json_holen) -> tuple[str, dict]:
-    """(Version, Release-Angaben) – bei „git-main“ ohne Release: („“, {})."""
+class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):
+        return None
+
+
+def tag_per_weiterleitung(repo: str) -> str:
+    """Neueste Release-Version über github.com/<repo>/releases/latest (302 auf …/releases/tag/vX). Anders als die API
+    (60 Anfragen pro Stunde und Netzadresse ohne Anmeldung) ist das praktisch nicht begrenzt. „“ = kein Release."""
+    anfrage = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD",
+                                     headers={"User-Agent": "itlab-programme-aktualisieren"})
+    try:
+        urllib.request.build_opener(_KeineWeiterleitung).open(anfrage, timeout=30)
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308):
+            ziel = e.headers.get("Location", "")
+            return ziel.rsplit("/tag/", 1)[1].lstrip("v") if "/tag/" in ziel else ""
+        if e.code == 404:
+            return ""
+        raise
+    return ""
+
+
+def neueste(p: dict, holen=None) -> tuple[str, dict]:
+    """(Version, Release-Angaben) – ohne Release: („“, {}). `holen` (nur für Tests) liefert die API-Antwort."""
+    if holen is None:
+        return tag_per_weiterleitung(p["repo"]), {}
     try:
         d = holen(f"https://api.github.com/repos/{p['repo']}/releases/latest")
     except urllib.error.HTTPError as e:
@@ -169,7 +193,7 @@ def git_einspielen(p: dict, ort: Path, tag: str, run=subprocess.run) -> None:
         g("merge", "--quiet", "--ff-only", f"refs/tags/v{tag}")
 
 
-def pruefen_eines(p: dict, heim: Path, benutzer: str, nur_pruefen: bool, holen=json_holen, run=subprocess.run,
+def pruefen_eines(p: dict, heim: Path, benutzer: str, nur_pruefen: bool, holen=None, run=subprocess.run,
                   paket=paket_einspielen, git=git_einspielen, ist_aktiv=laeuft) -> dict:
     erg = {"k": p["k"], "name": p["name"], "alt": "", "neu": "", "status": "aktuell"}
     if not installiert(p, heim):
@@ -208,6 +232,35 @@ def pruefen_eines(p: dict, heim: Path, benutzer: str, nur_pruefen: bool, holen=j
     return erg
 
 
+CACHE_SEKUNDEN = 20 * 60
+
+
+def cache_datei(heim: Path) -> Path:
+    return heim / ".cache" / "visual-death" / "programme-pruefung.json"
+
+
+def cache_lesen(heim: Path, jetzt=None) -> list | None:
+    """Ergebnis der letzten reinen Prüfung, wenn sie jünger als 20 Minuten ist und ohne Fehler endete."""
+    import time
+    try:
+        d = json.loads(cache_datei(heim).read_text())
+        if (jetzt or time.time()) - d["zeit"] <= CACHE_SEKUNDEN and not any(e["status"].startswith("Fehler") for e in d["ergebnis"]):
+            return d["ergebnis"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def cache_schreiben(heim: Path, ergebnis: list) -> None:
+    import time
+    try:
+        datei = cache_datei(heim)
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text(json.dumps({"zeit": time.time(), "ergebnis": ergebnis}))
+    except OSError:
+        pass
+
+
 def benutzer_liste() -> list[tuple[str, Path]]:
     aus = []
     for u in pwd.getpwall():
@@ -230,7 +283,16 @@ def main(argv=None) -> int:
     nur, als_json = "--pruefen" in a, "--json" in a
     if "--als-benutzer" in a:                            # vom root-Lauf aufgerufen: arbeitet mit den Rechten des Benutzers
         u = pwd.getpwuid(os.getuid())
-        print(json.dumps(ergebnisse_fuer(Path(u.pw_dir), u.pw_name, nur)))
+        heim = Path(u.pw_dir)
+        if nur:                                          # die Anzeige fragt oft nach: kurz zwischenspeichern
+            gemerkt = cache_lesen(heim)
+            if gemerkt is not None:
+                print(json.dumps(gemerkt))
+                return 0
+        erg = ergebnisse_fuer(heim, u.pw_name, nur)
+        if nur:
+            cache_schreiben(heim, erg)
+        print(json.dumps(erg))
         return 0
     alle = []
     if os.geteuid() == 0:
