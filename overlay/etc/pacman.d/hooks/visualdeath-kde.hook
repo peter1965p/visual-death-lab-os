@@ -1,0 +1,28 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = dolphin
+Target = konsole
+Target = kate
+Target = kwrite
+Target = spectacle
+Target = gwenview
+Target = okular
+Target = haruna
+Target = ark
+Target = kcalc
+Target = filelight
+Target = kinfocenter
+Target = plasma-systemmonitor
+Target = partitionmanager
+Target = kwalletmanager
+Target = kdeconnect
+Target = plasma-emojier
+Target = systemsettings
+Target = kmenuedit
+
+[Action]
+Description = Visual Death OS: KDE-Programme mit eigenen Namen und Symbolen versehen
+When = PostTransaction
+Exec = /usr/local/bin/itlab-kde-umbenennen

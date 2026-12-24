@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Visual Death OS: KDE-Programme tragen im Menü, in der Leiste und in der Suche Visual-Death-Namen und -Symbole.
+
+Von jeder Starterdatei in /usr/share/applications entsteht eine Kopie in /usr/local/share/applications (die hat Vorrang) mit neuem
+Namen und Symbol; Überflüssiges wird dort ausgeblendet. Die Originale bleiben unberührt und pacman ersetzt sie weiter. Läuft nach
+jedem Update (pacman-Hook) und nach jeder Aktualisierung. Rückgängig: sudo itlab-kde-umbenennen --zurueck"""
+import os
+import re
+import sys
+from pathlib import Path
+
+QUELLE = Path(os.environ.get("ITLAB_ANWENDUNGEN", "/usr/share/applications"))
+ZIEL = Path(os.environ.get("ITLAB_ANWENDUNGEN_ZIEL", "/usr/local/share/applications"))
+MARKE = "# visualdeath-umbenannt"
+VERSTECKT = "versteckt"
+# Datei: (Name, Symbol-Kennung) – Symbol = visualdeath-<Kennung>; „versteckt“ blendet die Datei im Menü aus
+TABELLE = {
+    "org.kde.dolphin.desktop": ("Visual Death Dateien", "dateien"),
+    "org.kde.konsole.desktop": ("Visual Death Terminal", "terminal"),
+    "org.kde.kate.desktop": ("Visual Death Editor", "editor"),
+    "org.kde.kwrite.desktop": VERSTECKT,
+    "org.kde.spectacle.desktop": ("Visual Death Screenshot", "screenshot"),
+    "org.kde.gwenview.desktop": ("Visual Death Bilder", "bilder"),
+    "org.kde.okular.desktop": ("Visual Death Dokumente", "dokumente"),
+    "org.kde.haruna.desktop": ("Visual Death Player", "player"),
+    "org.kde.ark.desktop": ("Visual Death Archive", "archive"),
+    "org.kde.kcalc.desktop": ("Visual Death Rechner", "rechner"),
+    "org.kde.filelight.desktop": ("Visual Death Speicherplatz", "speicher"),
+    "org.kde.kinfocenter.desktop": ("Visual Death Systeminfo", "systeminfo"),
+    "org.kde.plasma-systemmonitor.desktop": ("Visual Death Systemmonitor", "monitor"),
+    "org.kde.partitionmanager.desktop": ("Visual Death Partitionen", "partitionen"),
+    "org.kde.kwalletmanager.desktop": ("Visual Death Passwortspeicher", "passwoerter"),
+    "org.kde.kdeconnect.app.desktop": ("Visual Death Handy-Link", "handy"),
+    "org.kde.kdeconnect.sms.desktop": ("Visual Death Handy-SMS", "handy"),
+    "org.kde.kdeconnect.nonplasma.desktop": VERSTECKT,
+    "org.kde.plasma.emojier.desktop": ("Visual Death Emoji", "emoji"),
+    "systemsettings.desktop": ("Visual Death Erweiterte Einstellungen", "einstellungen"),
+    "kdesystemsettings.desktop": VERSTECKT,
+    "org.kde.kmenuedit.desktop": VERSTECKT,
+}
+
+
+def umschreiben(text: str, name: str | None, symbol: str | None) -> str:
+    """Starterdatei mit neuem Namen und Symbol (name=None: nur ausblenden). Übersetzte Namen entfallen, damit KDE nicht durchscheint."""
+    zeilen, im_eintrag = [], False
+    for z in text.splitlines():
+        if z.startswith("["):
+            im_eintrag = z.strip() == "[Desktop Entry]"
+            zeilen.append(z)
+            continue
+        if im_eintrag and re.match(r"(Name|GenericName|Icon|NoDisplay)(\[[^\]]*\])?=", z):
+            continue
+        zeilen.append(z)
+    ausgabe = []
+    for z in zeilen:
+        ausgabe.append(z)
+        if z.strip() == "[Desktop Entry]":
+            if name is None:
+                ausgabe.append("NoDisplay=true")
+            else:
+                ausgabe += [f"Name={name}", f"Name[de]={name}", f"Icon=visualdeath-{symbol}"]
+    return MARKE + "\n" + "\n".join(ausgabe) + "\n"
+
+
+def anwenden(quelle: Path = QUELLE, ziel: Path = ZIEL, tabelle: dict = TABELLE) -> list[str]:
+    geschrieben = []
+    for datei, eintrag in tabelle.items():
+        original = quelle / datei
+        if not original.is_file():
+            continue
+        vorhanden = ziel / datei
+        if vorhanden.exists() and MARKE not in vorhanden.read_text(errors="replace")[:80]:
+            continue  # eine selbst angelegte Datei des Benutzers bleibt unangetastet
+        name, symbol = (None, None) if eintrag == VERSTECKT else eintrag
+        ziel.mkdir(parents=True, exist_ok=True)
+        vorhanden.write_text(umschreiben(original.read_text(errors="replace"), name, symbol))
+        geschrieben.append(datei)
+    return geschrieben
+
+
+def zuruecksetzen(ziel: Path = ZIEL, tabelle: dict = TABELLE) -> list[str]:
+    weg = []
+    for datei in tabelle:
+        f = ziel / datei
+        if f.is_file() and MARKE in f.read_text(errors="replace")[:80]:
+            f.unlink()
+            weg.append(datei)
+    return weg
+
+
+if __name__ == "__main__":
+    if "--zurueck" in sys.argv:
+        print(len(zuruecksetzen()), "Starter zurückgesetzt")
+    else:
+        print(len(anwenden()), "Starter umbenannt")
