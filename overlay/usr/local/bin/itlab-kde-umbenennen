@@ -15,7 +15,7 @@ MARKE = "# visualdeath-umbenannt"
 VERSTECKT = "versteckt"
 # Datei: (Name, Symbol-Kennung) – Symbol = visualdeath-<Kennung>; „versteckt“ blendet die Datei im Menü aus
 TABELLE = {
-    "org.kde.dolphin.desktop": ("Visual Death Dateien", "dateien"),
+    "org.kde.dolphin.desktop": ("Visual Death Dateien (klassisch)", "dateien"),
     "org.kde.konsole.desktop": ("Visual Death Terminal", "terminal"),
     "org.kde.kate.desktop": ("Visual Death Editor", "editor"),
     "org.kde.kwrite.desktop": VERSTECKT,
