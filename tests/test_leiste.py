@@ -31,14 +31,30 @@ def test_uhr_blau_und_orange_wie_der_pager():
 
 def test_neue_leiste_nutzt_tux_und_die_uhr():
     look = (BIN / "itlab-look").read_text()
-    assert 'writeConfig("icon", "visualdeath-start")' in look and "eu.visualdeath.uhr" in look and "digitalclock" not in look
+    assert 'addWidget("eu.visualdeath.start")' in look and "eu.visualdeath.uhr" in look and "digitalclock" not in look and "kickoff" not in look
 
 
 def test_bestehende_leiste_wird_einmalig_umgestellt():
     s = (BIN / "itlab-leiste").read_text()
-    assert "itlab-leiste-v1" in s and 'writeConfig("icon", "visualdeath-start")' in s
+    assert "itlab-leiste-v2" in s and 'addWidget("eu.visualdeath.start")' in s and "--zurueck" in s
     assert "org.kde.plasma.digitalclock" in s and 'addWidget("eu.visualdeath.uhr")' in s
     assert (WURZEL / "overlay/etc/xdg/autostart/itlab-leiste.desktop").read_text().count("itlab-leiste") >= 1
+
+
+def test_startmenue_plasmoid_ist_vollstaendig():
+    start = WURZEL / "overlay/usr/share/plasma/plasmoids/eu.visualdeath.start"
+    meta = json.loads((start / "metadata.json").read_text())
+    assert meta["KPlugin"]["Id"] == "eu.visualdeath.start" and meta["KPackageStructure"] == "Plasma/Applet"
+    # Meta-Taste findet es nur als Startmenü-Widget
+    assert meta["X-Plasma-Provides"] == ["org.kde.plasma.launchermenu"] and meta["KPlugin"]["Category"] == "Application Launchers"
+    qml = (start / "contents/ui/main.qml").read_text()
+    # ohne Vollansicht zeigt Plasma die Schaltfläche in der Leiste nicht, ohne Höhe ebenfalls nicht (beides kostete Stunden)
+    assert "fullRepresentation:" in qml and "implicitHeight: Kirigami.Units.iconSizes.medium" in qml
+    for farbe in ("#2f7df6", "#ff8a1f"):
+        assert farbe in qml
+    assert "DashboardWindow" in qml and "RunnerModel" in qml and "SimpleFavoritesModel" in qml and "SystemModel" in qml
+    assert "testTimer" not in qml and "console." not in qml
+    assert (start / "contents/config/main.xml").is_file()
 
 
 def test_alles_kommt_per_update_mit():
@@ -46,6 +62,6 @@ def test_alles_kommt_per_update_mit():
     raum = {"__name__": "aktualisieren"}
     exec(compile(skript, "itlab-aktualisieren", "exec"), raum)
     geholt = {str(n) for _, n in raum["dateien"](WURZEL)}
-    for soll in ("usr/share/plasma/plasmoids/eu.visualdeath.uhr/contents/ui/main.qml", "usr/share/icons/hicolor/32x32/apps/visualdeath-start.png",
+    for soll in ("usr/share/plasma/plasmoids/eu.visualdeath.uhr/contents/ui/main.qml", "usr/share/plasma/plasmoids/eu.visualdeath.start/contents/ui/main.qml", "usr/share/icons/hicolor/32x32/apps/visualdeath-start.png",
                  "usr/local/bin/itlab-leiste", "etc/xdg/autostart/itlab-leiste.desktop", "usr/share/doc/visualdeath/Tux-Urheber.txt"):
         assert soll in geholt, soll

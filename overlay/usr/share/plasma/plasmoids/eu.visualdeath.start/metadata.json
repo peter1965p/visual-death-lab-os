@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ],
+    "KPlugin": {
+        "Id": "eu.visualdeath.start",
+        "Name": "Visual Death Start",
+        "Description": "Startmenü von Visual Death OS: Suche wie Spotlight, angeheftete Programme wie unter Windows, Kategorien wie unter Linux",
+        "Icon": "visualdeath-start",
+        "Category": "Application Launchers",
+        "License": "GPL",
+        "Version": "0.1.0"
+    }
+}
