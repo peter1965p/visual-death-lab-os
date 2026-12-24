@@ -1,5 +1,6 @@
 """Firewall: welcher Dienst schützt, welche Ports sind offen und für wen – lesend; Ein/Aus nur über polkit (pkexec) mit Passwort."""
 import re
+from pathlib import Path
 
 DIENSTE = (("ufw", "ufw.service"), ("firewalld", "firewalld.service"), ("nftables", "nftables.service"))
 BEKANNT = {20: "FTP", 21: "FTP", 22: "SSH", 25: "Mail (SMTP)", 53: "DNS", 67: "DHCP", 80: "Web (HTTP)", 111: "RPC", 123: "Zeit (NTP)",
@@ -64,7 +65,15 @@ def regeln_firewalld(text: str) -> str:
     return text.strip()[:4000]
 
 
-def stand(run) -> dict:
+def ufw_eingerichtet(datei: Path = Path("/etc/ufw/ufw.conf")) -> bool:
+    """Steht ufw auf „ENABLED=yes"? Das sagt nur, dass es eingeschaltet wurde, nicht dass es gerade läuft."""
+    try:
+        return re.search(r"^ENABLED=yes\s*$", datei.read_text(), re.M) is not None
+    except OSError:
+        return False
+
+
+def stand(run, conf: Path = Path("/etc/ufw/ufw.conf")) -> dict:
     def versuch(*befehl, zeit=8):
         try:
             return run(*befehl, zeit=zeit)
@@ -79,18 +88,29 @@ def stand(run) -> dict:
     hinweise = []
     wirksam = [x for x in d if x["aktiv"]]
     offen = [x for x in p if x["bereich"] == "alle"]
-    if not wirksam:
+    if not wirksam and ufw_eingerichtet(conf):
+        hinweise.append("ufw ist zwar eingeschaltet, aber der Dienst läuft nicht (nach einem Neustart wäre der Rechner offen). "
+                        "„ufw einschalten“ startet ihn und lässt ihn bei jedem Start laufen.")
+    elif not wirksam:
         hinweise.append("Es läuft keine Firewall (ufw, firewalld oder nftables). Wer im Netz ist, erreicht jeden offenen Port.")
     return {"dienste": d, "ports": p, "regeln": regeln, "offen": len(offen), "wirksam": [x["name"] for x in wirksam],
             "hinweise": hinweise, "ufw_schaltbar": any(x["name"] == "ufw" and x["installiert"] for x in d)}
 
 
 def schalten(an: bool, run) -> str:
-    """ufw ein oder aus – ändert das Sicherheitsverhalten des Rechners, deshalb nur mit polkit-Passwortabfrage."""
+    """ufw ein oder aus – ändert das Sicherheitsverhalten des Rechners, deshalb nur mit polkit-Passwortabfrage.
+    Dauerhaft: Regeln laden UND den Dienst beim Start einschalten (sonst ist die Firewall nach einem Neustart weg und
+    die Anzeige, die den Dienst prüft, sagt „keine Firewall“)."""
     if not isinstance(an, bool):
         raise ValueError("an oder aus, sonst nichts.")
-    run("pkexec", "ufw", "--force", "enable" if an else "disable", zeit=120)
-    return "ufw ist jetzt " + ("an" if an else "aus")
+    if an:
+        run("pkexec", "sh", "-c", "ufw --force enable && systemctl enable --now ufw.service", zeit=120)
+    else:
+        run("pkexec", "sh", "-c", "ufw --force disable; systemctl disable --now ufw.service", zeit=120)
+    laeuft = run("systemctl", "is-active", "ufw.service", zeit=10).strip() == "active" if an else None
+    if an and not laeuft:
+        raise ValueError("ufw wurde eingeschaltet, der Dienst startet aber nicht. Mehr dazu: journalctl -u ufw")
+    return "ufw ist jetzt " + ("an und startet bei jedem Systemstart" if an else "aus")
 
 
 def regeln_ufw(run) -> str:

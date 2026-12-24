@@ -159,27 +159,48 @@ def test_dienste_und_stand():
         if befehl[0] == "ss":
             return SS
         raise ValueError("nicht da")
-    s = firewall.stand(run)
+    s = firewall.stand(run, Path("/nicht/da"))
     d = {x["name"]: x for x in s["dienste"]}
     assert d["ufw"] == {"name": "ufw", "installiert": True, "aktiv": True, "beim_start": True}
     assert d["firewalld"]["installiert"] is False and d["nftables"]["aktiv"] is False
     assert s["wirksam"] == ["ufw"] and s["offen"] == 2 and s["ufw_schaltbar"] and not s["hinweise"]
 
 
-def test_ohne_firewall_kommt_ein_hinweis():
-    s = firewall.stand(lambda *a, zeit=0: "inactive\n" if a[1] == "is-active" else "")
+def test_ohne_firewall_kommt_ein_hinweis(tmp_path):
+    s = firewall.stand(lambda *a, zeit=0: "inactive\n" if a[1] == "is-active" else "", tmp_path / "gibt-es-nicht")
     assert s["wirksam"] == [] and "keine Firewall" in s["hinweise"][0] and not s["ufw_schaltbar"]
 
 
 def test_schalten_nur_ueber_pkexec_und_nur_bool():
     rufe = []
-    assert firewall.schalten(True, lambda *a, zeit=0: rufe.append(a) or "") == "ufw ist jetzt an"
-    assert firewall.schalten(False, lambda *a, zeit=0: rufe.append(a) or "") == "ufw ist jetzt aus"
-    assert rufe == [("pkexec", "ufw", "--force", "enable"), ("pkexec", "ufw", "--force", "disable")]
+
+    def run(*a, zeit=0):
+        rufe.append(a)
+        return "active\n" if a[0] == "systemctl" else ""
+    assert firewall.schalten(True, run) == "ufw ist jetzt an und startet bei jedem Systemstart"
+    assert firewall.schalten(False, run) == "ufw ist jetzt aus"
+    pk = [a for a in rufe if a[0] == "pkexec"]
+    assert len(pk) == 2 and "ufw --force enable" in pk[0][-1] and "systemctl enable --now ufw.service" in pk[0][-1]
+    assert "ufw --force disable" in pk[1][-1] and "systemctl disable --now ufw.service" in pk[1][-1]
     for falsch in ("1", 1, None, "an"):
         with pytest.raises(ValueError):
             firewall.schalten(falsch, lambda *a, zeit=0: "")
     assert firewall.regeln_ufw(lambda *a, zeit=0: "Status: aktiv\n") == "Status: aktiv"
+
+
+def test_einschalten_meldet_wenn_der_dienst_nicht_startet():
+    with pytest.raises(ValueError, match="startet aber nicht"):
+        firewall.schalten(True, lambda *a, zeit=0: "inactive\n" if a[0] == "systemctl" else "")
+
+
+def test_eingerichtet_aber_nicht_laufend_wird_erklaert(tmp_path):
+    conf = tmp_path / "ufw.conf"
+    conf.write_text("# x\nENABLED=yes\nLOGLEVEL=low\n")
+    s = firewall.stand(lambda *a, zeit=0: "inactive\n" if a[1] == "is-active" else "", conf)
+    assert s["wirksam"] == [] and "Dienst läuft nicht" in s["hinweise"][0]
+    conf.write_text("ENABLED=no\n")
+    s = firewall.stand(lambda *a, zeit=0: "inactive\n" if a[1] == "is-active" else "", conf)
+    assert "keine Firewall" in s["hinweise"][0]
 
 
 # ---------- verständliche Hinweise im Dienst ----------
