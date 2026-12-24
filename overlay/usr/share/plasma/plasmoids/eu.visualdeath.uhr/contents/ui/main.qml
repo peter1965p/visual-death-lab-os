@@ -36,14 +36,14 @@ PlasmoidItem {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatTime(root.jetzt, "HH:mm")
                 color: root.blau
-                font.pixelSize: Math.max(11, knopf.height * 0.46)
+                font.pixelSize: Math.max(10, knopf.height * 0.42)
                 font.bold: true
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDate(root.jetzt, "dd.MM.yy")
                 color: root.orange
-                font.pixelSize: Math.max(9, knopf.height * 0.34)
+                font.pixelSize: Math.max(8, knopf.height * 0.30)
             }
         }
     }

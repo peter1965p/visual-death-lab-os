@@ -211,6 +211,8 @@ def main():
             print(f"Fertig: {anzahl} Datei(en) erneuert (Stand {stand}). Die alten Dateien liegen in /var/lib/itlab/sicherung.")
         if neu and WURZEL == Path("/"):
             subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+            if any("usr/share/icons/" in str(n) for _, n in neu):  # neue Symbole (z. B. Tux) sofort sichtbar machen
+                subprocess.run(["gtk-update-icon-cache", "-q", "-t", "-f", "/usr/share/icons/hicolor"], capture_output=True)
             eingeschaltet = automatik_sicherstellen() + sofort_sicherstellen()
             if eingeschaltet:
                 print("Automatische Updates eingeschaltet:", ", ".join(eingeschaltet))
