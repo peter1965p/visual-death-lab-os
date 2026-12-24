@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -725,6 +726,24 @@ Exec = /bin/sh -c 'cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/ && cp /usr/s
 """)
 
 
+class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):
+        return None
+
+
+def neuester_tag(repo: str) -> str:
+    """Neueste Version über github.com/<repo>/releases/latest (Weiterleitung auf …/tag/vX) – ohne die GitHub-API, die ohne
+    Anmeldung nur 60 Anfragen pro Stunde und Netzadresse erlaubt (bei mehreren Installationen hinter einer Adresse zu wenig)."""
+    anfrage = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD", headers={"User-Agent": "itlab-installer"})
+    try:
+        urllib.request.build_opener(_KeineWeiterleitung).open(anfrage, timeout=30)
+    except urllib.error.HTTPError as f:
+        ziel = f.headers.get("Location", "") if f.code in (301, 302, 303, 307, 308) else ""
+        if "/tag/" in ziel:
+            return ziel.rsplit("/tag/", 1)[1]
+    raise Abbruch(f"keine veröffentlichte Version für {repo} gefunden")
+
+
 def eigene_programme(e: dict) -> list[str]:
     """Eigene Programme in den Benutzerordner (dort aktualisieren sie sich selbst). Fehler brechen nichts ab."""
     fehlt = []
@@ -736,8 +755,7 @@ def eigene_programme(e: dict) -> list[str]:
             if kuerzel == "dbstudio":  # fertiges Paket aus dem Release, mit Prüfsumme
                 chroot("timeout", "1200", *als, "/usr/local/bin/itlab-dbstudio-einrichten")
             elif kuerzel == "vds":  # Git-Klon, damit es sich selbst aktualisieren kann
-                with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=30) as a:
-                    tag = json.load(a)["tag_name"]
+                tag = neuester_tag(repo)
                 if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
                     raise Abbruch("unerwartete Versionsbezeichnung")
                 ziel = f"/home/{e['benutzer']}/Programme/{ordner}"

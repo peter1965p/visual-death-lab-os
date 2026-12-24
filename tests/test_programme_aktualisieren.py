@@ -173,3 +173,20 @@ def test_zwischenspeicher_gilt_20_minuten_und_nie_mit_fehlern(tmp_path):
     T.cache_schreiben(tmp_path, [{**ok[0], "status": "Fehler: HTTP Error 403: rate limit exceeded"}])
     assert T.cache_lesen(tmp_path) is None          # ein Fehler wird nie festgehalten, die nächste Prüfung fragt neu
     assert T.cache_lesen(tmp_path / "gibt-es-nicht") is None
+
+
+def test_installer_holt_den_tag_ueber_die_weiterleitung(monkeypatch):
+    import sys, urllib.error
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "installer"))
+    from itlab import motor
+
+    class Opener:
+        def __init__(self, ziel): self.ziel = ziel
+        def open(self, anfrage, timeout=0):
+            assert "api.github.com" not in anfrage.full_url
+            raise urllib.error.HTTPError(anfrage.full_url, 302, "Found", {"Location": self.ziel}, None)
+    monkeypatch.setattr(motor.urllib.request, "build_opener", lambda *a: Opener("https://github.com/peter1965p/visual-death-studio/releases/tag/v0.6.5"))
+    assert motor.neuester_tag("peter1965p/visual-death-studio") == "v0.6.5"
+    monkeypatch.setattr(motor.urllib.request, "build_opener", lambda *a: Opener("https://github.com/peter1965p/x/releases"))
+    with pytest.raises(motor.Abbruch):
+        motor.neuester_tag("peter1965p/x")
