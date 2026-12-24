@@ -1,0 +1,9 @@
+[Unit]
+Description=Neue Visual-Death-Releases sofort einspielen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/itlab-sofort
+Nice=10

@@ -36,6 +36,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("overlay/usr/share/applications", "usr/share/applications"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.service", "etc/systemd/system/itlab-aktualisieren.service"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.timer", "etc/systemd/system/itlab-aktualisieren.timer"),
+    ("overlay/etc/systemd/system/itlab-sofort.service", "etc/systemd/system/itlab-sofort.service"),
+    ("overlay/etc/systemd/system/itlab-sofort.timer", "etc/systemd/system/itlab-sofort.timer"),
 ]
 MAX_BYTES = 200 * 1024 * 1024
 MAX_PAKETE = 40  # so viele neue Pakete höchstens pro Lauf
@@ -136,6 +138,22 @@ def automatik_sicherstellen(wurzel: Path = WURZEL, run=subprocess.run) -> list[s
     return eingeschaltet
 
 
+def sofort_sicherstellen(wurzel: Path = WURZEL, run=subprocess.run) -> list[str]:
+    """Schaltet den Takt ein, der neue Releases sofort einspielt (itlab-sofort.timer). Einmalig, danach nie wieder –
+    wer ihn abschaltet, behält das so."""
+    merker = wurzel / "var/lib/itlab/sofort-eingeschaltet.json"
+    einheit = "itlab-sofort.timer"
+    if merker.exists() or not (wurzel / "etc/systemd/system" / einheit).exists():
+        return []
+    laeuft = (wurzel / "run/systemd/system").exists()
+    wurzel_arg = ["--root", str(wurzel)] if wurzel != Path("/") else []
+    if run(["systemctl", *wurzel_arg, "enable", *(["--now"] if laeuft and not wurzel_arg else []), einheit], capture_output=True).returncode != 0:
+        return []
+    merker.parent.mkdir(parents=True, exist_ok=True)
+    merker.write_text(json.dumps({"datum": time.strftime("%Y-%m-%d %H:%M")}))
+    return [einheit]
+
+
 def anwenden(quelle: Path, wurzel: Path, stand: str) -> int:
     neu = aenderungen(quelle, wurzel)
     if not neu:
@@ -160,7 +178,7 @@ def anwenden(quelle: Path, wurzel: Path, stand: str) -> int:
 
 def main():
     if "--automatik" in sys.argv:  # vom Installer aufgerufen: nur den Zeitplan einrichten, kein Netz nötig
-        return print("Automatische Updates eingeschaltet:", ", ".join(automatik_sicherstellen()) or "nichts zu tun")
+        return print("Automatische Updates eingeschaltet:", ", ".join(automatik_sicherstellen() + sofort_sicherstellen()) or "nichts zu tun")
     nur_pruefen = "--pruefen" in sys.argv
     if os.geteuid() != 0 and not nur_pruefen and WURZEL == Path("/"):
         os.execvp("sudo", ["sudo", sys.executable, *sys.argv])
@@ -189,7 +207,7 @@ def main():
             print(f"Fertig: {anzahl} Datei(en) erneuert (Stand {stand}). Die alten Dateien liegen in /var/lib/itlab/sicherung.")
         if neu and WURZEL == Path("/"):
             subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
-            eingeschaltet = automatik_sicherstellen()
+            eingeschaltet = automatik_sicherstellen() + sofort_sicherstellen()
             if eingeschaltet:
                 print("Automatische Updates eingeschaltet:", ", ".join(eingeschaltet))
         if pakete:

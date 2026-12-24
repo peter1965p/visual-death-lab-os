@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Zieht neue Releases sofort auf diesen Rechner, statt auf den nächsten Tageslauf zu warten.
+
+Alle 10 Minuten (itlab-sofort.timer) wird die kleine Versionsliste versionen.json geholt (eine Datei, keine GitHub-API).
+Hat sich seit dem letzten vollständig abgeschlossenen Lauf etwas geändert, passiert der Reihe nach:
+  1. OS-Stand (itlab-aktualisieren, nur wenn visual-death-lab-os neu ist)
+  2. SysUpdate selbst (auto-update-self, nur wenn auto-update-gui neu ist)
+  3. alle Visual-Death-Programme (itlab-programme-aktualisieren; laufende Programme werden übersprungen)
+Bleibt etwas offen (ein Programm läuft gerade), wird der Stand nicht gemerkt und es wird beim nächsten Takt wieder versucht.
+Läuft gerade ein Systemupdate, wartet der Lauf. Aufruf (root): itlab-sofort [--pruefen]"""
+import json
+import os
+import pwd
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+LISTE = os.environ.get("ITLAB_VERSIONSLISTE", "https://vd-downloads.paeffgen.workers.dev/versionen.json")
+STAND = Path(os.environ.get("ITLAB_SOFORT_STAND", "/var/lib/itlab/sofort.json"))
+BLOCKIERT = ("auto-update.service", "itlab-aktualisieren.service")
+OS_REPO, SYSUPDATE_REPO = "peter1965p/visual-death-lab-os", "peter1965p/auto-update-gui"
+
+
+def liste_holen() -> dict:
+    """{repo: tag} aus der Versionsliste; leer, wenn sie nicht erreichbar oder kaputt ist."""
+    try:
+        with urllib.request.urlopen(LISTE, timeout=20) as a:
+            roh = json.loads(a.read(2_000_000))
+    except (OSError, ValueError):
+        return {}
+    repos = roh.get("repos", roh) if isinstance(roh, dict) else {}
+    return {r: str(v.get("tag_name", "")) for r, v in repos.items() if isinstance(v, dict) and v.get("tag_name")}
+
+
+def gemerkt() -> dict:
+    try:
+        d = json.loads(STAND.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def merken(tags: dict) -> None:
+    STAND.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STAND.with_name(STAND.name + ".neu")
+    tmp.write_text(json.dumps(tags))
+    os.replace(tmp, STAND)
+
+
+def aktive_updates(run=None) -> bool:
+    run = run or subprocess.run
+    return any(run(["systemctl", "is-active", "--quiet", u]).returncode == 0 for u in BLOCKIERT)
+
+
+def erster_benutzer() -> int | None:
+    for u in pwd.getpwall():
+        if 1000 <= u.pw_uid < 60000 and Path(u.pw_dir).is_dir() and u.pw_shell not in ("/usr/bin/nologin", "/bin/false", "/sbin/nologin"):
+            return u.pw_uid
+    return None
+
+
+def programme_lauf(run=None) -> bool:
+    """Programme aktualisieren; True, wenn etwas offen blieb (ein Programm lief, oder ein Fehler)."""
+    run = run or subprocess.run
+    r = run(["/usr/local/bin/itlab-programme-aktualisieren", "--json"], capture_output=True, text=True, timeout=1800)
+    try:
+        ergebnis = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return True
+    for e in ergebnis:
+        if e.get("status") not in ("aktuell", "fertig", "nicht installiert", "prüft nur beim Lauf", "kein Release"):
+            print(f"  {e.get('name')}: {e.get('status')}")
+    return any(str(e.get("status", "")).startswith("Fehler") or e.get("status") == "läuft – später" for e in ergebnis)
+
+
+def main(argv: list[str]) -> int:
+    nur_pruefen = "--pruefen" in argv
+    neu = liste_holen()
+    if not neu:
+        return print("Versionsliste nicht erreichbar – später wieder.") or 0
+    alt = gemerkt()
+    geaendert = sorted(r for r, t in neu.items() if alt.get(r) != t)
+    if not geaendert:
+        return print("Nichts Neues.") or 0
+    print("Neu seit dem letzten Lauf:", ", ".join(f"{r.split('/')[-1]} {neu[r]}" for r in geaendert))
+    if nur_pruefen:
+        return 0
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.executable, *sys.argv])
+    if aktive_updates():
+        return print("Ein Systemupdate läuft gerade – nächster Takt.") or 0
+    if OS_REPO in geaendert:
+        subprocess.run(["/usr/local/bin/itlab-aktualisieren"])
+    if SYSUPDATE_REPO in geaendert:
+        uid = erster_benutzer()
+        if uid is not None:
+            subprocess.run(["/usr/local/bin/auto-update-self", neu[SYSUPDATE_REPO]], env={**os.environ, "PKEXEC_UID": str(uid)})
+    if programme_lauf():
+        return print("Es ist noch etwas offen (ein Programm läuft?) – nächster Takt versucht es wieder.") or 0
+    merken(neu)
+    print("Alles aktuell, Stand gemerkt.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
