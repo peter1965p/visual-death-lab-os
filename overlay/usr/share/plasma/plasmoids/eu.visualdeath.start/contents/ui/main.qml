@@ -115,6 +115,11 @@ PlasmoidItem {
                 sucheFeld.text = ""
                 ansicht.alle = false
                 ansicht.kategorie = -1
+                ansicht.sektion = 0
+                ansicht.tastatur = false
+                angeheftetRaster.currentIndex = -1
+                empfohlen.currentIndex = -1
+                alleRaster.currentIndex = -1
                 sucheFeld.forceActiveFocus()
                 einblenden.restart()
             }
@@ -206,10 +211,13 @@ PlasmoidItem {
                                     suche.query = text
                                     ergebnisse.currentIndex = 0
                                 }
-                                Keys.onDownPressed: ergebnisse.incrementCurrentIndex()
-                                Keys.onUpPressed: ergebnisse.decrementCurrentIndex()
-                                Keys.onReturnPressed: root.ergebnisStarten(ergebnisse.currentIndex)
-                                Keys.onEnterPressed: root.ergebnisStarten(ergebnisse.currentIndex)
+                                Keys.onDownPressed: ansicht.sucht ? ergebnisse.incrementCurrentIndex() : root.navigieren("runter")
+                                Keys.onUpPressed: ansicht.sucht ? ergebnisse.decrementCurrentIndex() : root.navigieren("hoch")
+                                // Links und Rechts gehören dem Textcursor, solange etwas im Suchfeld steht
+                                Keys.onLeftPressed: (e) => { if (text === "") root.navigieren("links"); else e.accepted = false }
+                                Keys.onRightPressed: (e) => { if (text === "") root.navigieren("rechts"); else e.accepted = false }
+                                Keys.onReturnPressed: ansicht.sucht ? root.ergebnisStarten(ergebnisse.currentIndex) : root.rasterStarten()
+                                Keys.onEnterPressed: ansicht.sucht ? root.ergebnisStarten(ergebnisse.currentIndex) : root.rasterStarten()
                             }
                             Text {
                                 visible: sucheFeld.text === ""
@@ -227,6 +235,10 @@ PlasmoidItem {
                         Layout.fillHeight: true
                         property bool alle: false
                         property int kategorie: -1
+                        property int sektion: 0          // Startansicht, mit der Tastatur: 0 = Angeheftet, 1 = Empfohlen
+                        property bool tastatur: false    // die Markierung kommt von den Pfeiltasten (die Maus hebt sie wieder auf)
+                        onAlleChanged: { alleRaster.currentIndex = -1; tastatur = false }
+                        onKategorieChanged: alleRaster.currentIndex = -1
                         readonly property bool sucht: sucheFeld.text !== ""
 
                         // Suchergebnisse
@@ -350,11 +362,12 @@ PlasmoidItem {
                                 cellHeight: 52
                                 model: zuletzt
                                 delegate: Rectangle {
+                                    readonly property bool markiert: ansicht.tastatur && GridView.isCurrentItem
                                     width: empfohlen.cellWidth - 6
                                     height: 48
                                     radius: 12
-                                    color: eMaus.containsMouse ? root.flaeche : "transparent"
-                                    border.width: eMaus.containsMouse ? 1 : 0
+                                    color: eMaus.containsMouse || markiert ? root.flaeche : "transparent"
+                                    border.width: eMaus.containsMouse || markiert ? 1 : 0
                                     border.color: root.orange
                                     RowLayout {
                                         anchors.fill: parent
@@ -373,6 +386,7 @@ PlasmoidItem {
                                         id: eMaus
                                         anchors.fill: parent
                                         hoverEnabled: true
+                                        onPositionChanged: ansicht.tastatur = false
                                         onClicked: { zuletzt.trigger(index, "", null); dash.visible = false }
                                     }
                                 }
@@ -520,6 +534,61 @@ PlasmoidItem {
     }
     Component.onCompleted: kategorienNeu()
 
+    // Das Raster, in dem die Pfeiltasten gerade wandern
+    function raster() {
+        return ansicht.alle ? alleRaster : (ansicht.sektion === 0 ? angeheftetRaster : empfohlen)
+    }
+
+    function navigieren(richtung) {
+        ansicht.tastatur = true
+        var g = raster()
+        var n = g.count
+        if (n <= 0) return
+        if (g.currentIndex < 0) { g.currentIndex = 0; return }
+        var sp = Math.max(1, Math.floor(g.width / g.cellWidth))
+        var i = g.currentIndex
+        if (richtung === "links") {
+            i = Math.max(0, i - 1)
+        } else if (richtung === "rechts") {
+            i = Math.min(n - 1, i + 1)
+        } else if (richtung === "runter") {
+            if (i + sp < n) {
+                i += sp
+            } else if (!ansicht.alle && ansicht.sektion === 0 && empfohlen.count > 0) {
+                // aus der letzten Zeile der angehefteten Programme nach „Empfohlen“
+                ansicht.sektion = 1
+                empfohlen.currentIndex = Math.min(empfohlen.count - 1, (i % sp) >= sp / 2 ? 1 : 0)
+                angeheftetRaster.currentIndex = -1
+                return
+            } else {
+                return
+            }
+        } else if (richtung === "hoch") {
+            if (i - sp >= 0) {
+                i -= sp
+            } else if (!ansicht.alle && ansicht.sektion === 1 && angeheftetRaster.count > 0) {
+                var zeilen = Math.ceil(angeheftetRaster.count / 6)
+                ansicht.sektion = 0
+                angeheftetRaster.currentIndex = Math.min(angeheftetRaster.count - 1, (zeilen - 1) * 6 + (i % 2) * 3)
+                empfohlen.currentIndex = -1
+                return
+            } else {
+                return
+            }
+        }
+        g.currentIndex = i
+        g.positionViewAtIndex(i, GridView.Contain)
+    }
+
+    function rasterStarten() {
+        var g = raster()
+        if (g.currentIndex < 0) return
+        if (ansicht.alle) alleRaster.model.trigger(g.currentIndex, "", null)
+        else if (ansicht.sektion === 0) angeheftet.trigger(g.currentIndex, "", null)
+        else zuletzt.trigger(g.currentIndex, "", null)
+        dash.visible = false
+    }
+
     function ergebnisStarten(i) {
         if (!ergebnisModell || i < 0 || i >= ergebnisModell.count) return
         ergebnisModell.trigger(i, "", null)
@@ -536,12 +605,14 @@ PlasmoidItem {
         width: GridView.view.cellWidth
         height: GridView.view.cellHeight
 
+        readonly property bool markiert: ansicht.tastatur && GridView.isCurrentItem
+
         Rectangle {
             anchors.fill: parent
             anchors.margins: 4
             radius: 14
-            color: kMaus.containsMouse ? root.flaeche : "transparent"
-            border.width: kMaus.containsMouse ? 1 : 0
+            color: kMaus.containsMouse || kachel.markiert ? root.flaeche : "transparent"
+            border.width: kMaus.containsMouse || kachel.markiert ? 1 : 0
             border.color: root.orange
             ColumnLayout {
                 anchors.fill: parent
@@ -570,6 +641,7 @@ PlasmoidItem {
                 id: kMaus
                 anchors.fill: parent
                 hoverEnabled: true
+                onPositionChanged: ansicht.tastatur = false
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: (maus) => {
                     if (maus.button === Qt.RightButton) {

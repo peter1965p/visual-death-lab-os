@@ -1,0 +1,17 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-keyring
+pkgver=1
+pkgrel=1
+pkgdesc="Signaturschlüssel der Visual-Death-OS-Paketquelle"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-lab-os"
+license=(GPL-3.0-or-later)
+install=visualdeath-keyring.install
+source=(visualdeath.gpg visualdeath-trusted visualdeath-revoked)
+sha256sums=(SKIP SKIP SKIP)
+
+package() {
+    install -Dm644 visualdeath.gpg "$pkgdir/usr/share/pacman/keyrings/visualdeath.gpg"
+    install -Dm644 visualdeath-trusted "$pkgdir/usr/share/pacman/keyrings/visualdeath-trusted"
+    install -Dm644 visualdeath-revoked "$pkgdir/usr/share/pacman/keyrings/visualdeath-revoked"
+}

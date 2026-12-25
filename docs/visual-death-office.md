@@ -17,6 +17,7 @@ Keine Microsoft-Namen, -Marken oder -Symbole.
 | Autostart | `itlab-office-look.desktop` | Einstellungen beim Anmelden (nur wenn LibreOffice zu ist, Marker `~/.config/itlab-office-v4`) |
 | Standardvorlagen | `tools/office_vorlagen.py` → `overlay/usr/share/itlab/office/standard.{ott,ots,otp}` | neue Dokumente in **Carlito** (Calibri-Ersatz), Writer und Calc Größe 11; `itlab-office-look` kopiert sie ins Profil `template/` (eigene Vorlagen des Benutzers bleiben) und trägt sie in `ooSetupFactoryTemplateFile` ein |
 | Startmenü | `eu.visualdeath.start` (`contents/config/main.xml`) | Writer, Calc, Impress fest angeheftet (statt Kate, Spectacle, Systemmonitor; 18 Kacheln = 3 Zeilen) |
+| Stilvorlagen | `tools/office_stilvorlagen.py` → `overlay/usr/share/itlab/office/vorlagen/`; `itlab-office-look` legt sie in `template/Visual Death/` | Brief, Rechnung, Protokoll (Writer), Haushaltsbuch, Rechnung (Calc), Präsentation dunkel/hell (Impress) in Blau/Orange und Carlito; sie erscheinen im Startcenter unter „Vorlagen“. Bereits eingerichtete Benutzer bekommen sie einmal nachgelegt (Marker `~/.config/itlab-office-vorlagen-v1`); eigene oder geänderte Dateien werden nie überschrieben |
 | Pakete | `installer/itlab/katalog.py` (`OFFICEPAKETE`), `pakete.txt` | `libreoffice-fresh libreoffice-fresh-de hunspell-de ttf-carlito ttf-caladea` im installierten System (Carlito/Caladea = Calibri/Cambria-Ersatz, Word-Dokumente brechen gleich um) |
 
 ## Lehren
@@ -42,5 +43,5 @@ LibreOffice steht unter MPL 2.0: Umbenennen, eigenes Logo und eigenes Startbild 
 
 ## Noch offen (Wunsch)
 
-- Eigene Startseite / Vorlagen im VD-Stil
+- Eigene Startseite im Startcenter (der Aufbau des Startcenters gehört zu LibreOffice; Logos und Farben sind angepasst)
 - Fensterrahmen im Bereich der Menüband-Farben (Writer blau, Calc grün) an Visual Death angleichen

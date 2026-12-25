@@ -1,0 +1,60 @@
+#!/bin/bash
+# Trägt die Visual-Death-Paketquelle in pacman ein: Schlüssel holen (Fingerabdruck wird gegen den fest eingebauten geprüft), lokal beglaubigen,
+# Quelle ans Ende von /etc/pacman.conf. Nichts wird installiert und die Datenbanken werden nicht synchronisiert (kein halbes Update).
+#   itlab-paketquelle-einrichten            einrichten (idempotent)
+#   itlab-paketquelle-einrichten --status   zeigt, ob die Quelle eingetragen ist
+#   itlab-paketquelle-einrichten --zurueck  entfernt Eintrag und Schlüssel wieder
+set -euo pipefail
+
+URL=${VD_REPO_URL:-https://vd-downloads.paeffgen.workers.dev/repo}
+FPR=BC839946B0ED2B335B089712DB056D4DAEB906A8     # Fingerabdruck des Signaturschlüssels (paketquelle/schluessel.txt im Repository)
+KONF=${VD_PACMAN_CONF:-/etc/pacman.conf}
+ANFANG="# >>> visualdeath-paketquelle (itlab-paketquelle-einrichten)"
+ENDE="# <<< visualdeath-paketquelle"
+TEST=${VD_PAKETQUELLE_TEST:-}                    # nur für die Tests: kein pacman-key, kein Root, Schlüssel aus Datei
+
+if [ "$(id -u)" -ne 0 ] && [ -z "$TEST" ]; then exec sudo "$0" "$@"; fi
+
+eingetragen() { grep -qF "$ANFANG" "$KONF"; }
+
+case "${1:-}" in
+--status)
+    if eingetragen; then echo "Paketquelle visualdeath ist in $KONF eingetragen."; else echo "Paketquelle visualdeath ist nicht eingetragen."; fi
+    exit 0 ;;
+--zurueck)
+    if eingetragen; then
+        sed -i "\|$ANFANG|,\|$ENDE|d" "$KONF"
+        [ -n "$TEST" ] || pacman-key --delete "$FPR" >/dev/null 2>&1 || true
+        echo "Paketquelle visualdeath entfernt."
+    else
+        echo "Paketquelle visualdeath war nicht eingetragen."
+    fi
+    exit 0 ;;
+"" ) ;;
+*) echo "Aufruf: itlab-paketquelle-einrichten [--status|--zurueck]" >&2; exit 2 ;;
+esac
+
+if eingetragen; then echo "Paketquelle visualdeath ist schon eingetragen."; exit 0; fi
+
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+if [ -n "${VD_SCHLUESSELDATEI:-}" ]; then cp "$VD_SCHLUESSELDATEI" "$tmp/schluessel.asc"; else curl -fsSL "$URL/visualdeath.asc" -o "$tmp/schluessel.asc"; fi
+gefunden=$(gpg --show-keys --with-colons "$tmp/schluessel.asc" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}')
+if [ "$gefunden" != "$FPR" ]; then
+    echo "Abbruch: Der Schlüssel hat den Fingerabdruck '$gefunden', erwartet war $FPR. Es wurde nichts verändert." >&2
+    exit 1
+fi
+if [ -z "$TEST" ]; then
+    pacman-key --add "$tmp/schluessel.asc"
+    pacman-key --lsign-key "$FPR"
+fi
+[ -e "$KONF.vd-sicherung" ] || cp -p "$KONF" "$KONF.vd-sicherung"
+{
+    echo
+    echo "$ANFANG"
+    echo "[visualdeath]"
+    echo "SigLevel = Required DatabaseRequired"
+    echo "Server = $URL/\$arch"
+    echo "$ENDE"
+} >> "$KONF"
+echo "Paketquelle visualdeath eingetragen. Sichtbar wird sie beim nächsten Systemupdate (pacman -Syu); danach hält 'pacman -S visualdeath-keyring' den Schlüssel aktuell."
+echo "Rückgängig: itlab-paketquelle-einrichten --zurueck"

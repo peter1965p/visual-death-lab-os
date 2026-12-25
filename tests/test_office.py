@@ -231,3 +231,40 @@ def test_menueeintraege_zeigen_auf_den_starter_auch_in_den_aktionen():
 def test_starter_ist_ausfuehrbar_und_kommt_ueber_den_updater():
     import os
     assert os.access(WURZEL / "overlay/usr/local/bin/itlab-office-start", os.X_OK)
+
+
+def test_stilvorlagen_liegen_bei_und_kommen_in_die_kategorie_visual_death(tmp_path, monkeypatch):
+    import zipfile as zf
+    quelle = WURZEL / "overlay/usr/share/itlab/office"
+    namen = sorted(p.name for p in (quelle / "vorlagen").iterdir())
+    assert namen == ["Brief.ott", "Haushaltsbuch.ots", "Protokoll.ott", "Präsentation dunkel.otp", "Präsentation hell.otp", "Rechnung.ots", "Rechnung.ott"]
+    for name in namen:
+        with zf.ZipFile(quelle / "vorlagen" / name) as z:
+            inhalt = z.read("styles.xml") + z.read("content.xml")
+            assert b"Carlito" in inhalt, name
+    monkeypatch.setattr(look, "VORLAGEN", quelle)
+    monkeypatch.setattr(look, "PROFIL", tmp_path / "user")
+    assert sorted(look.stilvorlagen()) == namen
+    ziel = tmp_path / "user/template/Visual Death"
+    assert sorted(p.name for p in ziel.iterdir()) == namen
+    assert look.stilvorlagen() == []                      # nichts doppelt
+    (ziel / "Brief.ott").write_bytes(b"mein eigener Brief")
+    assert "Brief.ott" not in look.stilvorlagen(zurueck=True)   # geänderte Datei bleibt
+    assert (ziel / "Brief.ott").read_bytes() == b"mein eigener Brief"
+    assert [p.name for p in ziel.iterdir()] == ["Brief.ott"]
+
+
+def test_nachlegen_fuer_schon_eingerichtete_benutzer_nur_einmal(tmp_path, monkeypatch):
+    quelle = WURZEL / "overlay/usr/share/itlab/office"
+    monkeypatch.setattr(look, "VORLAGEN", quelle)
+    monkeypatch.setattr(look, "PROFIL", tmp_path / "user")
+    monkeypatch.setattr(look, "MARKE", tmp_path / "marke")
+    monkeypatch.setattr(look, "STIL_MARKE", tmp_path / "stilmarke")
+    monkeypatch.setattr(look, "laeuft", lambda: False)
+    (tmp_path / "marke").write_text("1\n")                 # Einrichtung gab es schon (ältere Version)
+    look.main()
+    ziel = tmp_path / "user/template/Visual Death"
+    assert (ziel / "Brief.ott").exists() and (tmp_path / "stilmarke").exists()
+    (ziel / "Brief.ott").unlink()
+    look.main()
+    assert not (ziel / "Brief.ott").exists()               # gelöscht bleibt gelöscht

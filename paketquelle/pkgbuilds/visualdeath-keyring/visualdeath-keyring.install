@@ -1,0 +1,10 @@
+post_upgrade() {
+    post_install
+}
+
+post_install() {
+    # Schlüssel in den pacman-Schlüsselbund aufnehmen und lokal beglaubigen, damit pacman Pakete dieser Quelle als gültig ansieht
+    if usr/bin/pacman-key --populate visualdeath >/dev/null 2>&1; then
+        usr/bin/pacman-key --lsign-key BC839946B0ED2B335B089712DB056D4DAEB906A8 >/dev/null 2>&1 || true
+    fi
+}

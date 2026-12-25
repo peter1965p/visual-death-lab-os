@@ -1,0 +1,38 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-term
+pkgver=0.1.14
+pkgrel=1
+pkgdesc="Visual Death Term – Terminal mit Reitern, Kacheln, Befehlspalette und KI-/Systemmonitor"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-term"
+license=(GPL-3.0-or-later)
+depends=(python python-pyqt6 python-pyte)
+optdepends=('openssh: Host-Dock und Monitor für SSH-Hosts' 'bash: Standard-Shell')
+source=("VisualDeathTerm-$pkgver.tar.gz::$url/releases/download/v$pkgver/VisualDeathTerm-Linux.tar.gz")
+sha256sums=(SKIP)   # bauen.sh setzt die Summe aus SHA256SUMS.txt des Releases
+
+package() {
+    cd "$srcdir/VisualDeathTerm"
+    install -d "$pkgdir/usr/lib/visual-death-term"
+    cp -r vdterm "$pkgdir/usr/lib/visual-death-term/"
+    find "$pkgdir" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/visual-death-term" <<'SH'
+#!/bin/sh
+PYTHONPATH=/usr/lib/visual-death-term exec /usr/bin/python3 -m vdterm "$@"
+SH
+    install -Dm644 vdterm/assets/vdterm.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/visual-death-term.svg"
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/visual-death-term.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Visual Death Term
+GenericName=Terminal
+Comment=Terminal mit Reitern, Kacheln, Befehlspalette und KI-Monitor
+Exec=visual-death-term %U
+Icon=visual-death-term
+Terminal=false
+Categories=System;TerminalEmulator;Utility;
+Keywords=terminal;konsole;shell;ssh;bash;
+StartupWMClass=visual-death-term
+DESKTOP
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

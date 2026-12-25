@@ -16,6 +16,8 @@ MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itl
 PROFIL = Path(os.environ.get("ITLAB_OFFICE_PROFIL", str(Path.home() / ".config/libreoffice/4/user")))
 VORLAGEN = Path(os.environ.get("ITLAB_OFFICE_VORLAGEN", "/usr/share/itlab/office"))   # standard.ott / .ots / .otp mit Carlito (tools/office_vorlagen.py)
 VORLAGEN_NAMEN = ("standard.ott", "standard.ots", "standard.otp")
+STIL_MARKE = Path(os.environ.get("ITLAB_OFFICE_STIL_MARKE", str(Path.home() / ".config/itlab-office-vorlagen-v1")))   # gesetzt, sobald die Stilvorlagen einmal gelegt wurden
+KATEGORIE = "Visual Death"                     # Ordner im Profil = Kategorie im Startcenter und unter Datei → Neu → Vorlagen
 # Welche Datei LibreOffice für neue Dokumente nimmt, steht in der Einstellung ooSetupFactoryTemplateFile (nicht bloß „liegt im Ordner“)
 VORLAGEN_DIENSTE = (("com.sun.star.text.TextDocument", "standard.ott"),
                     ("com.sun.star.sheet.SpreadsheetDocument", "standard.ots"),
@@ -85,9 +87,32 @@ def vorlagen(zurueck: bool = False) -> list[str]:
     return getan
 
 
+def stilvorlagen(zurueck: bool = False) -> list[str]:
+    """Die Dokumentvorlagen im Visual-Death-Stil in die Kategorie „Visual Death“ legen. Eigene, geänderte Dateien bleiben (nie überschrieben);
+    zurück nimmt nur unveränderte eigene weg."""
+    ziel, getan = PROFIL / "template" / KATEGORIE, []
+    stilordner = VORLAGEN / "vorlagen"           # Brief, Rechnung, Protokoll, Haushaltsbuch, Präsentationen (tools/office_stilvorlagen.py)
+    if not stilordner.is_dir():
+        return getan
+    for quelle in sorted(stilordner.iterdir()):
+        datei = ziel / quelle.name
+        if zurueck:
+            if datei.is_file() and datei.read_bytes() == quelle.read_bytes():
+                datei.unlink()
+                getan.append(quelle.name)
+        elif not datei.exists():
+            ziel.mkdir(parents=True, exist_ok=True)
+            datei.write_bytes(quelle.read_bytes())
+            getan.append(quelle.name)
+    if zurueck and ziel.is_dir() and not any(ziel.iterdir()):
+        ziel.rmdir()
+    return getan
+
+
 def anwenden(zurueck: bool = False) -> None:
     PROFIL.mkdir(parents=True, exist_ok=True)
     vorlagen(zurueck)
+    stilvorlagen(zurueck)
     datei = PROFIL / "registrymodifications.xcu"
     text = datei.read_text(encoding="utf-8") if datei.is_file() else ""
     datei.write_text(zusammenfuehren(text, einstellungen(zurueck)), encoding="utf-8")
@@ -98,13 +123,21 @@ def main():
     if laeuft():
         return print("LibreOffice ist offen; die Einstellungen kommen beim nächsten Anmelden.")
     if not zurueck and MARKE.exists():
+        # Einrichtung gab es schon: nur die später dazugekommenen Stilvorlagen einmal nachlegen (löscht der Benutzer sie, kommen sie nicht wieder)
+        if not STIL_MARKE.exists():
+            PROFIL.mkdir(parents=True, exist_ok=True)
+            stilvorlagen()
+            STIL_MARKE.parent.mkdir(parents=True, exist_ok=True)
+            STIL_MARKE.write_text("1\n")
         return
     anwenden(zurueck)
     if zurueck:
         MARKE.unlink(missing_ok=True)
+        STIL_MARKE.unlink(missing_ok=True)
         return print("Zurückgestellt: Standardleisten, automatischer Symbolsatz, Standardvorlagen.")
     MARKE.parent.mkdir(parents=True, exist_ok=True)
     MARKE.write_text("1\n")
+    STIL_MARKE.write_text("1\n")
     print("LibreOffice im Visual-Death-Look eingerichtet.")
 
 

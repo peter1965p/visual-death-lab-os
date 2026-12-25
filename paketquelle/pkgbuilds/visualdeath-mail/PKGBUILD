@@ -1,0 +1,38 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-mail
+pkgver=0.17.1
+pkgrel=1
+pkgdesc="Visual Death Mail – nativer Mail-Client mit lokaler Suche, Kalender, Adressbuch und KI-Tagesübersicht"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-mail"
+license=(MIT)
+depends=(python python-pyqt6 libsecret)
+optdepends=('pipewire: Ton für Benachrichtigungen (pw-play)')
+source=("VisualDeathMail-$pkgver.tar.gz::$url/releases/download/v$pkgver/VisualDeathMail-Linux.tar.gz")
+sha256sums=(SKIP)   # bauen.sh setzt die Summe aus SHA256SUMS.txt des Releases
+
+package() {
+    cd "$srcdir/VisualDeathMail"
+    install -d "$pkgdir/usr/lib/visual-death-mail"
+    cp -r vdmail "$pkgdir/usr/lib/visual-death-mail/"
+    find "$pkgdir" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/visual-death-mail" <<'SH'
+#!/bin/sh
+PYTHONPATH=/usr/lib/visual-death-mail exec /usr/bin/python3 -m vdmail "$@"
+SH
+    install -Dm644 vdmail/assets/vdmail.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/visual-death-mail.svg"
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/visual-death-mail.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Visual Death Mail
+GenericName=E-Mail
+Comment=Nativer Mail-Client: lokale Suche, KI-Tagesübersicht, kein Web
+Exec=visual-death-mail %U
+MimeType=x-scheme-handler/mailto;text/calendar;
+Icon=visual-death-mail
+Terminal=false
+Categories=Network;Email;
+StartupWMClass=visual-death-mail
+DESKTOP
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
