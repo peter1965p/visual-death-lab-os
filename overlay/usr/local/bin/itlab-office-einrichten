@@ -4,6 +4,10 @@ Blau, Gelb, Grün und Violett (Ausgangspunkt ist der dunkle Satz, denn Visual De
 
 Läuft als root nach jeder Installation oder Aktualisierung von LibreOffice (pacman-Hook) und nach jeder Aktualisierung des Systems.
 Schreibt images_visualdeath_svg.zip und images_visualdeath_dark_svg.zip neben die Originale.
+
+Zweitens die Marke: Startbild mit dem Pinguin, Logos, Info-Bild, Fenster- und Dateisymbole werden über die von LibreOffice gelegt
+(Quelle /usr/share/itlab/office/marke, erzeugt von tools/office_marke.py). Die Originale liegen vorher gesichert in
+/usr/share/itlab/office/original und kommen mit --zurueck wieder (oder mit „pacman -S libreoffice-fresh“).
 Rückgängig: sudo itlab-office-einrichten --zurueck   (der Benutzer stellt dann mit itlab-office-look --zurueck um)"""
 import colorsys
 import os
@@ -14,6 +18,12 @@ import zipfile
 from pathlib import Path
 
 KONFIG = Path(os.environ.get("ITLAB_LIBREOFFICE", "/usr/lib/libreoffice/share/config"))
+MARKE = Path(os.environ.get("ITLAB_MARKE", "/usr/share/itlab/office/marke"))
+ORIGINALE = Path(os.environ.get("ITLAB_ORIGINALE", "/usr/share/itlab/office/original"))
+WURZEL = Path(os.environ.get("ITLAB_WURZEL", "/"))
+SOFFICERC = "usr/lib/libreoffice/program/sofficerc"
+# Fortschrittsleiste des Startbilds in unseren Farben (Orange auf Dunkel)
+SOFFICERC_WERTE = {"ProgressBarColor": "255,154,46", "ProgressFrameColor": "47,51,64", "ProgressTextColor": "231,232,236"}
 STAND = "2"   # erhöhen, wenn sich die Farbzuordnung ändert: erzwingt den Neuaufbau
 # Visual Death OS ist dunkel: beide Namen (hell wie dunkel gewählt) bekommen die Farben des dunklen Colibre-Satzes.
 # LibreOffice liest Vektorbilder (_svg) und Pixelbilder (für feste Größen, z. B. im Menüband) aus je einer Datei; fehlt eine, greift es auf
@@ -131,15 +141,74 @@ def zurueck(konfig: Path = KONFIG) -> list[str]:
     return weg
 
 
+def _sichern(ziel: Path, rel: Path, originale: Path):
+    if ziel.is_file():
+        sicher = originale / rel
+        sicher.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ziel, sicher)
+
+
+def marke_legen(marke: Path = MARKE, wurzel: Path = WURZEL, originale: Path = ORIGINALE) -> list[str]:
+    """Die Dateien der Marke über die von LibreOffice legen; vorher das Original sichern (nach einem Paket-Update ist es das neue Original)."""
+    getan = []
+    if not marke.is_dir():
+        return getan
+    for quelle in sorted(p for p in marke.rglob("*") if p.is_file()):
+        rel = quelle.relative_to(marke)
+        ziel = wurzel / rel
+        if not ziel.parent.is_dir():   # LibreOffice (oder diese Größe) gibt es hier nicht
+            continue
+        neu = quelle.read_bytes()
+        if ziel.is_file() and ziel.read_bytes() == neu:
+            continue
+        _sichern(ziel, rel, originale)
+        ziel.write_bytes(neu)
+        getan.append(str(rel))
+    rc = wurzel / SOFFICERC
+    if rc.is_file():
+        text = rc.read_text(encoding="utf-8")
+        neu_text = text
+        for schluessel, wert in SOFFICERC_WERTE.items():
+            neu_text = re.sub(rf"(?m)^{schluessel}=.*$", f"{schluessel}={wert}", neu_text)
+        if neu_text != text:
+            _sichern(rc, Path(SOFFICERC), originale)
+            rc.write_text(neu_text, encoding="utf-8")
+            getan.append(SOFFICERC)
+    return getan
+
+
+def marke_zurueck(marke: Path = MARKE, wurzel: Path = WURZEL, originale: Path = ORIGINALE) -> list[str]:
+    weg = []
+    rels = [p.relative_to(marke) for p in sorted(marke.rglob("*")) if p.is_file()] if marke.is_dir() else []
+    for rel in [*rels, Path(SOFFICERC)]:
+        sicher = originale / rel
+        if sicher.is_file() and (wurzel / rel).parent.is_dir():
+            shutil.copyfile(sicher, wurzel / rel)
+            sicher.unlink()
+            weg.append(str(rel))
+    return weg
+
+
+def symbolcache(wurzel: Path = WURZEL):
+    if wurzel == Path("/") and shutil.which("gtk-update-icon-cache"):
+        os.system("gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1")
+
+
 def main():
     if os.geteuid() != 0 and "ITLAB_LIBREOFFICE" not in os.environ:
         os.execvp("sudo", ["sudo", sys.executable, *sys.argv])
     if not KONFIG.is_dir():
         return print("LibreOffice ist nicht installiert; nichts zu tun.")
     if "--zurueck" in sys.argv:
-        return print("Entfernt:", ", ".join(zurueck()) or "nichts")
+        weg, marke = zurueck(), marke_zurueck()
+        symbolcache()
+        return print("Entfernt:", ", ".join(weg) or "nichts", "| Marke zurück:", len(marke), "Dateien")
     gebaut = einrichten()
     print("Symbolsatz „Visual Death“ gebaut:" if gebaut else "Symbolsatz „Visual Death“ ist aktuell.", ", ".join(gebaut))
+    marke = marke_legen()
+    if marke:
+        symbolcache()
+    print(f"Marke: {len(marke)} Dateien gelegt." if marke else "Marke ist aktuell.")
 
 
 if __name__ == "__main__":

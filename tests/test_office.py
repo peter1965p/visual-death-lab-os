@@ -99,6 +99,7 @@ def test_profil_einstellungen_ersetzen_nur_eigene_eintraege():
     assert 'oor:name="FirstRun"' in neu                                  # Fremdes bleibt
     assert neu.count("<value>notebookbar.ui</value>") == 4                # Writer, Calc, Impress, Draw
     assert "<value>Visual Death</value>" in neu                           # Fenstertitel
+    assert neu.count('oor:name="HasMenubar"') == 4 and "Modes/Tabbed" in neu   # keine Menüzeile über dem Band
     for filter_ in ("MS Word 2007 XML", "Calc MS Excel 2007 XML", "Impress MS PowerPoint 2007 XML"):   # docx, xlsx, pptx
         assert f"<value>{filter_}</value>" in neu
     assert 'oor:name="WarnAlienFormat"' in neu and "<value>false</value>" in neu
@@ -170,3 +171,41 @@ def test_startmenue_heftet_die_office_programme_an_und_bleibt_bei_18():
     standard = text.split("<default>", 1)[1].split("</default>", 1)[0].split(",")
     assert len(standard) == 18                                   # drei volle Zeilen à sechs Kacheln
     assert {"applications:libreoffice-writer.desktop", "applications:libreoffice-calc.desktop", "applications:libreoffice-impress.desktop"} <= set(standard)
+
+
+def test_marke_wird_gelegt_gesichert_und_zurueckgenommen(tmp_path):
+    marke, wurzel, orig = tmp_path / "marke", tmp_path / "wurzel", tmp_path / "original"
+    (marke / "usr/lib/libreoffice/program").mkdir(parents=True)
+    (marke / "usr/lib/libreoffice/program/intro.png").write_bytes(b"UNSER")
+    (marke / "usr/share/icons/16x16/apps").mkdir(parents=True)
+    (marke / "usr/share/icons/16x16/apps/x.png").write_bytes(b"ICON")
+    (wurzel / "usr/lib/libreoffice/program").mkdir(parents=True)
+    (wurzel / "usr/lib/libreoffice/program/intro.png").write_bytes(b"ORIGINAL")
+    (wurzel / "usr/lib/libreoffice/program/sofficerc").write_text("[Bootstrap]\nProgressBarColor=0,0,0\nLogo=1\nProgressTextColor=0,0,0\n")
+    # Zielordner für das Symbol fehlt → wird übersprungen (LibreOffice-Größe nicht da)
+    getan = einrichten.marke_legen(marke, wurzel, orig)
+    assert "usr/lib/libreoffice/program/intro.png" in getan and "usr/share/icons/16x16/apps/x.png" not in getan
+    assert (wurzel / "usr/lib/libreoffice/program/intro.png").read_bytes() == b"UNSER"
+    assert (orig / "usr/lib/libreoffice/program/intro.png").read_bytes() == b"ORIGINAL"
+    rc = (wurzel / einrichten.SOFFICERC).read_text()
+    assert "ProgressBarColor=255,154,46" in rc and "Logo=1" in rc and "ProgressTextColor=231,232,236" in rc
+    assert einrichten.marke_legen(marke, wurzel, orig) == []        # zweiter Lauf: nichts zu tun
+    # Paket-Update bringt ein neues Original: es wird neu gesichert und wieder überlagert
+    (wurzel / "usr/lib/libreoffice/program/intro.png").write_bytes(b"NEUES ORIGINAL")
+    einrichten.marke_legen(marke, wurzel, orig)
+    assert (orig / "usr/lib/libreoffice/program/intro.png").read_bytes() == b"NEUES ORIGINAL"
+    weg = einrichten.marke_zurueck(marke, wurzel, orig)
+    assert (wurzel / "usr/lib/libreoffice/program/intro.png").read_bytes() == b"NEUES ORIGINAL"
+    assert "ProgressBarColor=0,0,0" in (wurzel / einrichten.SOFFICERC).read_text() and einrichten.SOFFICERC in weg
+
+
+def test_erzeugte_marke_liegt_bei():
+    marke = WURZEL / "overlay/usr/share/itlab/office/marke"
+    from PIL import Image
+    assert Image.open(marke / "usr/lib/libreoffice/program/intro.png").size == (644, 199)
+    assert Image.open(marke / "usr/lib/libreoffice/program/intro-highres.png").size == (1288, 398)
+    for n in ("logo.svg", "logo_inverted.svg", "logo-sc.svg", "logo-sc_inverted.svg", "about.svg"):
+        assert "data:image/png;base64," in (marke / "usr/lib/libreoffice/program/shell" / n).read_text()
+    for g in (16, 24, 32, 48, 64, 128, 256, 512):
+        for n in ("apps/libreoffice-writer", "mimetypes/libreoffice-text", "mimetypes/libreoffice-oasis-spreadsheet"):
+            assert (marke / f"usr/share/icons/hicolor/{g}x{g}/{n}.png").is_file()

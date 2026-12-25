@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itlab-office-v3")))
+MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itlab-office-v4")))
 PROFIL = Path(os.environ.get("ITLAB_OFFICE_PROFIL", str(Path.home() / ".config/libreoffice/4/user")))
 VORLAGEN = Path(os.environ.get("ITLAB_OFFICE_VORLAGEN", "/usr/share/itlab/office"))   # standard.ott / .ots / .otp mit Carlito (tools/office_vorlagen.py)
 VORLAGEN_NAMEN = ("standard.ott", "standard.ots", "standard.otp")
@@ -36,7 +36,10 @@ FORMATE = [("com.sun.star.text.TextDocument", "MS Word 2007 XML", "writer8"),
 def einstellungen(zurueck: bool = False) -> list[tuple[str, str, str]]:
     """(Pfad, Name, Wert) – Menüband in allen vier Modulen, Symbolsatz, keine Tipps."""
     band = "Default" if zurueck else "notebookbar.ui"   # LibreOffice speichert hier den Namen der Ribbon-Datei (Tabbed), nicht den Modusnamen
-    return [(MODUL + m, "Active", band) for m in ("Writer", "Calc", "Impress", "Draw")] + [
+    module = ("Writer", "Calc", "Impress", "Draw")
+    return [(MODUL + m, "Active", band) for m in module] + [
+        # keine zweite Menüzeile über dem Band (Alt zeigt sie vorübergehend wieder)
+        (f"{MODUL}{m}/Modes/Tabbed", "HasMenubar", "true" if zurueck else "false") for m in module] + [
         (MISC, "SymbolStyle", "auto" if zurueck else "visualdeath"),
         (MISC, "ShowTipOfTheDay", "true" if zurueck else "false"),
         (PRODUKT, "ooName", "LibreOffice" if zurueck else "Visual Death"),   # Fenstertitel: „… – Visual Death Writer“
