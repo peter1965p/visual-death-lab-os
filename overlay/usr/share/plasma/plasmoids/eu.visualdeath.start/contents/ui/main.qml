@@ -335,11 +335,17 @@ PlasmoidItem {
                                 text: "EMPFOHLEN"
                                 color: root.blau; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.5
                             }
-                            GridView {
-                                id: empfohlen
+                            Item {
+                                id: empfohlenRahmen
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
+                            GridView {
+                                id: empfohlen
+                                width: parent.width
+                                // nur ganze Zeilen anzeigen, nichts halb abschneiden
+                                height: Math.max(1, Math.floor(empfohlenRahmen.height / cellHeight)) * cellHeight
                                 clip: true
+                                boundsBehavior: Flickable.StopAtBounds
                                 cellWidth: Math.floor(width / 2)
                                 cellHeight: 52
                                 model: zuletzt
@@ -370,6 +376,7 @@ PlasmoidItem {
                                         onClicked: { zuletzt.trigger(index, "", null); dash.visible = false }
                                     }
                                 }
+                            }
                             }
                         }
 
