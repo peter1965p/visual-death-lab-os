@@ -34,6 +34,8 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("overlay/usr/share/itlab/farben.sh", "usr/share/itlab/farben.sh"),
     ("overlay/etc/pacman.d/hooks/visualdeath-name.hook", "etc/pacman.d/hooks/visualdeath-name.hook"),
     ("overlay/etc/pacman.d/hooks/visualdeath-kde.hook", "etc/pacman.d/hooks/visualdeath-kde.hook"),
+    ("overlay/etc/pacman.d/hooks/visualdeath-office.hook", "etc/pacman.d/hooks/visualdeath-office.hook"),
+    ("overlay/etc/xdg/autostart/itlab-office-look.desktop", "etc/xdg/autostart/itlab-office-look.desktop"),
     ("overlay/usr/share/applications", "usr/share/applications"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.service", "etc/systemd/system/itlab-aktualisieren.service"),
     ("overlay/etc/systemd/system/itlab-aktualisieren.timer", "etc/systemd/system/itlab-aktualisieren.timer"),
@@ -186,6 +188,7 @@ def main():
     if "--automatik" in sys.argv:  # vom Installer aufgerufen: nur den Zeitplan einrichten, kein Netz nötig
         if WURZEL == Path("/") and Path("/usr/local/bin/itlab-kde-umbenennen").exists():
             subprocess.run(["/usr/local/bin/itlab-kde-umbenennen"], capture_output=True)
+            subprocess.run(["/usr/local/bin/itlab-office-einrichten"], capture_output=True)
         return print("Automatische Updates eingeschaltet:", ", ".join(automatik_sicherstellen() + sofort_sicherstellen()) or "nichts zu tun")
     nur_pruefen = "--pruefen" in sys.argv
     if os.geteuid() != 0 and not nur_pruefen and WURZEL == Path("/"):
@@ -216,6 +219,7 @@ def main():
         if neu and WURZEL == Path("/"):
             subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
             subprocess.run(["/usr/local/bin/itlab-kde-umbenennen"], capture_output=True)  # KDE-Programme: Visual-Death-Namen und -Symbole
+            subprocess.run(["/usr/local/bin/itlab-office-einrichten"], capture_output=True)  # Office: Symbolsatz in Blau und Orange
             if any("usr/share/icons/" in str(n) for _, n in neu):  # neue Symbole (z. B. Tux) sofort sichtbar machen
                 subprocess.run(["gtk-update-icon-cache", "-q", "-t", "-f", "/usr/share/icons/hicolor"], capture_output=True)
             eingeschaltet = automatik_sicherstellen() + sofort_sicherstellen()

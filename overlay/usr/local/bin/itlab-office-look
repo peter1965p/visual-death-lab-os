@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Visual Death OS: LibreOffice sieht aus und bedient sich wie ein modernes Office – Menüband mit Reitern (Start, Einfügen, Layout …),
+Symbolsatz „Visual Death“ (Blau/Orange), Fenstertitel „Visual Death Writer“ usw., keine Tipp-des-Tages-Fenster.
+
+Schreibt die Einstellungen einmal je Benutzer in dessen LibreOffice-Profil (danach bleibt alles, was der Benutzer ändert, so). Läuft beim
+Anmelden; ist LibreOffice gerade offen, wartet es bis zum nächsten Mal (offene Programme überschreiben die Datei beim Beenden).
+Rückgängig: itlab-office-look --zurueck   (Standardleisten und der automatische Symbolsatz kommen wieder)"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itlab-office-v1")))
+PROFIL = Path(os.environ.get("ITLAB_OFFICE_PROFIL", str(Path.home() / ".config/libreoffice/4/user")))
+KOPF = ('<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/registry" '
+        'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n</oor:items>\n')
+MODUL = "/org.openoffice.Office.UI.ToolbarMode/Applications/"
+MISC = "/org.openoffice.Office.Common/Misc"
+PRODUKT = "/org.openoffice.Setup/Product"
+
+
+def einstellungen(zurueck: bool = False) -> list[tuple[str, str, str]]:
+    """(Pfad, Name, Wert) – Menüband in allen vier Modulen, Symbolsatz, keine Tipps."""
+    band = "Default" if zurueck else "notebookbar.ui"   # LibreOffice speichert hier den Namen der Ribbon-Datei (Tabbed), nicht den Modusnamen
+    return [(MODUL + m, "Active", band) for m in ("Writer", "Calc", "Impress", "Draw")] + [
+        (MISC, "SymbolStyle", "auto" if zurueck else "visualdeath"),
+        (MISC, "ShowTipOfTheDay", "true" if zurueck else "false"),
+        (PRODUKT, "ooName", "LibreOffice" if zurueck else "Visual Death"),   # Fenstertitel: „… – Visual Death Writer“
+    ]
+
+
+def eintrag(pfad: str, name: str, wert: str) -> str:
+    return f'<item oor:path="{pfad}"><prop oor:name="{name}" oor:op="fuse"><value>{wert}</value></prop></item>\n'
+
+
+def zusammenfuehren(text: str, liste: list[tuple[str, str, str]]) -> str:
+    """Setzt die Einträge in registrymodifications.xcu: gleiche Einträge werden ersetzt, alles andere bleibt unberührt."""
+    if "</oor:items>" not in text:
+        text = KOPF
+    for pfad, name, _ in liste:
+        text = re.sub(rf'<item oor:path="{re.escape(pfad)}"><prop oor:name="{re.escape(name)}"[^>]*>.*?</prop></item>\n?', "", text, flags=re.S)
+    return text.replace("</oor:items>", "".join(eintrag(*e) for e in liste) + "</oor:items>")
+
+
+def laeuft() -> bool:
+    return subprocess.run(["pgrep", "-x", "soffice.bin"], capture_output=True).returncode == 0
+
+
+def anwenden(zurueck: bool = False) -> None:
+    PROFIL.mkdir(parents=True, exist_ok=True)
+    datei = PROFIL / "registrymodifications.xcu"
+    text = datei.read_text(encoding="utf-8") if datei.is_file() else ""
+    datei.write_text(zusammenfuehren(text, einstellungen(zurueck)), encoding="utf-8")
+
+
+def main():
+    zurueck = "--zurueck" in sys.argv
+    if laeuft():
+        return print("LibreOffice ist offen; die Einstellungen kommen beim nächsten Anmelden.")
+    if not zurueck and MARKE.exists():
+        return
+    anwenden(zurueck)
+    if zurueck:
+        MARKE.unlink(missing_ok=True)
+        return print("Zurückgestellt: Standardleisten und automatischer Symbolsatz.")
+    MARKE.parent.mkdir(parents=True, exist_ok=True)
+    MARKE.write_text("1\n")
+    print("LibreOffice im Visual-Death-Look eingerichtet.")
+
+
+if __name__ == "__main__":
+    main()

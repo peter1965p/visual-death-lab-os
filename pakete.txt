@@ -10,3 +10,7 @@ libsecret
 
 [wenn libvirt]
 virt-viewer
+
+[wenn libreoffice-fresh]
+ttf-carlito
+ttf-caladea

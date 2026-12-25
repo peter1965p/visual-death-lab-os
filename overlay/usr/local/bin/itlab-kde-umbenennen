@@ -37,6 +37,15 @@ TABELLE = {
     "systemsettings.desktop": ("Visual Death Erweiterte Einstellungen", "einstellungen"),
     "kdesystemsettings.desktop": VERSTECKT,
     "org.kde.kmenuedit.desktop": VERSTECKT,
+    # Visual Death Office (LibreOffice-Kern, eigener Name, eigene Symbole, Menüband – siehe itlab-office-look)
+    "libreoffice-startcenter.desktop": ("Visual Death Office", "office"),
+    "libreoffice-writer.desktop": ("Visual Death Writer", "writer"),
+    "libreoffice-calc.desktop": ("Visual Death Calc", "calc"),
+    "libreoffice-impress.desktop": ("Visual Death Impress", "impress"),
+    "libreoffice-draw.desktop": ("Visual Death Draw", "draw"),
+    "libreoffice-math.desktop": ("Visual Death Math", "math"),
+    "libreoffice-base.desktop": ("Visual Death Base", "base"),
+    "libreoffice-xsltfilter.desktop": VERSTECKT,
 }
 
 

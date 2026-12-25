@@ -17,6 +17,9 @@ BEREICHE = {
 
 # Was die Visual-Death-Programme brauchen; kommt ins installierte System, nicht ins Live-System
 PROGRAMMPAKETE = "pyside6 python-pyqt6 python-httpx python-keyring python-psycopg python-qrcode python-numpy python-cryptography".split()
+# Visual Death Office: LibreOffice als Kern (Menüband, Symbole und Namen stellen itlab-office-einrichten und itlab-office-look um), deutsch mit Rechtschreibung;
+# Carlito/Caladea ersetzen Calibri/Cambria Maß für Maß, damit Word-Dokumente gleich umbrechen
+OFFICEPAKETE = "libreoffice-fresh libreoffice-fresh-de hunspell-de ttf-carlito ttf-caladea".split()
 
 # Alle Visual-Death-Programme sind immer dabei (SysUpdate steckt schon in der ISO): Kürzel → Name, Repo, Ordner in ~/Programme
 FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "VisualDeathDBStudio"),
@@ -30,7 +33,7 @@ FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "Visua
 
 
 def pakete(bereiche) -> list[str]:
-    liste = list(GRUND) + PROGRAMMPAKETE
+    liste = list(GRUND) + PROGRAMMPAKETE + OFFICEPAKETE
     if Path("/etc/ssh/vdlab-keys").exists():  # Build mit Fernzugriff: SSH gehört dann auch ins installierte System
         liste.append("openssh")
     for b in bereiche:

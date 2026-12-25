@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = libreoffice-fresh
+
+[Action]
+Description = Visual Death OS: LibreOffice-Symbolsatz in Blau und Orange bauen
+When = PostTransaction
+Exec = /usr/local/bin/itlab-office-einrichten

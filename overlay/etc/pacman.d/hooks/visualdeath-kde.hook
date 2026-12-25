@@ -21,6 +21,7 @@ Target = kdeconnect
 Target = plasma-emojier
 Target = systemsettings
 Target = kmenuedit
+Target = libreoffice-fresh
 
 [Action]
 Description = Visual Death OS: KDE-Programme mit eigenen Namen und Symbolen versehen

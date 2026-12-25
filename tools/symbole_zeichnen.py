@@ -9,7 +9,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter, QPainterPath, QPen  # noqa: E402
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QLinearGradient, QPainter, QPainterPath, QPen  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -22,6 +22,8 @@ ZEICHEN = {
     "systeminfo": ["help-about-symbolic", "configure-symbolic"], "monitor": ["office-chart-bar-symbolic"], "partitionen": ["drive-harddisk-symbolic"],
     "handy": ["phone-symbolic"], "emoji": ["preferences-desktop-emoticons-symbolic"], "einstellungen": ["configure-symbolic"], "passwoerter": ["lock-symbolic"],
 }
+# Office: ein Buchstabe statt eines Breeze-Zeichens (Writer, Calc, Impress, Draw, Math, Base, das Ganze)
+BUCHSTABEN = {"writer": "W", "calc": "C", "impress": "I", "draw": "D", "math": "M", "base": "B", "office": "O"}
 
 
 def zeichen_datei(namen):
@@ -56,7 +58,16 @@ def zeichnen(kennung: str, g: int) -> QImage:
     glyph = QImage(z, z, QImage.Format_ARGB32)
     glyph.fill(Qt.transparent)
     gp = QPainter(glyph)
-    QSvgRenderer(str(zeichen_datei(ZEICHEN[kennung]))).render(gp, QRectF(0, 0, z, z))
+    if kennung in BUCHSTABEN:
+        f = QFont()
+        f.setFamily("Noto Sans")
+        f.setBold(True)
+        f.setPixelSize(int(z * 0.98))
+        gp.setFont(f)
+        gp.setPen(QColor("white"))
+        gp.drawText(QRectF(0, -z * 0.03, z, z), Qt.AlignCenter, BUCHSTABEN[kennung])
+    else:
+        QSvgRenderer(str(zeichen_datei(ZEICHEN[kennung]))).render(gp, QRectF(0, 0, z, z))
     gp.setCompositionMode(QPainter.CompositionMode_SourceIn)
     fg = QLinearGradient(0, 0, z, z)
     fg.setColorAt(0, QColor("#5aa0e6"))
@@ -70,12 +81,12 @@ def zeichnen(kennung: str, g: int) -> QImage:
 
 def main():
     QGuiApplication(sys.argv)
-    for kennung in ZEICHEN:
+    for kennung in [*ZEICHEN, *BUCHSTABEN]:
         for g in (48, 64, 128, 256):
             ziel = WURZEL / f"overlay/usr/share/icons/hicolor/{g}x{g}/apps/visualdeath-{kennung}.png"
             ziel.parent.mkdir(parents=True, exist_ok=True)
             zeichnen(kennung, g).save(str(ziel))
-    print(len(ZEICHEN), "Symbole geschrieben")
+    print(len(ZEICHEN) + len(BUCHSTABEN), "Symbole geschrieben")
 
 
 if __name__ == "__main__":

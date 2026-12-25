@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Visual Death OS: baut aus den Symbolsätzen von LibreOffice (Colibre hell und dunkel) den Satz „Visual Death“ – Blau und Orange statt
+Blau, Gelb, Grün und Violett (Ausgangspunkt ist der dunkle Satz, denn Visual Death OS ist dunkel). Rot bleibt Rot (Warnen, Löschen), Grautöne bleiben. Der Originalsatz wird nie verändert.
+
+Läuft als root nach jeder Installation oder Aktualisierung von LibreOffice (pacman-Hook) und nach jeder Aktualisierung des Systems.
+Schreibt images_visualdeath_svg.zip und images_visualdeath_dark_svg.zip neben die Originale.
+Rückgängig: sudo itlab-office-einrichten --zurueck   (der Benutzer stellt dann mit itlab-office-look --zurueck um)"""
+import colorsys
+import os
+import re
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+KONFIG = Path(os.environ.get("ITLAB_LIBREOFFICE", "/usr/lib/libreoffice/share/config"))
+STAND = "2"   # erhöhen, wenn sich die Farbzuordnung ändert: erzwingt den Neuaufbau
+# Visual Death OS ist dunkel: beide Namen (hell wie dunkel gewählt) bekommen die Farben des dunklen Colibre-Satzes.
+# LibreOffice liest Vektorbilder (_svg) und Pixelbilder (für feste Größen, z. B. im Menüband) aus je einer Datei; fehlt eine, greift es auf
+# den hellen Colibre-Satz zurück und die Zeichen werden auf dunklem Grund unsichtbar. Darum werden beide Arten gebaut.
+SAETZE = [("images_colibre_dark_svg.zip", ["images_visualdeath_svg.zip", "images_visualdeath_dark_svg.zip"]),
+          ("images_colibre_dark.zip", ["images_visualdeath.zip", "images_visualdeath_dark.zip"])]
+HEX = re.compile(r"#([0-9a-fA-F]{6})\b")
+BLAU, ORANGE = 217 / 360, 28 / 360
+
+
+def farbe(hexwert: str) -> str:
+    """Eine Farbe (ohne #) in den Visual-Death-Ton: Blau/Grün/Türkis → Blau, Violett/Gelb/Orange → Orange; Rot und Grau bleiben."""
+    r, g, b = (int(hexwert[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    if s < 0.12:
+        return hexwert.lower()
+    grad = h * 360
+    if 70 <= grad < 270:
+        neu = BLAU
+    elif 15 <= grad < 70 or 270 <= grad < 340:
+        neu = ORANGE
+    else:
+        return hexwert.lower()
+    r, g, b = colorsys.hls_to_rgb(neu, l, s)
+    return "%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
+
+def pixel_farbe(px: int) -> int:
+    """Ein ARGB-Pixel (Qt, nicht vormultipliziert) in den Visual-Death-Ton; Durchsichtigkeit bleibt."""
+    neu = farbe("%02x%02x%02x" % ((px >> 16) & 255, (px >> 8) & 255, px & 255))
+    return (px & 0xFF000000) | int(neu, 16)
+
+
+def png_umfaerben(daten: bytes) -> bytes:
+    from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+    from PyQt6.QtGui import QImage
+    bild = QImage.fromData(daten).convertToFormat(QImage.Format.Format_ARGB32)
+    zeiger = bild.bits()
+    zeiger.setsize(bild.sizeInBytes())
+    punkte = memoryview(zeiger).cast("I")
+    gemerkt: dict[int, int] = {}
+    for i, px in enumerate(punkte):
+        if px >> 24:   # ganz durchsichtige Punkte bleiben
+            neu = gemerkt.get(px)
+            if neu is None:
+                neu = gemerkt[px] = pixel_farbe(px)
+            punkte[i] = neu
+    ziel = QByteArray()   # muss neben dem Puffer am Leben bleiben
+    puffer = QBuffer(ziel)
+    puffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    bild.save(puffer, "PNG")
+    puffer.close()
+    return bytes(ziel)
+
+
+def umfaerben(svg: str) -> str:
+    return HEX.sub(lambda m: "#" + farbe(m.group(1)), svg)
+
+
+def kennung(quelle: Path) -> bytes:
+    return f"visualdeath-{STAND}-{int(quelle.stat().st_mtime)}".encode()
+
+
+def satz_bauen(quelle: Path, ziel: Path) -> int:
+    """Schreibt den umgefärbten Symbolsatz (SVG und PNG); gibt die Zahl der umgefärbten Bilder zurück."""
+    n = 0
+    tmp = ziel.with_suffix(".zip.neu")
+    with zipfile.ZipFile(quelle) as z_in, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z_out:
+        for info in z_in.infolist():
+            daten = z_in.read(info.filename)
+            if info.filename.endswith(".svg"):
+                daten = umfaerben(daten.decode("utf-8")).encode("utf-8")
+                n += 1
+            elif info.filename.endswith(".png"):
+                daten = png_umfaerben(daten)
+                n += 1
+            z_out.writestr(info.filename, daten)
+        z_out.comment = kennung(quelle)
+    tmp.replace(ziel)
+    return n
+
+
+def einrichten(konfig: Path = KONFIG) -> list[str]:
+    gebaut = []
+    for von, ziele in SAETZE:
+        quelle = konfig / von
+        if not quelle.is_file():
+            continue
+        erster = None
+        for nach in ziele:
+            ziel = konfig / nach
+            if ziel.is_file():
+                try:
+                    with zipfile.ZipFile(ziel) as z:
+                        if z.comment == kennung(quelle):
+                            continue   # schon aktuell
+                except zipfile.BadZipFile:
+                    pass
+            if erster is None:
+                satz_bauen(quelle, ziel)   # nur einmal rechnen, die anderen Namen sind Kopien
+                erster = ziel
+            else:
+                shutil.copyfile(erster, ziel)
+            gebaut.append(nach)
+    return gebaut
+
+
+def zurueck(konfig: Path = KONFIG) -> list[str]:
+    weg = []
+    for _, ziele in SAETZE:
+        for nach in ziele:
+            if (konfig / nach).is_file():
+                (konfig / nach).unlink()
+                weg.append(nach)
+    return weg
+
+
+def main():
+    if os.geteuid() != 0 and "ITLAB_LIBREOFFICE" not in os.environ:
+        os.execvp("sudo", ["sudo", sys.executable, *sys.argv])
+    if not KONFIG.is_dir():
+        return print("LibreOffice ist nicht installiert; nichts zu tun.")
+    if "--zurueck" in sys.argv:
+        return print("Entfernt:", ", ".join(zurueck()) or "nichts")
+    gebaut = einrichten()
+    print("Symbolsatz „Visual Death“ gebaut:" if gebaut else "Symbolsatz „Visual Death“ ist aktuell.", ", ".join(gebaut))
+
+
+if __name__ == "__main__":
+    main()

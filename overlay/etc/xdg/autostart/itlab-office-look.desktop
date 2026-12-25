@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death Office einrichten
+Exec=/usr/local/bin/itlab-office-look
+OnlyShowIn=KDE;
+NoDisplay=true
