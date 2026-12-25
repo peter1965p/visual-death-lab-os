@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Visual Death OS: LibreOffice sieht aus und bedient sich wie ein modernes Office – Menüband mit Reitern (Start, Einfügen, Layout …),
-Symbolsatz „Visual Death“ (Blau/Orange), Fenstertitel „Visual Death Writer“ usw., keine Tipp-des-Tages-Fenster.
+Symbolsatz „Visual Death“ (Blau/Orange), Fenstertitel „Visual Death Writer“ usw., keine Tipp-des-Tages-Fenster, Speichern
+standardmäßig als .docx, .xlsx und .pptx (ohne Rückfrage).
 
 Schreibt die Einstellungen einmal je Benutzer in dessen LibreOffice-Profil (danach bleibt alles, was der Benutzer ändert, so). Läuft beim
 Anmelden; ist LibreOffice gerade offen, wartet es bis zum nächsten Mal (offene Programme überschreiben die Datei beim Beenden).
@@ -11,13 +12,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itlab-office-v1")))
+MARKE = Path(os.environ.get("ITLAB_OFFICE_MARKE", str(Path.home() / ".config/itlab-office-v2")))
 PROFIL = Path(os.environ.get("ITLAB_OFFICE_PROFIL", str(Path.home() / ".config/libreoffice/4/user")))
 KOPF = ('<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/registry" '
         'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n</oor:items>\n')
 MODUL = "/org.openoffice.Office.UI.ToolbarMode/Applications/"
 MISC = "/org.openoffice.Office.Common/Misc"
 PRODUKT = "/org.openoffice.Setup/Product"
+FABRIKEN = "/org.openoffice.Setup/Office/Factories/"
+SPEICHERN = "/org.openoffice.Office.Common/Save/Document"
+# Standardformat beim Speichern: Microsoft-Formate (docx, xlsx, pptx); „zurück“ = die eigenen Formate von LibreOffice
+FORMATE = [("com.sun.star.text.TextDocument", "MS Word 2007 XML", "writer8"),
+           ("com.sun.star.sheet.SpreadsheetDocument", "Calc MS Excel 2007 XML", "calc8"),
+           ("com.sun.star.presentation.PresentationDocument", "Impress MS PowerPoint 2007 XML", "impress8")]
 
 
 def einstellungen(zurueck: bool = False) -> list[tuple[str, str, str]]:
@@ -27,7 +34,8 @@ def einstellungen(zurueck: bool = False) -> list[tuple[str, str, str]]:
         (MISC, "SymbolStyle", "auto" if zurueck else "visualdeath"),
         (MISC, "ShowTipOfTheDay", "true" if zurueck else "false"),
         (PRODUKT, "ooName", "LibreOffice" if zurueck else "Visual Death"),   # Fenstertitel: „… – Visual Death Writer“
-    ]
+        (SPEICHERN, "WarnAlienFormat", "true" if zurueck else "false"),   # keine Rückfrage „Format beibehalten?“ bei docx/xlsx/pptx
+    ] + [(FABRIKEN + f, "ooSetupFactoryDefaultFilter", alt if zurueck else neu) for f, neu, alt in FORMATE]
 
 
 def eintrag(pfad: str, name: str, wert: str) -> str:

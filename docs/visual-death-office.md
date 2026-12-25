@@ -11,7 +11,7 @@ Keine Microsoft-Namen, -Marken oder -Symbole.
 | `itlab-office-look` (Benutzer) | `overlay/usr/local/bin` | schreibt einmal je Benutzer ins LibreOffice-Profil: Menüband (`Active = notebookbar.ui`) in Writer, Calc, Impress, Draw; Symbolsatz `visualdeath`; Produktname „Visual Death“ (Fenstertitel „… – Visual Death Writer“); keine Tipp-des-Tages-Fenster |
 | Starter | `itlab-kde-umbenennen` (`TABELLE`) | Visual Death Office / Writer / Calc / Impress / Draw / Math / Base mit Symbolen `visualdeath-office|writer|calc|impress|draw|math|base` (Kachel mit Buchstabe, `tools/symbole_zeichnen.py`) |
 | Hooks | `visualdeath-office.hook`, `visualdeath-kde.hook` | nach jedem Install/Upgrade von `libreoffice-fresh` Symbolsatz und Namen neu |
-| Autostart | `itlab-office-look.desktop` | Einstellungen beim Anmelden (nur wenn LibreOffice zu ist, Marker `~/.config/itlab-office-v1`) |
+| Autostart | `itlab-office-look.desktop` | Einstellungen beim Anmelden (nur wenn LibreOffice zu ist, Marker `~/.config/itlab-office-v2`) |
 | Pakete | `installer/itlab/katalog.py` (`OFFICEPAKETE`), `pakete.txt` | `libreoffice-fresh libreoffice-fresh-de hunspell-de ttf-carlito ttf-caladea` im installierten System (Carlito/Caladea = Calibri/Cambria-Ersatz, Word-Dokumente brechen gleich um) |
 
 ## Lehren

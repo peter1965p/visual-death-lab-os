@@ -99,6 +99,9 @@ def test_profil_einstellungen_ersetzen_nur_eigene_eintraege():
     assert 'oor:name="FirstRun"' in neu                                  # Fremdes bleibt
     assert neu.count("<value>notebookbar.ui</value>") == 4                # Writer, Calc, Impress, Draw
     assert "<value>Visual Death</value>" in neu                           # Fenstertitel
+    for filter_ in ("MS Word 2007 XML", "Calc MS Excel 2007 XML", "Impress MS PowerPoint 2007 XML"):   # docx, xlsx, pptx
+        assert f"<value>{filter_}</value>" in neu
+    assert 'oor:name="WarnAlienFormat"' in neu and "<value>false</value>" in neu
     assert look.zusammenfuehren(neu, look.einstellungen()) == neu          # zweimal ist wie einmal
     leer = look.zusammenfuehren("", look.einstellungen())
     assert leer.startswith("<?xml") and leer.rstrip().endswith("</oor:items>")
@@ -108,6 +111,8 @@ def test_rueckweg_stellt_standard_wieder_her():
     neu = look.zusammenfuehren(look.zusammenfuehren("", look.einstellungen()), look.einstellungen(zurueck=True))
     assert "notebookbar.ui" not in neu and "visualdeath" not in neu
     assert "<value>auto</value>" in neu and "<value>LibreOffice</value>" in neu
+    assert "<value>writer8</value>" in neu and "<value>calc8</value>" in neu and "<value>impress8</value>" in neu
+    assert "MS Word 2007 XML" not in neu
 
 
 def test_office_programme_haben_namen_und_symbole():
