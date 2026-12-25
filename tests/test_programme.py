@@ -48,7 +48,7 @@ def test_katalog_und_skript_passen_zusammen():
     import sys
     sys.path.insert(0, str(LAUF.parents[4] / "installer"))
     from itlab import katalog
-    assert set(pe.PROGRAMME) == set(katalog.FEST) - {"dbstudio", "vds"}
+    assert set(pe.PROGRAMME) == set(katalog.FEST) - {"dbstudio", "vds", "fm"}
     for k, (name, repo, ordner, _, _) in pe.PROGRAMME.items():
         assert (name, ordner) == (katalog.FEST[k][0], katalog.FEST[k][2]) and repo == katalog.FEST[k][1]
 

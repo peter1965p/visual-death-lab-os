@@ -97,8 +97,16 @@ def test_dienste_und_gruppen():
 
 
 def test_alle_visual_death_programme_sind_immer_dabei():
-    alle = ["dbstudio", "vds", "art", "route", "mail", "beatstudio", "security", "haushalt"]
+    alle = ["dbstudio", "vds", "art", "route", "mail", "beatstudio", "security", "haushalt", "fm"]
     assert list(katalog.FEST) == alle
     e = motor.pruefen({**GUT, "programme": ["x"], "bereiche": ["gaming"]})
     assert e["programme"] == alle and e["bereiche"] == ["heimlab"]
     assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio" and motor.programm_ordner("art") == "visual-death-art"
+
+
+def test_fm_kommt_wie_studio_per_git_und_wird_standard_dateimanager():
+    import inspect
+    quelltext = inspect.getsource(motor.eigene_programme)
+    assert 'kuerzel in ("vds", "fm")' in quelltext
+    assert '"xdg-mime", "default", "fm.desktop", "inode/directory"' in quelltext
+    assert katalog.FEST["fm"] == ("Visual Death Dateien", "peter1965p/fm", "fm")

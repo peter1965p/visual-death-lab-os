@@ -29,7 +29,8 @@ FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "Visua
         "mail": ("Visual Death Mail", "peter1965p/visual-death-mail", "visual-death-mail"),
         "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio"),
         "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security"),
-        "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt")}
+        "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt"),
+        "fm": ("Visual Death Dateien", "peter1965p/fm", "fm")}   # Standard-Dateimanager (ersetzt Dolphin als Standard)
 
 
 def pakete(bereiche) -> list[str]:
