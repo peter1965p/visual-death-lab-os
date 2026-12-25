@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Death Term als Standardterminal
+Exec=/usr/local/bin/itlab-terminal-standard
+OnlyShowIn=KDE;
+NoDisplay=true

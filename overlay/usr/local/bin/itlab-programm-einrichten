@@ -69,7 +69,7 @@ def menueeintrag(kuerzel: str, ort: Path, heim: Path) -> Path:
     ziel.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=env PYTHONPATH={ort} {python} -m {modul}{' %U' if chat or term else ''}\n"
                     f"Path={ort}\nIcon={symbol(ort, modul)}\nCategories={kategorie}\nStartupWMClass={ordner}\n"
                     + ("MimeType=x-scheme-handler/whatsapp;\n" if chat else "")
-                    + ("GenericName=Terminal\nKeywords=terminal;konsole;shell;ssh;bash;\n" if term else ""))
+                    + ("GenericName=Terminal\nKeywords=terminal;konsole;shell;ssh;bash;\nX-KDE-Shortcuts=Ctrl+Alt+T\n" if term else ""))
     return ziel
 
 

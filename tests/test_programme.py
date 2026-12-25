@@ -103,4 +103,40 @@ def test_term_erscheint_als_terminal_im_menue(tmp_path):
     (ort / "vdterm").mkdir(parents=True)
     t = pe.menueeintrag("term", ort, tmp_path / "heim").read_text()
     assert "-m vdterm %U" in t and "TerminalEmulator" in t and "StartupWMClass=visual-death-term" in t
-    assert "whatsapp" not in t
+    assert "whatsapp" not in t and "X-KDE-Shortcuts=Ctrl+Alt+T" in t
+
+
+def test_terminal_standard_setzt_und_stellt_zurueck(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("kwriteconfig6") and not shutil.which("kwriteconfig5"):
+        import pytest
+        pytest.skip("kwriteconfig fehlt")
+    heim = tmp_path / "heim"
+    (heim / "Programme/visual-death-term/vdterm").mkdir(parents=True)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(heim), "XDG_CONFIG_HOME": str(heim / ".config")}
+    skript = Path(__file__).resolve().parent.parent / "overlay/usr/local/bin/itlab-terminal-standard"
+    subprocess.run(["sh", str(skript)], env=env, check=True)
+    g = (heim / ".config/kdeglobals").read_text()
+    assert "TerminalApplication=visual-death-term" in g and "TerminalService=visual-death-term.desktop" in g
+    assert (heim / ".config/xdg-terminals.list").read_text().strip() == "visual-death-term.desktop"
+    k = (heim / ".config/kglobalshortcutsrc").read_text()
+    assert "_launch=none,Ctrl+Alt+T,Konsole" in k and "_launch=Ctrl+Alt+T,Ctrl+Alt+T,Visual Death Term" in k
+    subprocess.run(["sh", str(skript), "--zurueck"], env=env, check=True)
+    assert "TerminalApplication" not in (heim / ".config/kdeglobals").read_text()
+    assert not (heim / ".config/xdg-terminals.list").exists()
+    assert "_launch=Ctrl+Alt+T,Ctrl+Alt+T,Konsole" in (heim / ".config/kglobalshortcutsrc").read_text()
+
+
+def test_terminal_standard_tut_nichts_ohne_installiertes_term(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("kwriteconfig6") and not shutil.which("kwriteconfig5"):
+        import pytest
+        pytest.skip("kwriteconfig fehlt")
+    heim = tmp_path / "heim"
+    heim.mkdir()
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(heim), "XDG_CONFIG_HOME": str(heim / ".config")}
+    skript = Path(__file__).resolve().parent.parent / "overlay/usr/local/bin/itlab-terminal-standard"
+    subprocess.run(["sh", str(skript)], env=env, check=True)
+    assert not (heim / ".config/kdeglobals").exists()

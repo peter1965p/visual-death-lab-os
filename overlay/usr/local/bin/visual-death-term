@@ -1,0 +1,7 @@
+#!/bin/sh
+# Startet Visual Death Term (liegt unter ~/Programme/visual-death-term). Fehlt es noch, hilft Konsole aus.
+D="$HOME/Programme/visual-death-term"
+if [ -x "$D/venv/bin/python" ] && [ -d "$D/vdterm" ]; then
+    PYTHONPATH="$D" exec "$D/venv/bin/python" -m vdterm "$@"
+fi
+exec konsole "$@"

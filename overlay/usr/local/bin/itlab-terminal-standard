@@ -1,0 +1,26 @@
+#!/bin/sh
+# Macht Visual Death Term zum Standardterminal des Benutzers (Terminal hier öffnen, Strg+Alt+T, xdg-terminal-exec).
+# Einmal eingerichtet (Marke); --zurueck stellt Konsole wieder her. Strg+Alt+T wechselt erst bei der nächsten Anmeldung (kglobalaccel läuft im Fenstermanager).
+MARKE="${XDG_CONFIG_HOME:-$HOME/.config}/itlab-terminal-standard-v1"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+KW=$(command -v kwriteconfig6 || command -v kwriteconfig5)
+[ -n "$KW" ] || exit 0
+if [ "$1" = "--zurueck" ]; then
+    "$KW" --file kdeglobals --group General --key TerminalApplication --delete
+    "$KW" --file kdeglobals --group General --key TerminalService --delete
+    rm -f "$CFG/xdg-terminals.list" "$MARKE"
+    "$KW" --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch "Ctrl+Alt+T,Ctrl+Alt+T,Konsole"
+    "$KW" --file kglobalshortcutsrc --group services --group visual-death-term.desktop --key _launch --delete
+    exit 0
+fi
+[ -e "$MARKE" ] && exit 0
+# das Programm muss installiert sein, sonst bleibt alles beim Alten
+[ -d "$HOME/Programme/visual-death-term/vdterm" ] || exit 0
+"$KW" --file kdeglobals --group General --key TerminalApplication visual-death-term
+"$KW" --file kdeglobals --group General --key TerminalService visual-death-term.desktop
+printf 'visual-death-term.desktop\n' > "$CFG/xdg-terminals.list"
+# Strg+Alt+T gehört jetzt dem Term (Konsole behält das Kürzel nicht, sonst gewinnt die zuerst geladene)
+"$KW" --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch "none,Ctrl+Alt+T,Konsole"
+"$KW" --file kglobalshortcutsrc --group services --group visual-death-term.desktop --key _launch "Ctrl+Alt+T,Ctrl+Alt+T,Visual Death Term"
+mkdir -p "$(dirname "$MARKE")" && touch "$MARKE"
+exit 0

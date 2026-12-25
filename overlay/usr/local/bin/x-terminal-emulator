@@ -1,0 +1,3 @@
+#!/bin/sh
+# „Ein Terminal“ für Programme, die x-terminal-emulator rufen (Debian-Brauch, unter Arch nicht vorhanden)
+exec /usr/local/bin/visual-death-term "$@"
