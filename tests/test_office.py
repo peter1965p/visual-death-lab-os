@@ -209,3 +209,25 @@ def test_erzeugte_marke_liegt_bei():
     for g in (16, 24, 32, 48, 64, 128, 256, 512):
         for n in ("apps/libreoffice-writer", "mimetypes/libreoffice-text", "mimetypes/libreoffice-oasis-spreadsheet"):
             assert (marke / f"usr/share/icons/hicolor/{g}x{g}/{n}.png").is_file()
+
+
+start = laden("itlab-office-start")
+
+
+def test_starter_startet_libreoffice_ohne_eigenes_startbild_und_leitet_argumente_durch():
+    assert start.befehl(["--writer", "a b.docx"])[1:] == ["--nologo", "--writer", "a b.docx"]
+    assert start.MINDESTENS >= 5 and 0 < start.VORLAUF < start.MINDESTENS     # Startbild mindestens fünf Sekunden, LibreOffice erst kurz vor Schluss
+
+
+def test_menueeintraege_zeigen_auf_den_starter_auch_in_den_aktionen():
+    original = ("[Desktop Entry]\nName=LibreOffice Writer\nExec=libreoffice --writer %U\nIcon=libreoffice-writer\n"
+                "[Desktop Action NewDocument]\nName=Neu\nExec=libreoffice --writer\nIcon=document-new\n")
+    neu = kde.umschreiben(original, "Visual Death Writer", "writer")
+    assert neu.count("Exec=/usr/local/bin/itlab-office-start --writer") == 2
+    assert "Exec=libreoffice" not in neu and "Name=Visual Death Writer" in neu
+    assert "Exec=firefox %u" in kde.umschreiben("[Desktop Entry]\nName=X\nExec=firefox %u\n", "Y", "writer")   # andere Programme bleiben
+
+
+def test_starter_ist_ausfuehrbar_und_kommt_ueber_den_updater():
+    import os
+    assert os.access(WURZEL / "overlay/usr/local/bin/itlab-office-start", os.X_OK)

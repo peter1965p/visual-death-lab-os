@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Visual Death Office: Starter mit Startbild, das fünf Sekunden steht.
+
+LibreOffice zeigt sein eigenes Startbild nur, bis es fertig geladen ist (auf schnellen Rechnern kaum eine Sekunde). Dieser Starter zeigt
+das Visual-Death-Startbild (Pinguin) mit Fortschrittsleiste mindestens MINDESTENS Sekunden und startet LibreOffice kurz vor Schluss mit --nologo (sonst läge sein Fenster über dem Startbild).
+Läuft LibreOffice schon, öffnet sich nur das neue Dokument – ohne Startbild.
+
+Aufruf wie `libreoffice`: itlab-office-start --writer datei.docx   (die Starter im Menü zeigen hierher, siehe itlab-kde-umbenennen)
+Ohne Anzeige oder ohne PyQt6 startet er LibreOffice einfach ohne Startbild."""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+MINDESTENS = float(os.environ.get("ITLAB_OFFICE_STARTBILD", "5"))   # Sekunden, so lange steht das Startbild
+# LibreOffice öffnet sein Fenster meist maximiert und legt es über das Startbild (unter Wayland kann sich ein Fenster nicht darüberlegen).
+# Darum startet es erst VORLAUF Sekunden vor dem Ende des Startbilds; auf einem kalten Start (länger als VORLAUF) kommt das Fenster eben früher.
+VORLAUF = float(os.environ.get("ITLAB_OFFICE_VORLAUF", "1.6"))
+BILD = Path("/usr/lib/libreoffice/program/intro-highres.png")
+BILD_KLEIN = Path("/usr/lib/libreoffice/program/intro.png")
+LIBREOFFICE = shutil.which("libreoffice") or "/usr/bin/libreoffice"
+
+
+def laeuft() -> bool:
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "soffice.bin"], capture_output=True).returncode == 0
+
+
+def befehl(argumente: list[str]) -> list[str]:
+    """LibreOffice ohne eigenes Startbild (das zeigen wir)."""
+    return [LIBREOFFICE, "--nologo", *argumente]
+
+
+def starten(argumente: list[str]) -> subprocess.Popen:
+    return subprocess.Popen(befehl(argumente), start_new_session=True, stdin=subprocess.DEVNULL)
+
+
+def mit_startbild(argumente: list[str]) -> int:
+    if os.environ.get("DISPLAY") and "QT_QPA_PLATFORM" not in os.environ:
+        os.environ["QT_QPA_PLATFORM"] = "xcb"   # unter reinem Wayland bliebe das Startbild hinter dem Office-Fenster
+    from PyQt6.QtCore import QRectF, Qt, QTimer
+    from PyQt6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPixmap
+    from PyQt6.QtWidgets import QApplication, QWidget
+
+    app = QApplication(sys.argv[:1])   # vor jedem QPixmap
+    bild = QPixmap(str(BILD if BILD.is_file() else BILD_KLEIN))
+    if bild.isNull():
+        starten(argumente)
+        return 0
+
+    class Startbild(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.SplashScreen)
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            self.setFixedSize(644, 199)
+            self.anteil = 0.0
+            ziel = QApplication.primaryScreen().availableGeometry()
+            self.move(ziel.center() - self.rect().center())
+
+        def paintEvent(self, _):
+            p = QPainter(self)
+            p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform | QPainter.RenderHint.TextAntialiasing)
+            p.drawPixmap(QRectF(self.rect()), bild, QRectF(bild.rect()))
+            # Fortschrittsleiste an der Stelle, die auch LibreOffice benutzt (sofficerc: Lage 30,145, Größe 385×8)
+            p.setPen(QColor(47, 51, 64))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(30, 145, 385, 8), 4, 4)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 154, 46))
+            p.drawRoundedRect(QRectF(30, 145, max(8.0, 385 * self.anteil), 8), 4, 4)
+            f = QFont()
+            f.setPixelSize(13)
+            p.setFont(f)
+            p.setPen(QColor(231, 232, 236))
+            p.drawText(QRectF(30, 158, 385, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Visual Death Office wird gestartet …")
+
+    fenster = Startbild()
+    fenster.show()
+    prozess = []
+    uhr = QTimer()
+    gestartet = [0]
+
+    def takt():
+        gestartet[0] += 40
+        if not prozess and gestartet[0] >= max(0.0, MINDESTENS - VORLAUF) * 1000:
+            prozess.append(starten(argumente))
+        t = min(1.0, gestartet[0] / (MINDESTENS * 1000))
+        fenster.anteil = t
+        fenster.update()
+        if t >= 1.0 or (prozess and prozess[0].poll() not in (None, 0)):
+            app.quit()
+
+    uhr.timeout.connect(takt)
+    uhr.start(40)
+    app.exec()
+    return 0
+
+
+def main():
+    argumente = sys.argv[1:]
+    if laeuft() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        os.execv(LIBREOFFICE, [LIBREOFFICE, *argumente])
+    try:
+        import PyQt6  # noqa: F401
+    except ImportError:
+        os.execv(LIBREOFFICE, [LIBREOFFICE, *argumente])
+    sys.exit(mit_startbild(argumente))
+
+
+if __name__ == "__main__":
+    main()

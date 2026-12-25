@@ -59,6 +59,8 @@ def umschreiben(text: str, name: str | None, symbol: str | None) -> str:
             continue
         if im_eintrag and re.match(r"(Name|GenericName|Icon|NoDisplay)(\[[^\]]*\])?=", z):
             continue
+        # LibreOffice startet über unseren Starter mit Visual-Death-Startbild (steht mindestens ein paar Sekunden)
+        z = re.sub(r"^Exec=(?:/usr/bin/)?libreoffice(?=\s|$)", "Exec=/usr/local/bin/itlab-office-start", z)
         zeilen.append(z)
     ausgabe = []
     for z in zeilen:
