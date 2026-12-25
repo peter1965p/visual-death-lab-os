@@ -141,3 +141,32 @@ def test_iso_bringt_office_mit():
     liste = katalog.pakete([])
     assert {"libreoffice-fresh", "libreoffice-fresh-de", "hunspell-de", "ttf-carlito"} <= set(liste)
     assert "libreoffice-fresh" not in katalog.GRUND            # nur ins installierte System, nicht ins Live-System
+
+
+def test_standardvorlagen_mit_carlito_liegen_bei_und_werden_eingetragen(tmp_path, monkeypatch):
+    import zipfile as zf
+    quelle = WURZEL / "overlay/usr/share/itlab/office"
+    for name in ("standard.ott", "standard.ots", "standard.otp"):
+        with zf.ZipFile(quelle / name) as z:
+            assert b'font-name="Carlito"' in z.read("styles.xml")
+    monkeypatch.setattr(look, "VORLAGEN", quelle)
+    monkeypatch.setattr(look, "PROFIL", tmp_path / "user")
+    eintraege = {n: w for p, n, w in look.einstellungen() if n == "ooSetupFactoryTemplateFile"}
+    assert len(look.einstellungen()) and sum(1 for p, n, w in look.einstellungen() if n == "ooSetupFactoryTemplateFile") == 3
+    assert all(w.startswith("file://") and "/template/standard.ot" in w for p, n, w in look.einstellungen() if n == "ooSetupFactoryTemplateFile")
+    assert all(w == "" for p, n, w in look.einstellungen(zurueck=True) if n == "ooSetupFactoryTemplateFile")
+    assert eintraege
+    # kopieren: eigene Vorlagen des Benutzers bleiben, Rückweg nimmt nur unsere
+    (tmp_path / "user/template").mkdir(parents=True)
+    (tmp_path / "user/template/standard.ott").write_bytes(b"meine eigene")
+    assert sorted(look.vorlagen()) == ["standard.otp", "standard.ots"]
+    assert (tmp_path / "user/template/standard.ott").read_bytes() == b"meine eigene"
+    assert sorted(look.vorlagen(zurueck=True)) == ["standard.otp", "standard.ots"]
+    assert (tmp_path / "user/template/standard.ott").exists() and not (tmp_path / "user/template/standard.ots").exists()
+
+
+def test_startmenue_heftet_die_office_programme_an_und_bleibt_bei_18():
+    text = (WURZEL / "overlay/usr/share/plasma/plasmoids/eu.visualdeath.start/contents/config/main.xml").read_text()
+    standard = text.split("<default>", 1)[1].split("</default>", 1)[0].split(",")
+    assert len(standard) == 18                                   # drei volle Zeilen à sechs Kacheln
+    assert {"applications:libreoffice-writer.desktop", "applications:libreoffice-calc.desktop", "applications:libreoffice-impress.desktop"} <= set(standard)

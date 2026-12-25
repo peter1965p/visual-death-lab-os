@@ -11,24 +11,29 @@ Keine Microsoft-Namen, -Marken oder -Symbole.
 | `itlab-office-look` (Benutzer) | `overlay/usr/local/bin` | schreibt einmal je Benutzer ins LibreOffice-Profil: Menüband (`Active = notebookbar.ui`) in Writer, Calc, Impress, Draw; Symbolsatz `visualdeath`; Produktname „Visual Death“ (Fenstertitel „… – Visual Death Writer“); keine Tipp-des-Tages-Fenster |
 | Starter | `itlab-kde-umbenennen` (`TABELLE`) | Visual Death Office / Writer / Calc / Impress / Draw / Math / Base mit Symbolen `visualdeath-office|writer|calc|impress|draw|math|base` (Kachel mit Buchstabe, `tools/symbole_zeichnen.py`) |
 | Hooks | `visualdeath-office.hook`, `visualdeath-kde.hook` | nach jedem Install/Upgrade von `libreoffice-fresh` Symbolsatz und Namen neu |
-| Autostart | `itlab-office-look.desktop` | Einstellungen beim Anmelden (nur wenn LibreOffice zu ist, Marker `~/.config/itlab-office-v2`) |
+| Autostart | `itlab-office-look.desktop` | Einstellungen beim Anmelden (nur wenn LibreOffice zu ist, Marker `~/.config/itlab-office-v3`) |
+| Standardvorlagen | `tools/office_vorlagen.py` → `overlay/usr/share/itlab/office/standard.{ott,ots,otp}` | neue Dokumente in **Carlito** (Calibri-Ersatz), Writer und Calc Größe 11; `itlab-office-look` kopiert sie ins Profil `template/` (eigene Vorlagen des Benutzers bleiben) und trägt sie in `ooSetupFactoryTemplateFile` ein |
+| Startmenü | `eu.visualdeath.start` (`contents/config/main.xml`) | Writer, Calc, Impress fest angeheftet (statt Kate, Spectacle, Systemmonitor; 18 Kacheln = 3 Zeilen) |
 | Pakete | `installer/itlab/katalog.py` (`OFFICEPAKETE`), `pakete.txt` | `libreoffice-fresh libreoffice-fresh-de hunspell-de ttf-carlito ttf-caladea` im installierten System (Carlito/Caladea = Calibri/Cambria-Ersatz, Word-Dokumente brechen gleich um) |
 
 ## Lehren
 
 - Der Schlüssel `/org.openoffice.Office.UI.ToolbarMode/Applications/<Modul>/Active` nimmt **den Dateinamen der Menüband-Datei** (`notebookbar.ui`), nicht den Modusnamen `Tabbed` – mit `Tabbed` bleibt die alte Oberfläche stehen, ohne Fehlermeldung.
 - LibreOffice schreibt den Pfad beim Beenden in die Form `…/Applications/org.openoffice.Office.UI.ToolbarMode:Application['Writer']` um; beide Schreibweisen werden gelesen.
+- Neue Dokumente nehmen die Schrift aus **`user/template/standard.ott|ots|otp`, aber nur**, wenn `ooSetupFactoryTemplateFile` (unter `/org.openoffice.Setup/Office/Factories/<Dienst>`) darauf zeigt; das Ablegen der Datei allein reicht nicht, die VCL-Schriftvorgaben (`/org.openoffice.VCL/DefaultFonts`) greifen für Writer/Calc nicht.
+- Vorlagen neu erzeugen: `python3 tools/office_vorlagen.py` (startet eine unsichtbare Instanz mit Wegwerf-Profil).
 - Menüband-Farbe je Modul gibt LibreOffice vor (Writer blau, Calc grün, Impress orange).
+- Neue Dokumente nehmen die Schrift aus `user/template/standard.ott|ots|otp` **nur**, wenn `ooSetupFactoryTemplateFile` (unter `/org.openoffice.Setup/Office/Factories/<Dienst>`) darauf zeigt – die Datei allein reicht nicht, und die VCL-Schriftvorgaben (`/org.openoffice.VCL/DefaultFonts`) greifen für Writer und Calc nicht.
+- Vorlagen neu erzeugen: `python3 tools/office_vorlagen.py` (unsichtbare Instanz mit Wegwerf-Profil).
 - Ein eigener Symbolsatz braucht den Namen `images_<name>.zip` (Pixel) **und** `images_<name>_svg.zip` (Vektor).
 - Zum Ausprobieren ohne das echte Profil: `soffice -env:UserInstallation=file:///tmp/profil --writer`, Einstellungen mit `ITLAB_OFFICE_PROFIL=/tmp/profil/user ITLAB_OFFICE_MARKE=/tmp/marke itlab-office-look` vorher schreiben; per UNO (`--accept=socket,host=localhost,port=2002;urp;`) lässt sich die Konfiguration lesen und setzen.
 
 ## Rückweg
 
-- Benutzer: `itlab-office-look --zurueck` (Standardleisten, automatischer Symbolsatz, Produktname LibreOffice)
+- Benutzer: `itlab-office-look --zurueck` (Standardleisten, automatischer Symbolsatz, Produktname LibreOffice, eigene Formate, Standardvorlagen)
 - System: `sudo itlab-office-einrichten --zurueck` (entfernt die vier `images_visualdeath*.zip`), `sudo itlab-kde-umbenennen --zurueck` (Starter-Namen)
 
 ## Noch offen (Wunsch)
 
-- Eigene Startseite / Vorlagen im VD-Stil, Standardschrift Carlito statt Liberation, Office-Kacheln im Startmenü fest anheften
-- Dateiformate: `.docx`/`.xlsx`/`.pptx` als Standard speichern (Wunsch noch nicht abgesprochen)
+- Eigene Startseite / Vorlagen im VD-Stil
 - Fensterrahmen im Bereich der Menüband-Farben (Writer blau, Calc grün) an Visual Death angleichen

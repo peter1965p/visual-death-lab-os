@@ -42,6 +42,7 @@ ZUORDNUNG = [  # (Quelle im Repo, Ziel im System) – nur diese Pfade werden je 
     ("overlay/usr/share/plasma/plasmoids/eu.visualdeath.uhr", "usr/share/plasma/plasmoids/eu.visualdeath.uhr"),
     ("overlay/usr/share/plasma/plasmoids/eu.visualdeath.start", "usr/share/plasma/plasmoids/eu.visualdeath.start"),
     ("overlay/usr/share/icons/hicolor", "usr/share/icons/hicolor"),
+    ("overlay/usr/share/itlab/office", "usr/share/itlab/office"),
     ("overlay/usr/share/doc/visualdeath", "usr/share/doc/visualdeath"),
     ("overlay/etc/xdg/autostart/itlab-leiste.desktop", "etc/xdg/autostart/itlab-leiste.desktop"),
     ("overlay/etc/systemd/system/itlab-sofort.service", "etc/systemd/system/itlab-sofort.service"),
