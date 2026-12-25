@@ -87,3 +87,12 @@ def test_aussehen_ist_vollstaendig():
     for e in ("kwin/effects/vdkonsole", "kwin/scripts/vdkonsoleoben"):
         assert (o / "usr/share" / e / "metadata.json").is_file()
     assert (o / "usr/share/konsole/Visual Death.profile").is_file()
+
+
+def test_chat_nimmt_whatsapp_aufrufe_an_und_andere_programme_nicht(tmp_path):
+    ort = tmp_path / "Programme/visual-death-chat"
+    (ort / "vdchat").mkdir(parents=True)
+    chat = pe.menueeintrag("chat", ort, tmp_path / "heim").read_text()
+    assert "-m vdchat %U" in chat and "MimeType=x-scheme-handler/whatsapp;" in chat and "InstantMessaging" in chat
+    mail = pe.menueeintrag("mail", tmp_path / "x", tmp_path / "heim2").read_text()
+    assert "MimeType" not in mail and "%U" not in mail
