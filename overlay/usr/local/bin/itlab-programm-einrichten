@@ -2,7 +2,7 @@
 """Richtet ein Visual-Death-Programm für den angemeldeten Benutzer ein: neuestes Release holen (mit Prüfsumme), eigene
 Python-Umgebung auf den Systempaketen, Eintrag im Startmenü. Die Programme aktualisieren sich danach selbst.
 
-Aufruf (nicht als root): itlab-programm-einrichten art|route|mail|chat|beatstudio|security|haushalt"""
+Aufruf (nicht als root): itlab-programm-einrichten art|route|mail|chat|term|beatstudio|security|haushalt"""
 import hashlib
 import importlib.util
 import os
@@ -22,6 +22,7 @@ PROGRAMME = {
     "route": ("Visual Death Route", "peter1965p/visual-death-route", "visual-death-route", "vdr", "release"),
     "mail": ("Visual Death Mail", "peter1965p/visual-death-mail", "visual-death-mail", "vdmail", "release"),
     "chat": ("Visual Death Chat", "peter1965p/visual-death-chat", "visual-death-chat", "vdchat", "release"),
+    "term": ("Visual Death Term", "peter1965p/visual-death-term", "visual-death-term", "vdterm", "release"),
     "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio", "beatstudio", "release"),
     "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security", "vdsecurity", "git"),
     "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt", "vdh", "iso"),
@@ -63,9 +64,12 @@ def menueeintrag(kuerzel: str, ort: Path, heim: Path) -> Path:
     ziel = heim / ".local/share/applications" / f"{ordner}.desktop"
     ziel.parent.mkdir(parents=True, exist_ok=True)
     chat = kuerzel == "chat"   # nimmt whatsapp://-Aufrufe an (Telefonnummer anklicken → Chat öffnen)
-    ziel.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=env PYTHONPATH={ort} {python} -m {modul}{' %U' if chat else ''}\n"
-                    f"Path={ort}\nIcon={symbol(ort, modul)}\nCategories={'Network;InstantMessaging;' if chat else 'Utility;'}\nStartupWMClass={ordner}\n"
-                    + ("MimeType=x-scheme-handler/whatsapp;\n" if chat else ""))
+    term = kuerzel == "term"   # erscheint als Terminal (Menükategorie, Suchwörter)
+    kategorie = "Network;InstantMessaging;" if chat else "System;TerminalEmulator;Utility;" if term else "Utility;"
+    ziel.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=env PYTHONPATH={ort} {python} -m {modul}{' %U' if chat or term else ''}\n"
+                    f"Path={ort}\nIcon={symbol(ort, modul)}\nCategories={kategorie}\nStartupWMClass={ordner}\n"
+                    + ("MimeType=x-scheme-handler/whatsapp;\n" if chat else "")
+                    + ("GenericName=Terminal\nKeywords=terminal;konsole;shell;ssh;bash;\n" if term else ""))
     return ziel
 
 

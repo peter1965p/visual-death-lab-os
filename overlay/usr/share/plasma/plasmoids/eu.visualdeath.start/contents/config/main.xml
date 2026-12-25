@@ -3,7 +3,7 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <group name="General">
     <entry name="favoriteApps" type="StringList">
-      <default>applications:fm.desktop,applications:visual-death-net.desktop,applications:visual-death-mail.desktop,applications:visual-death-phone.desktop,applications:org.kde.konsole.desktop,applications:libreoffice-writer.desktop,applications:libreoffice-calc.desktop,applications:libreoffice-impress.desktop,applications:visual-death-studio.desktop,applications:visual-death-db-studio.desktop,applications:visual-death-art.desktop,applications:visual-death-route.desktop,applications:visual-death-beatstudio.desktop,applications:visual-death-haushalt.desktop,applications:itlab-zentrale.desktop,applications:auto-update-gui.desktop,applications:visual-death-homelab.desktop,applications:systemsettings.desktop</default>
+      <default>applications:fm.desktop,applications:visual-death-net.desktop,applications:visual-death-mail.desktop,applications:visual-death-phone.desktop,applications:visual-death-term.desktop,applications:libreoffice-writer.desktop,applications:libreoffice-calc.desktop,applications:libreoffice-impress.desktop,applications:visual-death-studio.desktop,applications:visual-death-db-studio.desktop,applications:visual-death-art.desktop,applications:visual-death-route.desktop,applications:visual-death-beatstudio.desktop,applications:visual-death-haushalt.desktop,applications:itlab-zentrale.desktop,applications:auto-update-gui.desktop,applications:visual-death-homelab.desktop,applications:systemsettings.desktop</default>
     </entry>
   </group>
 </kcfg>

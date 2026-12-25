@@ -28,6 +28,7 @@ FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "Visua
         "route": ("Visual Death Route", "peter1965p/visual-death-route", "visual-death-route"),
         "mail": ("Visual Death Mail", "peter1965p/visual-death-mail", "visual-death-mail"),
         "chat": ("Visual Death Chat", "peter1965p/visual-death-chat", "visual-death-chat"),
+        "term": ("Visual Death Term", "peter1965p/visual-death-term", "visual-death-term"),
         "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio"),
         "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security"),
         "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt"),

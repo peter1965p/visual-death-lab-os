@@ -16,7 +16,7 @@ p.addWidget("eu.visualdeath.start");
 p.addWidget("eu.visualdeath.pager");
 var t = p.addWidget("org.kde.plasma.icontasks");
 t.currentConfigGroup = ["General"];
-t.writeConfig("launchers", "applications:visual-death-homelab.desktop,applications:org.kde.dolphin.desktop,applications:firefox.desktop,applications:org.kde.konsole.desktop");
+t.writeConfig("launchers", "applications:visual-death-homelab.desktop,applications:org.kde.dolphin.desktop,applications:firefox.desktop,applications:visual-death-term.desktop");
 ["marginsseparator", "systemtray"].forEach(function (w) { p.addWidget("org.kde.plasma." + w); });
 p.addWidget("eu.visualdeath.uhr");
 p.addWidget("org.kde.plasma.showdesktop");'

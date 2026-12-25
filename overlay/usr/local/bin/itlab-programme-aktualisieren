@@ -42,6 +42,8 @@ PROGRAMME = [
      "datei": "vdmail/__init__.py", "paket": "VisualDeathMail-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-mail|-m vdmail"},
     {"k": "chat", "name": "Visual Death Chat", "repo": "peter1965p/visual-death-chat", "art": "paket", "ordner": "Programme/visual-death-chat",
      "datei": "vdchat/__init__.py", "paket": "VisualDeathChat-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-chat|-m vdchat"},
+    {"k": "term", "name": "Visual Death Term", "repo": "peter1965p/visual-death-term", "art": "paket", "ordner": "Programme/visual-death-term",
+     "datei": "vdterm/__init__.py", "paket": "VisualDeathTerm-Linux.tar.gz", "summen": "SHA256SUMS.txt", "prozess": "visual-death-term|-m vdterm"},
     {"k": "beatstudio", "name": "Visual Death BeatStudio", "repo": "peter1965p/visual-death-beatstudio", "art": "paket",
      "ordner": "Programme/visual-death-beatstudio", "datei": "beatstudio/__init__.py", "paket": "VisualDeathBeatStudio-Linux.tar.gz",
      "summen": "SHA256SUMS.txt", "prozess": "visual-death-beatstudio|-m beatstudio"},

@@ -97,7 +97,7 @@ def test_dienste_und_gruppen():
 
 
 def test_alle_visual_death_programme_sind_immer_dabei():
-    alle = ["dbstudio", "vds", "art", "route", "mail", "chat", "beatstudio", "security", "haushalt", "fm"]
+    alle = ["dbstudio", "vds", "art", "route", "mail", "chat", "term", "beatstudio", "security", "haushalt", "fm"]
     assert list(katalog.FEST) == alle
     e = motor.pruefen({**GUT, "programme": ["x"], "bereiche": ["gaming"]})
     assert e["programme"] == alle and e["bereiche"] == ["heimlab"]

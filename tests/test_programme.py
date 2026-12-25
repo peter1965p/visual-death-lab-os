@@ -96,3 +96,11 @@ def test_chat_nimmt_whatsapp_aufrufe_an_und_andere_programme_nicht(tmp_path):
     assert "-m vdchat %U" in chat and "MimeType=x-scheme-handler/whatsapp;" in chat and "InstantMessaging" in chat
     mail = pe.menueeintrag("mail", tmp_path / "x", tmp_path / "heim2").read_text()
     assert "MimeType" not in mail and "%U" not in mail
+
+
+def test_term_erscheint_als_terminal_im_menue(tmp_path):
+    ort = tmp_path / "Programme/visual-death-term"
+    (ort / "vdterm").mkdir(parents=True)
+    t = pe.menueeintrag("term", ort, tmp_path / "heim").read_text()
+    assert "-m vdterm %U" in t and "TerminalEmulator" in t and "StartupWMClass=visual-death-term" in t
+    assert "whatsapp" not in t
