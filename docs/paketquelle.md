@@ -9,6 +9,9 @@ Die Visual-Death-Programme gibt es zusätzlich als Arch-Pakete in einer eigenen,
 | `visualdeath-keyring` | öffentlicher Signaturschlüssel, trägt sich beim Installieren in den pacman-Schlüsselbund ein |
 | `visualdeath-term` | Visual Death Term (`/usr/lib/visual-death-term`, Starter `visual-death-term`) |
 | `visualdeath-mail` | Visual Death Mail (`/usr/lib/visual-death-mail`, Starter `visual-death-mail`) |
+| `visualdeath-handoff` | Visual Death Handoff (`/usr/lib/visual-death-handoff`, Autostart, Tray) |
+| `visualdeath-seite` | Visual Death Seite, Webseiten-Baukasten (`/usr/lib/visual-death-seite`) |
+| `visualdeath-zeit` | Visual Death Zeit, die Zeitmaschine (`/usr/lib/visual-death-zeit`, Zeitplan `vd-zeit.timer`, polkit-Regeln) |
 
 Programme aus einem Paket (Pfad unter `/usr/`) suchen **keine** Updates selbst (`update.paketverwaltet()`), das macht `pacman -Syu`.
 

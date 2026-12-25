@@ -1,0 +1,28 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-zeit
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Visual Death Zeit – Zeitmaschine: stündliche btrfs-Schnappschüsse, Zeitstrahl, Dateien zurückholen"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-zeit"
+license=(GPL-3.0-or-later)
+depends=(python python-pyqt6 btrfs-progs polkit)
+install=visualdeath-zeit.install
+source=("VisualDeathZeit-$pkgver.tar.gz::$url/releases/download/v$pkgver/VisualDeathZeit-Linux.tar.gz")
+sha256sums=(SKIP)   # bauen.sh setzt die Summe aus SHA256SUMS.txt des Releases
+
+package() {
+    cd "$srcdir/VisualDeathZeit"
+    install -d "$pkgdir/usr/lib/visual-death-zeit"
+    cp -r vdzeit "$pkgdir/usr/lib/visual-death-zeit/"
+    find "$pkgdir" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm755 system/vd-zeit "$pkgdir/usr/bin/visual-death-zeit"
+    install -Dm755 system/vd-zeit-helfer "$pkgdir/usr/bin/vd-zeit-helfer"
+    install -Dm755 system/vd-zeit-sichern "$pkgdir/usr/bin/vd-zeit-sichern"
+    install -Dm644 system/vd-zeit.service "$pkgdir/usr/lib/systemd/system/vd-zeit.service"
+    install -Dm644 system/vd-zeit.timer "$pkgdir/usr/lib/systemd/system/vd-zeit.timer"
+    install -Dm644 system/eu.visualdeath.zeit.policy "$pkgdir/usr/share/polkit-1/actions/eu.visualdeath.zeit.policy"
+    install -Dm644 visual-death-zeit.desktop "$pkgdir/usr/share/applications/visual-death-zeit.desktop"
+    install -Dm644 vdzeit/assets/vdzeit.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/visual-death-zeit.svg"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

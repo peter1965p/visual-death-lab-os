@@ -1,0 +1,23 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-handoff
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Visual Death Handoff – Seite, Text oder Datei auf einem anderen Gerät weitermachen (über einen PlexCloud-Ordner)"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-handoff"
+license=(GPL-3.0-or-later)
+depends=(python python-pyqt6 python-cryptography libnotify)
+source=("VisualDeathHandoff-$pkgver.tar.gz::$url/releases/download/v$pkgver/VisualDeathHandoff-Linux.tar.gz")
+sha256sums=(SKIP)   # bauen.sh setzt die Summe aus SHA256SUMS.txt des Releases
+
+package() {
+    cd "$srcdir/VisualDeathHandoff"
+    install -d "$pkgdir/usr/lib/visual-death-handoff"
+    cp -r vdhandoff "$pkgdir/usr/lib/visual-death-handoff/"
+    find "$pkgdir" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm755 system/visual-death-handoff "$pkgdir/usr/bin/visual-death-handoff"
+    install -Dm644 system/visual-death-handoff-autostart.desktop "$pkgdir/etc/xdg/autostart/visual-death-handoff.desktop"
+    install -Dm644 visual-death-handoff.desktop "$pkgdir/usr/share/applications/visual-death-handoff.desktop"
+    install -Dm644 vdhandoff/assets/vdhandoff.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/visual-death-handoff.svg"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

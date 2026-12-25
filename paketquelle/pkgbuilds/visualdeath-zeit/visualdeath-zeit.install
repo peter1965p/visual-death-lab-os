@@ -1,0 +1,9 @@
+post_install() {
+    [ -e etc/visual-death-zeit.conf ] || printf '# Visual Death Zeit – Einstellungen (Oberfläche: Einstellungen)\nquellen = home,system\nziel =\nstunden = 24\ntage = 14\nwochen = 8\nmonate = 12\n' > etc/visual-death-zeit.conf
+    install -dm755 .zeitmaschine
+    echo ":: Zeitplan einschalten: sudo systemctl enable --now vd-zeit.timer"
+}
+
+pre_remove() {
+    systemctl disable --now vd-zeit.timer >/dev/null 2>&1 || true
+}

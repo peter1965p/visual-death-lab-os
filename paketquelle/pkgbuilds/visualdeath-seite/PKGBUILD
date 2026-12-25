@@ -1,0 +1,22 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-seite
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Visual Death Seite – Webseiten-Baukasten mit Live-Vorschau und Export als statische Seite"
+arch=(any)
+url="https://github.com/peter1965p/visual-death-seite"
+license=(GPL-3.0-or-later)
+depends=(python python-pyqt6 python-pyqt6-webengine)
+source=("VisualDeathSeite-$pkgver.tar.gz::$url/releases/download/v$pkgver/VisualDeathSeite-Linux.tar.gz")
+sha256sums=(SKIP)   # bauen.sh setzt die Summe aus SHA256SUMS.txt des Releases
+
+package() {
+    cd "$srcdir/VisualDeathSeite"
+    install -d "$pkgdir/usr/lib/visual-death-seite"
+    cp -r vdseite "$pkgdir/usr/lib/visual-death-seite/"
+    find "$pkgdir" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm755 system/visual-death-seite "$pkgdir/usr/bin/visual-death-seite"
+    install -Dm644 visual-death-seite.desktop "$pkgdir/usr/share/applications/visual-death-seite.desktop"
+    install -Dm644 vdseite/assets/vdseite.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/visual-death-seite.svg"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
