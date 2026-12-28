@@ -142,7 +142,7 @@ class SystemSeite(QWidget):
                     b = QCheckBox("Umbauen: auf diesem System, ohne etwas zu löschen")
                     b.toggled.connect(lambda an, i=i: self._waehle(i, "umbau", an))
                     v.addWidget(b)
-                    v.addWidget(text("Lab-Oberfläche und Programme kommen dazu. Kernel, Startprogramm, Benutzer und Daten bleiben.", "dim"))
+                    v.addWidget(text("Visual-Death-Oberfläche und Programme kommen dazu. Kernel, Startprogramm, Benutzer und Daten bleiben.", "dim"))
                     self.schalter[f"{i}:umbau"] = b
             elif s["art"] == "windows":
                 v.addWidget(text("Windows bleibt unberührt, solange du nicht diese Platte zum Installieren wählst. "
@@ -218,7 +218,7 @@ class SystemSeite(QWidget):
             self.vorschau = uebernahme.vorschau(inv, s["familie"], self.verfuegbar, set(katalog.pakete([])))
             z = {k: len(x) for k, x in self.vorschau.items()}
             v.addWidget(text(f"Programme: {z['uebernommen']} kommen mit, {z['ersetzt']} werden durch ein anderes Paket ersetzt, "
-                             f"{z['ausgelassen']} lässt das Lab bewusst aus, {z['fehlt']} gibt es hier nicht, {z['dabei']} sind ohnehin dabei."))
+                             f"{z['ausgelassen']} lässt Visual Death OS bewusst aus, {z['fehlt']} gibt es hier nicht, {z['dabei']} sind ohnehin dabei."))
             sch = QCheckBox("Programme übernehmen")
             sch.setChecked(True)
             sch.toggled.connect(lambda *_: self.geaendert.emit())

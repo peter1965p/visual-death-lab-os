@@ -124,7 +124,7 @@ def fehlende_pakete(quelle: Path, hat=pacman_hat, kennt=pacman_kennt) -> tuple[l
 
 def automatik_sicherstellen(wurzel: Path = WURZEL, run=subprocess.run) -> list[str]:
     """Schaltet die automatischen Updates beim allerersten Mal ein: SysUpdate (Arch-Pakete, täglich um 4 Uhr) und diese
-    Lab-Aktualisierung. Danach nie wieder – wer sie abschaltet, behält das so."""
+    OS-Aktualisierung. Danach nie wieder – wer sie abschaltet, behält das so."""
     merker = wurzel / "var/lib/itlab/automatik.json"
     if merker.exists():
         return []

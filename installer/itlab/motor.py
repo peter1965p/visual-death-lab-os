@@ -147,7 +147,7 @@ def sicherung_vorbereiten(e: dict, pakete: list[dict]) -> Path | None:
     SICH.mkdir(parents=True, exist_ok=True)
     if not any(SICH.iterdir()):
         lauf("mount", u["sicherung"], SICH)
-    ordner = SICH / f"Lab-Uebernahme-{time.strftime('%Y-%m-%d_%H%M')}"
+    ordner = SICH / f"VisualDeath-Uebernahme-{time.strftime('%Y-%m-%d_%H%M')}"
     ordner.mkdir(exist_ok=True)
     gesamt = 0
     for pk in pakete:
@@ -249,7 +249,7 @@ def programm_ordner(k: str) -> str:
 
 
 def automatik_einschalten():
-    """Automatische Updates (Arch-Pakete über SysUpdate, Lab-Programme über itlab-aktualisieren) von Anfang an einschalten."""
+    """Automatische Updates (Arch-Pakete über SysUpdate, Visual-Death-Programme über itlab-aktualisieren) von Anfang an einschalten."""
     try:
         chroot("/usr/local/bin/itlab-aktualisieren", "--automatik")
     except Abbruch as f:
@@ -346,7 +346,7 @@ def altes_system_oeffnen(e: dict) -> str:
 
 
 def umbauen(e: dict):
-    """Lab-Oberfläche und Programme auf ein vorhandenes Arch-System legen: Kernel, Startprogramm, Benutzer und Daten
+    """Visual-Death-Oberfläche und Programme auf ein vorhandenes Arch-System legen: Kernel, Startprogramm, Benutzer und Daten
     bleiben unberührt. Vorher gibt es bei btrfs einen Schnappschuss, der das alte System unverändert festhält."""
     q, u = e["quelle"], e["uebernahme"]
     datum = altes_system_oeffnen(e)
@@ -373,7 +373,7 @@ def umbauen(e: dict):
             melden(10, f"Verbindung hakte, neuer Versuch {versuch + 1} von 8")
             time.sleep(5)
     fertig.set()
-    melden(82, "Lab-Dateien werden aufgelegt")
+    melden(82, "Visual-Death-Dateien werden aufgelegt")
     for z in OVERLAY.read_text().splitlines():
         if z.startswith(UMBAU_ORDNER):
             quelle, ziel = Path("/") / z, ZIEL / z

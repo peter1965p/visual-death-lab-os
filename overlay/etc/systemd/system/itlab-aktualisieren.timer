@@ -1,5 +1,5 @@
 [Unit]
-Description=Zeitplan für die Lab-Aktualisierung
+Description=Zeitplan für die Aktualisierung von Visual Death OS
 
 [Timer]
 OnBootSec=4min

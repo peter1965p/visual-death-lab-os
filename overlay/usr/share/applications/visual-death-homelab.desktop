@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Visual Death HomeNet
-Comment=Heim-Lab als Netzplan
+Comment=Das Heimnetz als Netzplan
 Exec=/usr/bin/python3 /usr/share/itlab/homelab/desktop.py
 Icon=/usr/share/itlab/homelab/web/icon.png
 Categories=System;Network;

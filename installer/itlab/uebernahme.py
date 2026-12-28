@@ -293,7 +293,7 @@ ARCH_MUSTER = [  # (Muster, Ergebnis-Paket oder None, Grund)
     (r"^linux-cachyos(-lts|-bore|-eevdf|-rc|-server|-hardened|-bmq|-deckify|-echo)?$", "linux", "Standard-Kernel statt CachyOS-Kernel"),
     (r"^linux-cachyos.*-headers$", "linux-headers", "Kernel-Header des Standard-Kernels"),
     (r"^linux-cachyos.*-nvidia(-open)?$", "nvidia-open", "NVIDIA-Treiber für den Standard-Kernel"),
-    (r"^cachyos-", None, "CachyOS-eigene Einstellungen, ersetzt durch die Lab-Einstellungen"),
+    (r"^cachyos-", None, "CachyOS-eigene Einstellungen, ersetzt durch die Einstellungen von Visual Death OS"),
     (r"^chaotic-", None, "Chaotic-AUR-Quelle gibt es hier nicht"),
     (r"^(linux|linux-lts|linux-zen|linux-hardened)(-headers)?$", None, "Kernel kommt aus dem Grundsystem"),
     (r"^(base|base-devel|linux-firmware|intel-ucode|amd-ucode|mkinitcpio|sudo|networkmanager)$", None, "ist im Grundsystem"),
@@ -394,7 +394,7 @@ def kategorien(heim: Path) -> list[dict]:
          "pfade": [p for p in BROWSER if (heim / p).exists()], "an": True},
         {"kennung": "einstellungen", "titel": "Programmeinstellungen (ohne Aussehen des Desktops) und Shell-Dateien",
          "pfade": [*dotdateien, *[f".config/{c}" for c in cfgs]], "an": True},
-        {"kennung": "look", "titel": "Aussehen des alten Desktops (überschreibt das Lab-Aussehen)",
+        {"kennung": "look", "titel": "Aussehen des alten Desktops (überschreibt das Visual-Death-Aussehen)",
          "pfade": [f".config/{c}" for c in look], "an": False},
         {"kennung": "spiele", "titel": "Spiele und Steam-Bibliothek (sehr groß)", "pfade": [p for p in SPIELE if (heim / p).exists()], "an": False},
     ]
