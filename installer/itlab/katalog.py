@@ -16,7 +16,7 @@ BEREICHE = {
 }
 
 # Was die Visual-Death-Programme brauchen; kommt ins installierte System, nicht ins Live-System
-PROGRAMMPAKETE = "pyside6 python-pyqt6 python-httpx python-keyring python-psycopg python-qrcode python-numpy python-cryptography".split()
+PROGRAMMPAKETE = "pyside6 python-pyqt6 python-httpx python-keyring python-psycopg python-qrcode python-numpy python-cryptography python-pyte chromium".split()
 # Visual Death Office: LibreOffice als Kern (Menüband, Symbole und Namen stellen itlab-office-einrichten und itlab-office-look um), deutsch mit Rechtschreibung;
 # Carlito/Caladea ersetzen Calibri/Cambria Maß für Maß, damit Word-Dokumente gleich umbrechen
 OFFICEPAKETE = "libreoffice-fresh libreoffice-fresh-de hunspell-de ttf-carlito ttf-caladea".split()
@@ -32,7 +32,14 @@ FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "Visua
         "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio"),
         "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security"),
         "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt"),
+        "vdnet": ("Visual Death Net", "peter1965p/visual-death-net", "visual-death-net"),
+        "phone": ("Visual Death Phone Agent", "peter1965p/visual-death-phone", "visual-death-phone"),
+        "firewall": ("Visual Death Firewall", "peter1965p/visual-death-firewall", "visual-death-firewall"),   # wird nicht scharf geschaltet
         "fm": ("Visual Death Dateien", "peter1965p/fm", "fm")}   # Standard-Dateimanager (ersetzt Dolphin als Standard)
+
+
+# Aus der eigenen Paketquelle (auf R2); sie wird dabei fest eingetragen und hält diese Programme mit pacman aktuell
+PAKETQUELLE = "visualdeath-keyring visualdeath-zeit visualdeath-handoff visualdeath-seite".split()
 
 
 def pakete(bereiche) -> list[str]:

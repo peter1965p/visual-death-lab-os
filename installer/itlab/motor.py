@@ -750,6 +750,8 @@ def eigene_programme(e: dict) -> list[str]:
     als = ["runuser", "-u", e["benutzer"], "--", "env", f"HOME=/home/{e['benutzer']}"]
     for i, kuerzel in enumerate(e["programme"]):
         name, repo, ordner = katalog.FEST[kuerzel]
+        if kuerzel == "haushalt" and not (ZIEL / "usr/share/itlab/programme/haushalt").is_dir():
+            continue  # privat: liegt nur eigenen Abbildern bei
         melden(min(95, 93 + i // 3), f"{name} wird eingerichtet")
         try:
             if kuerzel == "dbstudio":  # fertiges Paket aus dem Release, mit Prüfsumme
@@ -763,12 +765,35 @@ def eigene_programme(e: dict) -> list[str]:
                 chroot("timeout", "900", *als, f"{ziel}/install.sh")
                 if kuerzel == "fm":  # fm ersetzt Dolphin als Standard für Ordner; Dolphin bleibt als „klassisch“ erhalten
                     chroot(*als, "xdg-mime", "default", "fm.desktop", "inode/directory")
+            elif kuerzel in ("vdnet", "phone", "firewall"):
+                tag = neuester_tag(repo)
+                if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
+                    raise Abbruch("unerwartete Versionsbezeichnung")
+                ziel = f"/home/{e['benutzer']}/Programme/{ordner}"
+                chroot("timeout", "600", *als, "git", "clone", "--depth", "1", "--branch", tag, f"https://github.com/{repo}.git", ziel)
+                if kuerzel == "firewall":  # Root-Teil; scharf schaltet erst der Knopf im Programm
+                    chroot("timeout", "900", "env", f"SUDO_USER={e['benutzer']}", "sh", f"{ziel}/install.sh")
+                else:
+                    chroot("timeout", "900", *als, "sh", f"{ziel}/scripts/installieren.sh")
             else:
                 chroot("timeout", "900", *als, "/usr/local/bin/itlab-programm-einrichten", kuerzel)
         except Exception as f:  # noqa: BLE001 – ein fehlendes Programm darf die Installation nicht kippen
             log(f"{name}: {f}")
             fehlt.append(name)
     return fehlt
+
+
+def paketquelle_einrichten() -> list[str]:
+    """Eigene Paketquelle fest eintragen und die Programme daraus holen. Ein Fehler bricht die Installation nicht ab."""
+    try:
+        melden(95, "Visual-Death-Paketquelle wird eingetragen")
+        chroot("/usr/local/bin/itlab-paketquelle-einrichten")
+        chroot("timeout", "900", "pacman", "-Sy", "--noconfirm", "--needed", *katalog.PAKETQUELLE)
+        chroot("systemctl", "enable", "vd-zeit.timer")
+    except Exception as f:  # noqa: BLE001
+        log(f"Paketquelle: {f}")
+        return ["Visual Death Zeit, Handoff und Seite (Paketquelle)"]
+    return []
 
 
 def installieren(e: dict):
@@ -792,7 +817,7 @@ def installieren(e: dict):
     bootloader(e["platte"])
     if e["modus"] == "uebernahme":
         daten_einspielen(e, pakete, sicherung)
-    fehlt = eigene_programme(e)
+    fehlt = eigene_programme(e) + paketquelle_einrichten()
     paru_einrichten()
     automatik_einschalten()
     markieren("fertig")

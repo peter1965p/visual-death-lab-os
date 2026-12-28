@@ -49,7 +49,7 @@ PROGRAMME = [
      "summen": "SHA256SUMS.txt", "prozess": "visual-death-beatstudio|-m beatstudio"},
     {"k": "security", "name": "Visual Death Security", "repo": "peter1965p/visual-death-security", "art": "git-main",
      "ordner": "Programme/visual-death-security", "prozess": "visual-death-security|-m vdsecurity"},
-    {"k": "phone", "name": "Visual Death Phone Agent", "repo": "peter1965p/visual-death-phone", "art": "git", "ordner": "Dev/visual-death-phone",
+    {"k": "phone", "name": "Visual Death Phone Agent", "repo": "peter1965p/visual-death-phone", "art": "git", "ordner": "Programme/visual-death-phone",
      "prozess": "vdphone"},
 ]
 VERSION_MUSTER = re.compile(r"""^(?:__version__|VERSION)\s*=\s*["']([^"']+)["']""", re.M)
