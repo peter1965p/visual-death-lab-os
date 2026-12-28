@@ -155,6 +155,7 @@ class Anmeldung(QWidget):
         self.pfad, self.benutzer = pfad, benutzer or [("vorschau", "Vorschau")]
         self.oberflaechen = oberflaechen or [("Plasma", ["/usr/bin/startplasma-wayland"], ["XDG_SESSION_TYPE=wayland"])]
         self.takt, self.laeuft = 0, False
+        self.andere: list = []  # dieselbe Anmeldung auf den übrigen Bildschirmen
         self.pinguin = QPixmap(str(next((p for p in PINGUINE if p.is_file()), "")))
         self.hintergrund = QPixmap()
         self.setWindowTitle("Visual Death Anmeldung" + ("" if pfad else " – VORSCHAU"))
@@ -277,6 +278,10 @@ class Anmeldung(QWidget):
         self.meldung.setText("")
         kennwort = self.kennwort.text()
         self.kennwort.clear()
+        for a in self.andere:
+            a.kennwort.clear()
+            a.meldung.setText("")
+            a.laeuft = a.punkte.sichtbar = True
         login = self.wer.currentData()
         _, befehl, umgebung = self.oberflaechen[self.oberflaeche.currentIndex()]
         if not self.pfad:
@@ -293,7 +298,12 @@ class Anmeldung(QWidget):
         threading.Thread(target=arbeit, daemon=True).start()
 
     def ergebnis(self, fehler: str):
+        for a in self.andere:
+            a.laeuft = a.punkte.sichtbar = False
+            a.meldung.setText(fehler)
         if not fehler:
+            if merker := os.environ.get("ITLAB_ANGEMELDET"):
+                Path(merker).touch()  # cage kann beim Beenden abstürzen; daran erkennt das Startskript den Erfolg
             QApplication.quit()  # greetd startet die Sitzung, sobald der Anmeldebildschirm beendet ist
             return
         self.laeuft = self.punkte.sichtbar = False
@@ -305,10 +315,36 @@ class Anmeldung(QWidget):
             self.close()
 
 
+class Buehne(QWidget):
+    """Ein Fenster über alle Bildschirme (cage -m extend), auf jedem dieselbe Anmeldung; die Eingabe läuft mit."""
+
+    def __init__(self, bauen, rechtecke: list):
+        super().__init__()
+        self.setWindowTitle("Visual Death Anmeldung")
+        self.anmeldungen = [bauen() for _ in rechtecke]
+        for a, r in zip(self.anmeldungen, rechtecke):
+            a.setParent(self)
+            a.setGeometry(r)
+            a.andere = [b for b in self.anmeldungen if b is not a]
+            a.kennwort.textEdited.connect(lambda text, von=a: [b.kennwort.setText(text) for b in von.andere])
+            a.wer.currentIndexChanged.connect(lambda i, von=a: [b.wer.setCurrentIndex(i) for b in von.andere])
+
+
 def main():
     app = QApplication(sys.argv[:1])
     pfad = os.environ.get("GREETD_SOCK")
-    fenster = Anmeldung(pfad, benutzerliste(), sitzungen())
+    bauen = lambda: Anmeldung(pfad, benutzerliste(), sitzungen())
+    schirme = [s.geometry() for s in app.screens()]
+    if len(sys.argv) == 1 and len(schirme) > 1:
+        gesamt = schirme[0]
+        for r in schirme[1:]:
+            gesamt = gesamt.united(r)
+        fenster = Buehne(bauen, [r.translated(-gesamt.topLeft()) for r in schirme])
+        fenster.setGeometry(gesamt)
+        fenster.show()  # nicht showFullScreen: das gälte nur für einen Bildschirm
+        fenster.anmeldungen[0].kennwort.setFocus()
+        sys.exit(app.exec())
+    fenster = bauen()
     if len(sys.argv) > 1:  # Bildschirmfoto für die Kontrolle
         fenster.resize(1920, 1080)
         fenster.kennwort.setText("••••••")

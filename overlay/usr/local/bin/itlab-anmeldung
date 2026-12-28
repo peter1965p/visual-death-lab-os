@@ -5,5 +5,8 @@ set -u
 export XKB_DEFAULT_LAYOUT="${XKBLAYOUT:-de}"       # sonst gilt am Kennwortfeld die US-Belegung
 export WLR_RENDERER_ALLOW_SOFTWARE=1               # virtuelle Maschinen ohne 3D
 export XCURSOR_THEME=capitaine-cursors-light XCURSOR_SIZE=36
-cage -s -m last -- python3 /usr/share/itlab/anmeldung/anmeldung.py && exit 0
+export ITLAB_ANGEMELDET="${XDG_RUNTIME_DIR:-/tmp}/itlab-angemeldet"
+rm -f "$ITLAB_ANGEMELDET"
+cage -s -m extend -- python3 /usr/share/itlab/anmeldung/anmeldung.py && exit 0
+[ -e "$ITLAB_ANGEMELDET" ] && exit 0      # angemeldet, nur cage ist beim Beenden abgestürzt
 exec agreety --cmd '/usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland'
