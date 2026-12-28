@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" height="24" width="24" viewBox="0 0 24 24"><defs><linearGradient id="vd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="24"><stop offset="0.25" stop-color="#2f7df6"/><stop offset="0.75" stop-color="#ff8a1f"/></linearGradient></defs>
+  <defs id="defs1">
+    
+  </defs>
+  <g transform="translate(1,1)">
+    <path fill="url(#vd)" style="fill-opacity:1;stroke:none" d="M3 7v8h6L7 7zM1 5v12h19v-4h.5c.277 0 .5-.223.5-.5v-3c0-.277-.223-.5-.5-.5H20V5H4zm1 1h17v10H2z" fill-rule="evenodd"/>
+  </g>
+</svg>

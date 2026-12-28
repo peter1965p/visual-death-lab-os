@@ -2,7 +2,7 @@
 ColorScheme=BreezeDark
 
 [Icons]
-Theme=breeze-dark
+Theme=visualdeath
 
 [KDE]
 LookAndFeelPackage=org.kde.breezedark.desktop

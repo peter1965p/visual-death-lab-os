@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" height="24" width="24" viewBox="0 0 24 24"><defs><linearGradient id="vd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="24" y2="24"><stop offset="0.25" stop-color="#2f7df6"/><stop offset="0.75" stop-color="#ff8a1f"/></linearGradient></defs>
+  <defs id="defs4157">
+    
+  </defs>
+  <g transform="translate(1,1)">
+    <path fill="url(#vd)" d="M 3,19 19,3 v 16 z" style="opacity:0.35;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" id="path4330"/>
+    <path fill="url(#vd)" style="fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 13,9 3,19 h 10 z" id="path4317"/>
+    <path fill="url(#vd)" id="path5952" d="m 6.5,3 v 5 h 1 V 6 h 2 v 2 h 1 V 3 h -1 v 2 h -2 V 3 Z m 5,0 1,2 1,-2 z" style="fill-opacity:1;stroke:none"/>
+  </g>
+</svg>

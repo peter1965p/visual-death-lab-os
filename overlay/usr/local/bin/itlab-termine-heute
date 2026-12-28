@@ -1,0 +1,21 @@
+#!/usr/bin/python3
+"""Heutige Termine aus Visual Death Mail als JSON für die Uhr in der Leiste. Liest nur."""
+import json
+import sqlite3
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+DB = Path.home() / ".local/share/visual-death-mail/mail.db"
+heute = date.today()
+von = int(datetime.combine(heute, time.min).timestamp())
+bis = int(datetime.combine(heute + timedelta(days=1), time.min).timestamp())
+termine = []
+try:
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=2)
+    for titel, beginn, ende, ganztag in db.execute(
+            "select titel, beginn, ende, ganztag from termine where beginn < ? and ende > ? order by ganztag desc, beginn", (bis, von)):
+        zeit = "ganztägig" if ganztag or beginn < von else datetime.fromtimestamp(beginn).strftime("%H:%M")
+        termine.append({"zeit": zeit, "titel": titel, "vorbei": not ganztag and ende < datetime.now().timestamp()})
+except sqlite3.Error:
+    pass  # VD Mail nicht eingerichtet: keine Termine
+print(json.dumps(termine, ensure_ascii=False))

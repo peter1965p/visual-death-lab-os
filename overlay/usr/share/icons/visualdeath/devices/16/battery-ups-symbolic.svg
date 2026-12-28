@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="vd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="16" y2="16"><stop offset="0.25" stop-color="#2f7df6"/><stop offset="0.75" stop-color="#ff8a1f"/></linearGradient></defs>
+    <defs>
+        
+    </defs>
+    <path fill="url(#vd)" d="m1.9999973 2.000001v11.999995h12.000014v-11.999995zm1 0.999999h10.000014v9.999996h-10.000014zm5.0000137 0-2.0169629 4 2.0169629 0.0169492v2.9830508l2-4.0000005h-2zm-4.0000137 5.98875v2.999996h1v-2.999996zm2 0v2.999996h1v-2.999996zm4.5000137 0c-0.82843 0-1.5 0.67157-1.5 1.499996 0 0.82843 0.67157 1.5 1.5 1.5s1.5-0.67157 1.5-1.5c0-0.828426-0.67157-1.499996-1.5-1.499996z"/>
+</svg>
