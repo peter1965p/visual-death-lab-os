@@ -15,7 +15,7 @@ if [ "$1" = "--zurueck" ]; then
 fi
 [ -e "$MARKE" ] && exit 0
 # das Programm muss installiert sein, sonst bleibt alles beim Alten
-[ -d "$HOME/Programme/visual-death-term/vdterm" ] || exit 0
+[ -d /usr/lib/visual-death-term/vdterm ] || [ -d "$HOME/Programme/visual-death-term/vdterm" ] || exit 0
 "$KW" --file kdeglobals --group General --key TerminalApplication visual-death-term
 "$KW" --file kdeglobals --group General --key TerminalService visual-death-term.desktop
 printf 'visual-death-term.desktop\n' > "$CFG/xdg-terminals.list"

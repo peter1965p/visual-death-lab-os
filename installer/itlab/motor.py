@@ -306,6 +306,7 @@ def reparieren(e: dict):
         if not (ZIEL / "home" / benutzer / "Programme" / programm_ordner(k)).exists():
             offen.append(k)
     nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer}) if offen and benutzer else []
+    nicht += paketquelle_einrichten()
     paru_einrichten()
     automatik_einschalten()
     markieren("fertig")
@@ -405,6 +406,7 @@ def umbauen(e: dict):
             nicht = eigene_programme({**e, "programme": offen, "benutzer": benutzer})
             if nicht:
                 log(f"Nicht eingerichtet: {', '.join(nicht)}")
+    paketquelle_einrichten()
     paru_einrichten()
     automatik_einschalten()
     schreiben("/etc/vdlab-umbau.txt", f"Umbau am {datum}. Schnappschüsse: *_vor_visual-death-lab_{datum} (btrfs).\n"
@@ -756,15 +758,13 @@ def eigene_programme(e: dict) -> list[str]:
         try:
             if kuerzel == "dbstudio":  # fertiges Paket aus dem Release, mit Prüfsumme
                 chroot("timeout", "1200", *als, "/usr/local/bin/itlab-dbstudio-einrichten")
-            elif kuerzel in ("vds", "fm"):  # Git-Klon, damit es sich selbst aktualisieren kann
+            elif kuerzel == "vds":  # Git-Klon, damit es sich selbst aktualisieren kann
                 tag = neuester_tag(repo)
                 if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
                     raise Abbruch("unerwartete Versionsbezeichnung")
                 ziel = f"/home/{e['benutzer']}/Programme/{ordner}"
                 chroot("timeout", "600", *als, "git", "clone", "--depth", "1", "--branch", tag, f"https://github.com/{repo}.git", ziel)
                 chroot("timeout", "900", *als, f"{ziel}/install.sh")
-                if kuerzel == "fm":  # fm ersetzt Dolphin als Standard für Ordner; Dolphin bleibt als „klassisch“ erhalten
-                    chroot(*als, "xdg-mime", "default", "fm.desktop", "inode/directory")
             elif kuerzel in ("vdnet", "phone", "firewall"):
                 tag = neuester_tag(repo)
                 if not re.fullmatch(r"v?[0-9][0-9A-Za-z.\-]*", tag):
@@ -792,7 +792,7 @@ def paketquelle_einrichten() -> list[str]:
         chroot("systemctl", "enable", "vd-zeit.timer")
     except Exception as f:  # noqa: BLE001
         log(f"Paketquelle: {f}")
-        return ["Visual Death Zeit, Handoff und Seite (Paketquelle)"]
+        return ["Visual Death Term, Dateien, Zeit, Handoff und Seite (Paketquelle)"]
     return []
 
 

@@ -97,16 +97,16 @@ def test_dienste_und_gruppen():
 
 
 def test_alle_visual_death_programme_sind_immer_dabei():
-    alle = ["dbstudio", "vds", "art", "route", "mail", "chat", "term", "beatstudio", "security", "haushalt", "vdnet", "phone", "firewall", "fm"]
+    alle = ["dbstudio", "vds", "art", "route", "mail", "chat", "beatstudio", "security", "haushalt", "vdnet", "phone", "firewall"]
     assert list(katalog.FEST) == alle
     e = motor.pruefen({**GUT, "programme": ["x"], "bereiche": ["gaming"]})
     assert e["programme"] == alle and e["bereiche"] == ["heimlab"]
     assert motor.programm_ordner("dbstudio") == "VisualDeathDBStudio" and motor.programm_ordner("vds") == "visual-death-studio" and motor.programm_ordner("art") == "visual-death-art"
 
 
-def test_fm_kommt_wie_studio_per_git_und_wird_standard_dateimanager():
-    import inspect
-    quelltext = inspect.getsource(motor.eigene_programme)
-    assert 'kuerzel in ("vds", "fm")' in quelltext
-    assert '"xdg-mime", "default", "fm.desktop", "inode/directory"' in quelltext
-    assert katalog.FEST["fm"] == ("Visual Death Dateien", "peter1965p/fm", "fm")
+def test_term_und_fm_sind_systempakete():
+    assert {"visualdeath-term", "visualdeath-fm"} <= set(katalog.PAKETQUELLE)
+    assert "fm" not in katalog.FEST and "term" not in katalog.FEST
+    w = __import__("pathlib").Path(__file__).resolve().parent.parent
+    assert "inode/directory=fm.desktop" in (w / "overlay/etc/xdg/mimeapps.list").read_text()
+

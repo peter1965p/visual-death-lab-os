@@ -21,6 +21,13 @@ for d in "$HIER"/pkgbuilds/*/; do
     rm -rf "$work" && mkdir -p "$work" && cp -r "$d". "$work"/
     (
         cd "$work"
+        # immer die neueste Version: sonst veraltet die Quelle (Weiterleitung statt GitHub-API)
+        url=$(sed -n 's/^url="\(.*\)"/\1/p' PKGBUILD)
+        if grep -qE 'releases/download|archive/refs/tags' PKGBUILD; then
+            neu=$(curl -sI "$url/releases/latest" | tr -d '\r' | sed -n 's#^[Ll]ocation: .*/tag/v##p')
+            [ -n "$neu" ] && sed -i "s/^pkgver=.*/pkgver=$neu/" PKGBUILD
+        fi
+        rm -f "$ZIEL/$name"-[0-9]*.pkg.tar.zst*
         # Prüfsumme der Quelle aus SHA256SUMS.txt des Releases übernehmen (die Programme veröffentlichen sie selbst)
         if grep -q '^sha256sums=(SKIP)' PKGBUILD && grep -q 'releases/download' PKGBUILD; then
             pkgver=$(sed -n 's/^pkgver=//p' PKGBUILD); url=$(sed -n 's/^url="\(.*\)"/\1/p' PKGBUILD)

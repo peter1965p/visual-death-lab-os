@@ -1,7 +1,8 @@
 #!/bin/sh
-# Startet Visual Death Term (liegt unter ~/Programme/visual-death-term). Fehlt es noch, hilft Konsole aus.
+# Startet Visual Death Term: eigene Kopie unter ~/Programme, sonst das Systempaket, notfalls Konsole.
 D="$HOME/Programme/visual-death-term"
 if [ -x "$D/venv/bin/python" ] && [ -d "$D/vdterm" ]; then
     PYTHONPATH="$D" exec "$D/venv/bin/python" -m vdterm "$@"
 fi
+[ -x /usr/bin/visual-death-term ] && exec /usr/bin/visual-death-term "$@"      # Systempaket aus der Visual-Death-Quelle
 exec konsole "$@"

@@ -1,0 +1,34 @@
+# Maintainer: Päffgen IT <noreply@users.noreply.github.com>
+pkgname=visualdeath-fm
+pkgver=1.2.1
+pkgrel=1
+pkgdesc="Visual Death Dateien – Dateimanager mit geteilter Ansicht, Terminal, Archiven und Projekt-Generator"
+arch=(any)
+url="https://github.com/peter1965p/fm"
+license=(GPL-3.0-or-later)
+depends=(python pyside6 python-pyte python-psutil)
+source=("fm-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+package() {
+    cd "$srcdir/fm-$pkgver"
+    install -Dm644 fm.py "$pkgdir/usr/lib/visual-death-fm/fm.py"
+    cp -r assets "$pkgdir/usr/lib/visual-death-fm/"
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/fm" <<'SH'
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/visual-death-fm/fm.py "$@"
+SH
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/fm.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Visual Death Dateien
+GenericName=Dateimanager
+Comment=Dateimanager mit geteilter Ansicht, Terminal, Archiven und Projekt-Generator
+Exec=fm %f
+Icon=visualdeath-dateien
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+DESKTOP
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

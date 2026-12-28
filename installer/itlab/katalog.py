@@ -28,18 +28,16 @@ FEST = {"dbstudio": ("Visual Death DB Studio", "peter1965p/pi-db-studio", "Visua
         "route": ("Visual Death Route", "peter1965p/visual-death-route", "visual-death-route"),
         "mail": ("Visual Death Mail", "peter1965p/visual-death-mail", "visual-death-mail"),
         "chat": ("Visual Death Chat", "peter1965p/visual-death-chat", "visual-death-chat"),
-        "term": ("Visual Death Term", "peter1965p/visual-death-term", "visual-death-term"),
         "beatstudio": ("Visual Death BeatStudio", "peter1965p/visual-death-beatstudio", "visual-death-beatstudio"),
         "security": ("Visual Death Security", "peter1965p/visual-death-security", "visual-death-security"),
         "haushalt": ("Visual Death Haushalt", "", "visual-death-haushalt"),
         "vdnet": ("Visual Death Net", "peter1965p/visual-death-net", "visual-death-net"),
         "phone": ("Visual Death Phone Agent", "peter1965p/visual-death-phone", "visual-death-phone"),
-        "firewall": ("Visual Death Firewall", "peter1965p/visual-death-firewall", "visual-death-firewall"),   # wird nicht scharf geschaltet
-        "fm": ("Visual Death Dateien", "peter1965p/fm", "fm")}   # Standard-Dateimanager (ersetzt Dolphin als Standard)
+        "firewall": ("Visual Death Firewall", "peter1965p/visual-death-firewall", "visual-death-firewall")}   # wird nicht scharf geschaltet
 
 
 # Aus der eigenen Paketquelle (auf R2); sie wird dabei fest eingetragen und hält diese Programme mit pacman aktuell
-PAKETQUELLE = "visualdeath-keyring visualdeath-zeit visualdeath-handoff visualdeath-seite".split()
+PAKETQUELLE = "visualdeath-keyring visualdeath-term visualdeath-fm visualdeath-zeit visualdeath-handoff visualdeath-seite".split()
 
 
 def pakete(bereiche) -> list[str]:
