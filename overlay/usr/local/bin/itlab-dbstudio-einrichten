@@ -28,7 +28,7 @@ Type=Application
 Name=Visual Death DB Studio
 Comment=Datenbanken verwalten – PostgreSQL, MySQL, SQLite und mehr
 Exec=$ZIEL/VisualDeathDBStudio
-Icon=accessories-database
+Icon=$ZIEL/_internal/dbstudio/icon.png
 Terminal=false
 Categories=Development;Database;
 DESK

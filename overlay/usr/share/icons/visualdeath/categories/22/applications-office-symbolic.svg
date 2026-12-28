@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 22 22"><defs><linearGradient id="vd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="22" y2="22"><stop offset="0.25" stop-color="#2f7df6"/><stop offset="0.75" stop-color="#ff8a1f"/></linearGradient></defs>
+  <defs>
+    
+  </defs>
+  <path fill="url(#vd)" d="M16 8h2v10h-2v1h3V7l-4-4h-2.593l1 1H14v.593l2 2z" style=""/>
+  <path fill="url(#vd)" fill-rule="evenodd" d="M6 16V9h6v5l-2 2zm5-6H7v5h2v-2h2z" clip-rule="evenodd" style=""/>
+  <path fill="url(#vd)" fill-rule="evenodd" d="M3 19V3h8l4 4v12zm7-15H4v14h10V8h-4z" clip-rule="evenodd" style=""/>
+</svg>

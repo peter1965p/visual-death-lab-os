@@ -34,18 +34,9 @@ PlasmoidItem {
         onFavoritesChanged: Plasmoid.configuration.favoriteApps = favorites
     }
     Kicker.AppsModel {
-        id: alleApps
-        autoPopulate: true
-        flat: true
-        sorted: true
-        showSeparators: false
-        showTopLevelItems: true
-        appletInterface: root
-    }
-    Kicker.AppsModel {
         id: kategorien
         autoPopulate: true
-        flat: false
+        flat: true
         sorted: true
         showSeparators: false
         showTopLevelItems: false
@@ -237,8 +228,8 @@ PlasmoidItem {
                         property int kategorie: -1
                         property int sektion: 0          // Startansicht, mit der Tastatur: 0 = Angeheftet, 1 = Empfohlen
                         property bool tastatur: false    // die Markierung kommt von den Pfeiltasten (die Maus hebt sie wieder auf)
-                        onAlleChanged: { alleRaster.currentIndex = -1; tastatur = false }
-                        onKategorieChanged: alleRaster.currentIndex = -1
+                        onAlleChanged: { alleRaster.currentIndex = -1; alleRaster.contentY = 0; tastatur = false }
+                        onKategorieChanged: { alleRaster.currentIndex = -1; alleRaster.contentY = 0 }
                         readonly property bool sucht: sucheFeld.text !== ""
 
                         // Suchergebnisse
@@ -339,7 +330,16 @@ PlasmoidItem {
                                 cellHeight: 98
                                 interactive: false
                                 model: angeheftet
-                                delegate: Kachel { modell: angeheftet; angeheftetModus: true }
+                                delegate: Kachel {
+                                    required property var model
+                                    required property int index
+                                    width: angeheftetRaster.cellWidth
+                                    height: angeheftetRaster.cellHeight
+                                    app: model
+                                    angeheftetModus: true
+                                    markiert: ansicht.tastatur && GridView.isCurrentItem
+                                    onGestartet: angeheftet.trigger(index, "", null)
+                                }
                             }
 
                             Text {
@@ -425,7 +425,7 @@ PlasmoidItem {
                                         id: chips
                                         spacing: 8
                                         Repeater {
-                                            model: [{ "name": "Alle", "nr": -1 }].concat(root.kategorienListe)
+                                            model: [{ "name": "Alle", "nr": -1 }].concat(root.gruppen.map((g, i) => ({ "name": g.name, "nr": i })))
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 height: 30
@@ -442,16 +442,85 @@ PlasmoidItem {
                                 }
                             }
 
-                            GridView {
+                            // alle Programme, nach Gruppen mit Überschrift, zum Scrollen
+                            Flickable {
                                 id: alleRaster
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
-                                cellWidth: Math.floor(width / 6)
-                                cellHeight: 98
-                                model: ansicht.kategorie < 0 ? alleApps : kategorien.modelForRow(ansicht.kategorie)
-                                delegate: Kachel { modell: alleRaster.model; angeheftetModus: false }
+                                boundsBehavior: Flickable.StopAtBounds
+                                contentHeight: abschnitte.implicitHeight
                                 ScrollBar.vertical: ScrollBar { }
+                                property int currentIndex: -1
+                                readonly property int spalten: 6
+                                readonly property var zeigen: ansicht.kategorie < 0 ? root.gruppen : root.gruppen.slice(ansicht.kategorie, ansicht.kategorie + 1)
+                                readonly property var flach: zeigen.reduce((l, g) => l.concat(g.apps), [])
+
+                                Column {
+                                    id: abschnitte
+                                    width: parent.width
+                                    spacing: 4
+                                    Repeater {
+                                        model: alleRaster.zeigen
+                                        delegate: Column {
+                                            id: abschnitt
+                                            required property var modelData
+                                            required property int index
+                                            readonly property int erster: alleRaster.zeigen.slice(0, index).reduce((n, g) => n + g.apps.length, 0)
+                                            width: abschnitte.width
+                                            Row {
+                                                spacing: 8
+                                                height: 30
+                                                Kirigami.Icon { source: abschnitt.modelData.symbol; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: abschnitt.modelData.name.toUpperCase()
+                                                    color: root.blau; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.5
+                                                }
+                                            }
+                                            Flow {
+                                                width: parent.width
+                                                Repeater {
+                                                    model: abschnitt.modelData.apps
+                                                    delegate: Kachel {
+                                                        required property var modelData
+                                                        required property int index
+                                                        readonly property int nummer: abschnitt.erster + index
+                                                        width: Math.floor(abschnitt.width / alleRaster.spalten)
+                                                        height: 98
+                                                        app: modelData
+                                                        markiert: ansicht.tastatur && alleRaster.currentIndex === nummer
+                                                        onMarkiertChanged: if (markiert) alleRaster.zeigeKachel(this)
+                                                        onGestartet: modelData.quelle.trigger(modelData.nr, "", null)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                function zeigeKachel(k) {
+                                    var y = k.mapToItem(abschnitte, 0, 0).y
+                                    if (y < contentY) contentY = Math.max(0, y - 30)
+                                    else if (y + k.height > contentY + height) contentY = y + k.height - height
+                                }
+                                // Zeilen über alle Gruppen hinweg, damit die Pfeiltasten auch an Überschriften vorbeikommen
+                                function wandern(richtung) {
+                                    var n = flach.length
+                                    if (n <= 0) return
+                                    if (currentIndex < 0) { currentIndex = 0; return }
+                                    if (richtung === "links") { currentIndex = Math.max(0, currentIndex - 1); return }
+                                    if (richtung === "rechts") { currentIndex = Math.min(n - 1, currentIndex + 1); return }
+                                    var zeilen = [], i = 0
+                                    zeigen.forEach(g => {
+                                        for (var r = 0; r < g.apps.length; r += spalten)
+                                            zeilen.push({ "von": i + r, "bis": i + Math.min(g.apps.length, r + spalten) - 1 })
+                                        i += g.apps.length
+                                    })
+                                    var z = zeilen.findIndex(x => currentIndex >= x.von && currentIndex <= x.bis)
+                                    var ziel = zeilen[z + (richtung === "runter" ? 1 : -1)]
+                                    if (ziel) currentIndex = Math.min(ziel.bis, ziel.von + currentIndex - zeilen[z].von)
+                                }
                             }
                         }
                     }
@@ -520,27 +589,72 @@ PlasmoidItem {
         }
     }
 
-    // Kategorien (Linux-Menüstruktur) für die Auswahl „Alle Programme“
-    property var kategorienListe: []
-    Connections {
-        target: kategorien
-        function onCountChanged() { root.kategorienNeu() }
+    // Gruppen für „Alle Programme“: Visual Death zuerst, dann die Kategorien mit kurzen Namen; Hilfe und Lernen sind eingeordnet
+    property var gruppen: []
+    readonly property var kurz: ({ "Büroprogramme": "Büro", "Lernprogramme": "Büro", "Dienstprogramme": "Werkzeuge", "Hilfe": "System",
+                                   "Einstellungen": "System", "Verschiedenes": "Sonstiges" })
+    readonly property var symbole: ({ "Büro": "office", "Werkzeuge": "utilities", "Entwicklung": "development", "Grafik": "graphics",
+                                      "Internet": "internet", "Multimedia": "multimedia", "System": "system", "Spiele": "games" })
+
+    Instantiator {
+        id: sammler
+        model: kategorien
+        delegate: Instantiator {
+            required property int index
+            required property string display     // „model“ ist hier die Eigenschaft des Instantiators selbst
+            readonly property string name: display
+            readonly property var quelle: kategorien.modelForRow(index)
+            model: quelle
+            delegate: QtObject {
+                required property int index
+                required property var model
+                readonly property var app: ({ "display": String(model.display), "decoration": model.decoration,
+                                              "favoriteId": String(model.favoriteId || ""), "nr": index })
+            }
+            onObjectAdded: Qt.callLater(root.gruppenNeu)
+            onObjectRemoved: Qt.callLater(root.gruppenNeu)
+        }
+        onObjectAdded: Qt.callLater(root.gruppenNeu)
+        onObjectRemoved: Qt.callLater(root.gruppenNeu)
     }
-    function kategorienNeu() {
-        var l = []
-        for (var i = 0; i < kategorien.count; i++)
-            l.push({ "name": kategorien.data(kategorien.index(i, 0), Qt.DisplayRole), "nr": i })
-        kategorienListe = l
+
+    function gruppenNeu() {
+        var nach = {}, gesehen = {}
+        for (var i = 0; i < sammler.count; i++) {
+            var k = sammler.objectAt(i)
+            if (!k) continue
+            for (var j = 0; j < k.count; j++) {
+                var o = k.objectAt(j)
+                if (!o || !o.app.display) continue
+                var a = Object.assign({ "quelle": k.quelle }, o.app)
+                // jeder Name nur einmal (alte Starter liegen oft doppelt herum); der mit „visual-death“ im Dateinamen gewinnt
+                var alt = gesehen[a.display]
+                if (alt) {
+                    if (/visual-death/i.test(a.favoriteId)) Object.assign(alt, a)
+                    continue
+                }
+                gesehen[a.display] = a
+                // „Visual Death“ sind die eigenen Programme; umbenannte Fremdprogramme (Calc, Editor …) bleiben in ihrer Kategorie
+                var eigen = /visual-?death|(^|:)(fm|itlab|db-studio|auto-update)/i.test(a.favoriteId)
+                var g = eigen ? "Visual Death" : (kurz[k.name] || k.name)
+                if (!nach[g]) nach[g] = []
+                nach[g].push(a)
+            }
+        }
+        var namen = Object.keys(nach).sort((a, b) => a === "Visual Death" ? -1 : b === "Visual Death" ? 1 : a.localeCompare(b))
+        gruppen = namen.map(n => ({ "name": n, "symbol": n === "Visual Death" ? "visualdeath-start" : "applications-" + (symbole[n] || "other") + "-symbolic",
+                                    "apps": nach[n].sort((a, b) => a.display.localeCompare(b.display)) }))
     }
-    Component.onCompleted: kategorienNeu()
+    Component.onCompleted: gruppenNeu()
 
     // Das Raster, in dem die Pfeiltasten gerade wandern
     function raster() {
-        return ansicht.alle ? alleRaster : (ansicht.sektion === 0 ? angeheftetRaster : empfohlen)
+        return ansicht.sektion === 0 ? angeheftetRaster : empfohlen
     }
 
     function navigieren(richtung) {
         ansicht.tastatur = true
+        if (ansicht.alle) { alleRaster.wandern(richtung); return }
         var g = raster()
         var n = g.count
         if (n <= 0) return
@@ -554,7 +668,7 @@ PlasmoidItem {
         } else if (richtung === "runter") {
             if (i + sp < n) {
                 i += sp
-            } else if (!ansicht.alle && ansicht.sektion === 0 && empfohlen.count > 0) {
+            } else if (ansicht.sektion === 0 && empfohlen.count > 0) {
                 // aus der letzten Zeile der angehefteten Programme nach „Empfohlen“
                 ansicht.sektion = 1
                 empfohlen.currentIndex = Math.min(empfohlen.count - 1, (i % sp) >= sp / 2 ? 1 : 0)
@@ -566,7 +680,7 @@ PlasmoidItem {
         } else if (richtung === "hoch") {
             if (i - sp >= 0) {
                 i -= sp
-            } else if (!ansicht.alle && ansicht.sektion === 1 && angeheftetRaster.count > 0) {
+            } else if (ansicht.sektion === 1 && angeheftetRaster.count > 0) {
                 var zeilen = Math.ceil(angeheftetRaster.count / 6)
                 ansicht.sektion = 0
                 angeheftetRaster.currentIndex = Math.min(angeheftetRaster.count - 1, (zeilen - 1) * 6 + (i % 2) * 3)
@@ -581,9 +695,9 @@ PlasmoidItem {
     }
 
     function rasterStarten() {
-        var g = raster()
+        var g = ansicht.alle ? alleRaster : raster()
         if (g.currentIndex < 0) return
-        if (ansicht.alle) alleRaster.model.trigger(g.currentIndex, "", null)
+        if (ansicht.alle) { var a = alleRaster.flach[g.currentIndex]; if (!a) return; a.quelle.trigger(a.nr, "", null) }
         else if (ansicht.sektion === 0) angeheftet.trigger(g.currentIndex, "", null)
         else zuletzt.trigger(g.currentIndex, "", null)
         dash.visible = false
@@ -598,14 +712,10 @@ PlasmoidItem {
     // Eine Programmkachel (Symbol + Name); Rechtsklick: anheften/lösen
     component Kachel: Item {
         id: kachel
-        required property var model
-        required property int index
-        property var modell
+        property var app
         property bool angeheftetModus: false
-        width: GridView.view.cellWidth
-        height: GridView.view.cellHeight
-
-        readonly property bool markiert: ansicht.tastatur && GridView.isCurrentItem
+        property bool markiert: false
+        signal gestartet()
 
         Rectangle {
             anchors.fill: parent
@@ -622,12 +732,12 @@ PlasmoidItem {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
-                    source: kachel.model.decoration
+                    source: kachel.app.decoration
                 }
                 Text {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    text: String(kachel.model.display).replace(/^Visual Death /, "")
+                    text: String(kachel.app.display).replace(/^Visual Death /, "")
                     color: root.text
                     font.pixelSize: 12
                     horizontalAlignment: Text.AlignHCenter
@@ -645,11 +755,11 @@ PlasmoidItem {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: (maus) => {
                     if (maus.button === Qt.RightButton) {
-                        menue.favId = kachel.model.favoriteId || ""
+                        menue.favId = kachel.app.favoriteId || ""
                         menue.istAngeheftet = kachel.angeheftetModus
                         menue.popup()
                     } else {
-                        kachel.modell.trigger(kachel.index, "", null)
+                        kachel.gestartet()
                         dash.visible = false
                     }
                 }

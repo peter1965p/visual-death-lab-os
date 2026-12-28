@@ -9,7 +9,7 @@ QUELLE = Path("/usr/share/icons/breeze-dark")
 ZIEL = Path(__file__).resolve().parent.parent / "overlay/usr/share/icons/visualdeath"
 MUSTER = re.compile(r"^(klipper|edit-paste|audio-volume|audio-headphones|audio-headset|microphone-sensitivity|network-wired|network-wireless|"
                     r"network-offline|network-mobile|video-display-brightness|brightness-|device-notifier|user-desktop|battery|bluetooth|"
-                    r"preferences-system-bluetooth|input-keyboard|media-removable|drive-removable)")
+                    r"preferences-system-bluetooth|input-keyboard|media-removable|drive-removable|applications-(office|utilities|development|graphics|internet|multimedia|system|games|education|other)(-symbolic)?$)")
 VERLAUF = ('<defs><linearGradient id="vd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{m}" y2="{m}">'
            '<stop offset="0.25" stop-color="#2f7df6"/><stop offset="0.75" stop-color="#ff8a1f"/></linearGradient></defs>')
 
@@ -38,7 +38,7 @@ def faerben(svg: str) -> str:
 shutil.rmtree(ZIEL, ignore_errors=True)
 ordner = set()
 for datei in sorted(QUELLE.glob("*/*/*.svg")):
-    if not MUSTER.match(datei.stem) or datei.parts[-2] not in ("16", "22", "24", "32"):
+    if not MUSTER.match(datei.stem) or not (datei.parts[-2] in ("16", "22", "24", "32") or (datei.stem.startswith("applications-") and datei.parts[-2].isdigit())):
         continue
     text = datei.resolve().read_text()
     if "ColorScheme-Text" not in text:
