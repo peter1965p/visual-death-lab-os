@@ -39,8 +39,12 @@ except a.GreetdFehler as f:
 p = Path(tempfile.mkdtemp())
 (p / "passwd").write_text("root:x:0:0::/root:/bin/bash\nanna:x:1000:1000:Anna A,,,:/home/anna:/bin/bash\nnobody:x:65534:65534::/:/usr/bin/nologin\n")
 assert a.benutzerliste(str(p / "passwd")) == [("anna", "Anna A")]
-(p / "plasma.desktop").write_text("[Desktop Entry]\nName=Plasma (Wayland)\nName[de]=x\nExec=/usr/bin/start --a\nDesktopNames=KDE\n")
-assert a.sitzungen(str(p)) == [("Plasma (Wayland)", ["/usr/bin/start", "--a"], ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=KDE", "XDG_SESSION_DESKTOP=KDE"])]
+(p / "plasma.desktop").write_text("[Desktop Entry]\nName=Plasma (Wayland)\nName[de]=x\nExec=/usr/bin/env --a\nDesktopNames=KDE\n")
+(p / "aaa.desktop").write_text("[Desktop Entry]\nName=Anderer\nExec=/usr/bin/true\n[Desktop Action x]\nExec=falsch\n")
+(p / "weg.desktop").write_text("[Desktop Entry]\nName=Weg\nExec=gibt-es-nicht\n")
+(p / "kaputt.desktop").write_text('[Desktop Entry]\nName=Kaputt\nExec=a "b\n')
+assert [(n, b) for n, b, _ in a.sitzungen(str(p), str(p / "x"))] == [("Plasma", ["/usr/bin/env", "--a"]), ("Anderer", ["/usr/bin/true"])]
+assert a.sitzungen(str(p), str(p / "x"))[:1] == [("Plasma", ["/usr/bin/env", "--a"], ["XDG_SESSION_TYPE=wayland", "XDG_CURRENT_DESKTOP=KDE", "XDG_SESSION_DESKTOP=KDE"])]
 
 app = QApplication([])
 f = a.Anmeldung(None, [("anna", "Anna A")], a.sitzungen(str(p)))
@@ -48,6 +52,17 @@ f.resize(1280, 720)
 assert not f.grab().isNull() and f.name.text() == "Anna A" and not f.pinguin.isNull()
 f.kennwort.setText("x"); f.los()
 assert f.laeuft and f.kennwort.text() == ""
+
+# Wahl der Oberfläche: läuft über alle Bildschirme mit und wird je Benutzer gemerkt
+from PyQt6.QtCore import QRect
+a.GEMERKT = p / "zuletzt.json"
+b = a.Buehne(lambda: a.Anmeldung(None, [("anna", "Anna A")], a.sitzungen(str(p), str(p / "x"))), [QRect(0, 0, 800, 600), QRect(800, 0, 800, 600)])
+b.anmeldungen[1].knoepfe.button(1).click()
+assert b.anmeldungen[0].oberflaeche.currentText() == "Anderer" and b.anmeldungen[0].knoepfe.checkedId() == 1
+a.merken("anna", "Anderer")
+assert a.Anmeldung(None, [("anna", "Anna A")], a.sitzungen(str(p), str(p / "x"))).oberflaeche.currentText() == "Anderer"
+a.GEMERKT.write_text("kaputt")
+assert a.Anmeldung(None, [("anna", "Anna A")], a.sitzungen(str(p), str(p / "x"))).oberflaeche.currentText() == "Plasma"
 print("ok")
 '''
 

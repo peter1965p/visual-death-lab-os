@@ -7,6 +7,7 @@ import json
 import math
 import os
 import shlex
+import shutil
 import socket
 import struct
 import subprocess
@@ -17,12 +18,13 @@ from pathlib import Path
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QLinearGradient, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QButtonGroup, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 ORANGE, BLAU, VIOLETT, GRUND = "#f5a623", "#5aa0e6", "#b57bee", "#1a1c22"
 HIER = Path(__file__).resolve().parent
 LOGOS = [HIER.parent / "logo-hell.png", *(p / "homelab/web/logo-hell.png" for p in HIER.parents)]
 PINGUINE = [HIER / "pinguin.jpg", HIER.parent / "wuerfel/pinguin.jpg"]
+GEMERKT = Path("/var/lib/itlab-anmeldung/zuletzt.json")  # {Benutzer: Oberfläche}, gehört dem Benutzer „greeter“
 SPALTE = 400  # Breite der Anmeldespalte links, damit der Pinguin rechts frei bleibt
 
 
@@ -81,16 +83,60 @@ def benutzerliste(passwd: str = "/etc/passwd") -> list[tuple[str, str]]:
     return liste
 
 
-def sitzungen(ordner: str = "/usr/share/wayland-sessions") -> list[tuple[str, list[str], list[str]]]:
-    """(Name, Befehl, Umgebung) der installierten Oberflächen, Plasma zuerst."""
+def desktopdatei(datei: Path) -> dict[str, str]:
+    """Nur der Abschnitt [Desktop Entry]; spätere Abschnitte haben eigene Exec-Zeilen."""
+    werte, drin = {}, False
+    for z in datei.read_text(errors="replace").splitlines():
+        z = z.strip()
+        if z.startswith("["):
+            drin = z == "[Desktop Entry]"
+        elif drin and "=" in z and not z.startswith("#"):
+            schluessel, wert = z.split("=", 1)
+            werte.setdefault(schluessel.strip(), wert.strip())
+    return werte
+
+
+def sitzungen(ordner: str = "/usr/share/wayland-sessions", xordner: str = "/usr/share/xsessions") -> list[tuple[str, list[str], list[str]]]:
+    """(Name, Befehl, Umgebung) aller installierten Oberflächen, Plasma zuerst. X11 nur, wenn startx da ist."""
     liste = []
-    for datei in sorted(Path(ordner).glob("*.desktop")):
-        werte = dict(z.split("=", 1) for z in datei.read_text(errors="replace").splitlines() if "=" in z and "[" not in z.split("=")[0])
-        if werte.get("Exec"):
+    for pfad, art in ((ordner, "wayland"), (xordner, "x11")):
+        if art == "x11" and not shutil.which("startx"):
+            continue
+        for datei in sorted(Path(pfad).glob("*.desktop")):
+            try:
+                werte = desktopdatei(datei)
+                befehl = shlex.split(werte.get("Exec", ""))
+            except (OSError, ValueError):
+                continue  # eine kaputte Datei darf die Anmeldung nicht verhindern
+            if not befehl or "true" in (werte.get("Hidden"), werte.get("NoDisplay")):
+                continue
+            if not shutil.which(werte.get("TryExec") or befehl[0]):
+                continue  # deinstalliert, Eintrag übrig geblieben
+            if art == "x11":
+                befehl = ["startx", "/usr/bin/env", *befehl]
             desktop = werte.get("DesktopNames", datei.stem).strip(";").replace(";", ":")
-            umgebung = ["XDG_SESSION_TYPE=wayland", f"XDG_CURRENT_DESKTOP={desktop}", f"XDG_SESSION_DESKTOP={desktop}"]
-            liste.append((werte.get("Name", datei.stem), shlex.split(werte["Exec"]), umgebung))
+            umgebung = [f"XDG_SESSION_TYPE={art}", f"XDG_CURRENT_DESKTOP={desktop}", f"XDG_SESSION_DESKTOP={desktop}"]
+            name = werte.get("Name", datei.stem).replace(" (Wayland)", "").replace(" (X11)", "")
+            liste.append((name + (" (X11)" if art == "x11" else ""), befehl, umgebung))
     return sorted(liste, key=lambda s: "plasma" not in s[0].lower())
+
+
+def zuletzt() -> dict[str, str]:
+    try:
+        d = json.loads(GEMERKT.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def merken(benutzer: str, oberflaeche: str):
+    """Fehler sind egal: Merken ist Beiwerk und darf die Anmeldung nie aufhalten."""
+    try:
+        neu = GEMERKT.with_suffix(".neu")
+        neu.write_text(json.dumps({**zuletzt(), benutzer: oberflaeche}, ensure_ascii=False))
+        neu.replace(GEMERKT)
+    except OSError:
+        pass
 
 
 def farbe_bei(x: float) -> QColor:
@@ -166,6 +212,7 @@ class Anmeldung(QWidget):
             QComboBox {{ height: 34px; border-radius: 17px; min-width: 150px; }}
             QComboBox QAbstractItemView {{ background: #23252d; selection-background-color: {BLAU}; }}
             QPushButton {{ background: rgba(20,22,28,0.80); border: 1px solid #565b6b; border-radius: 17px; height: 34px; padding: 0 18px; }}
+            QPushButton:checked {{ border: 2px solid {ORANGE}; color: {ORANGE}; }}
             QPushButton:hover {{ border-color: {ORANGE}; color: {ORANGE}; }}
         """)
         self.uhr = self.zeile(88, "#ffffff", QFont.Weight.Light)
@@ -186,6 +233,25 @@ class Anmeldung(QWidget):
         self.oberflaeche = QComboBox()
         for n, *_ in self.oberflaechen:
             self.oberflaeche.addItem(n)
+        # Bis sechs Oberflächen als Knöpfe unter dem Kennwort, darüber als Liste
+        self.wahl = QWidget()
+        gitter = QGridLayout(self.wahl)
+        gitter.setContentsMargins(0, 0, 0, 0)
+        gitter.setSpacing(8)
+        self.knoepfe = QButtonGroup(self)
+        alsknoepfe = 1 < len(self.oberflaechen) <= 6
+        if alsknoepfe:
+            breit = max(len(n) for n, *_ in self.oberflaechen) > 20
+            for i, (n, *_) in enumerate(self.oberflaechen):
+                k = QPushButton(n, checkable=True)
+                k.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # Klick lässt den Schreibzeiger im Kennwortfeld
+                self.knoepfe.addButton(k, i)
+                gitter.addWidget(k, i if breit else i // 2, 0 if breit else i % 2)
+            self.knoepfe.idClicked.connect(self.oberflaeche.setCurrentIndex)
+        elif len(self.oberflaechen) > 6:
+            gitter.addWidget(self.oberflaeche)
+        self.oberflaeche.setVisible(len(self.oberflaechen) > 6)
+        self.oberflaeche.currentIndexChanged.connect(self.oberflaeche_gewaehlt)
         marke = QLabel(alignment=Qt.AlignmentFlag.AlignHCenter)
         logo = next((p for p in LOGOS if p.is_file()), None)
         if logo:
@@ -200,7 +266,7 @@ class Anmeldung(QWidget):
         for w in (self.uhr, self.datum):
             mitte.addWidget(w)
         mitte.addStretch(1)
-        for w in (self.ring, self.name, self.wer, self.kennwort, self.punkte, self.meldung):
+        for w in (self.ring, self.name, self.wer, self.kennwort, self.wahl, self.punkte, self.meldung):
             mitte.addWidget(w, alignment=Qt.AlignmentFlag.AlignHCenter)
         mitte.addStretch(2)
         mitte.addWidget(marke)
@@ -208,7 +274,6 @@ class Anmeldung(QWidget):
 
         knoepfe = QHBoxLayout()
         knoepfe.addStretch()
-        knoepfe.addWidget(self.oberflaeche)
         for titel, befehl in (("⟳ Neustart", "reboot"), ("⏻ Ausschalten", "poweroff")):
             k = QPushButton(titel)
             k.clicked.connect(lambda _, b=befehl: self.pfad and subprocess.Popen(["systemctl", b]))
@@ -240,6 +305,13 @@ class Anmeldung(QWidget):
         self.name.setText(voll)
         self.ring.zeichen = voll[:1].upper()
         self.meldung.setText("")
+        i = self.oberflaeche.findText(zuletzt().get(self.wer.currentData(), ""))
+        self.oberflaeche.setCurrentIndex(max(0, i))
+        self.oberflaeche_gewaehlt(max(0, i))
+
+    def oberflaeche_gewaehlt(self, i: int):
+        if k := self.knoepfe.button(i):
+            k.setChecked(True)
 
     def uhr_stellen(self):
         jetzt = time.localtime()
@@ -283,7 +355,7 @@ class Anmeldung(QWidget):
             a.meldung.setText("")
             a.laeuft = a.punkte.sichtbar = True
         login = self.wer.currentData()
-        _, befehl, umgebung = self.oberflaechen[self.oberflaeche.currentIndex()]
+        gewaehlt, befehl, umgebung = self.oberflaechen[self.oberflaeche.currentIndex()]
         if not self.pfad:
             QTimer.singleShot(2500, lambda: self.fertig.emit("Nur Vorschau – es wird nichts angemeldet."))
             return
@@ -291,6 +363,7 @@ class Anmeldung(QWidget):
         def arbeit():
             try:
                 anmelden(self.pfad, login, kennwort, befehl, umgebung)
+                merken(login, gewaehlt)
                 self.fertig.emit("")
             except (GreetdFehler, OSError, ValueError, KeyError) as f:
                 self.fertig.emit(str(f))
@@ -328,6 +401,7 @@ class Buehne(QWidget):
             a.andere = [b for b in self.anmeldungen if b is not a]
             a.kennwort.textEdited.connect(lambda text, von=a: [b.kennwort.setText(text) for b in von.andere])
             a.wer.currentIndexChanged.connect(lambda i, von=a: [b.wer.setCurrentIndex(i) for b in von.andere])
+            a.oberflaeche.currentIndexChanged.connect(lambda i, von=a: [b.oberflaeche.setCurrentIndex(i) for b in von.andere])
 
 
 def main():
