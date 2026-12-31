@@ -3,6 +3,7 @@
 MARKE="${XDG_CONFIG_HOME:-$HOME/.config}/itlab-look-gesetzt"
 [ -e "$MARKE" ] && exit 0
 plasma-apply-colorscheme BreezeDark >/dev/null 2>&1
+kwriteconfig6 --file ksplashrc --group KSplash --key Theme eu.visualdeath.splash
 for _ in $(seq 20); do
     sleep 2
     if plasma-apply-wallpaperimage /usr/share/wallpapers/ITLab.png >/dev/null 2>&1; then

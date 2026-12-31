@@ -4,6 +4,7 @@ set -u
 [ -r /etc/vconsole.conf ] && . /etc/vconsole.conf
 export XKB_DEFAULT_LAYOUT="${XKBLAYOUT:-de}"       # sonst gilt am Kennwortfeld die US-Belegung
 export WLR_RENDERER_ALLOW_SOFTWARE=1               # virtuelle Maschinen ohne 3D
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1       # sonst malt Qt bei mehreren Bildschirmen einen Fensterrahmen
 export XCURSOR_THEME=capitaine-cursors-light XCURSOR_SIZE=36
 export ITLAB_ANGEMELDET="${XDG_RUNTIME_DIR:-/tmp}/itlab-angemeldet"
 rm -f "$ITLAB_ANGEMELDET"

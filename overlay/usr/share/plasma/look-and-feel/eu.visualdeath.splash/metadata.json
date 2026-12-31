@@ -1,0 +1,4 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": { "Id": "eu.visualdeath.splash", "Name": "Visual Death", "Description": "Animierter Startbildschirm von Visual Death OS", "Version": "1.0" }
+}
