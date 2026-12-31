@@ -2,7 +2,10 @@
 # Einmal je Benutzer: Visual-Death-Aussehen setzen, sobald Plasma bereit ist (Leiste unten, HomeNet festgepinnt).
 MARKE="${XDG_CONFIG_HOME:-$HOME/.config}/itlab-look-gesetzt"
 [ -e "$MARKE" ] && exit 0
-plasma-apply-colorscheme BreezeDark >/dev/null 2>&1
+plasma-apply-colorscheme ITLabDunkel >/dev/null 2>&1
+for p in LookAndFeelPackage:desktop DefaultDarkLookAndFeel:desktop DefaultLightLookAndFeel:light; do
+    kwriteconfig6 --file kdeglobals --group KDE --key "${p%:*}" "eu.visualdeath.${p#*:}"
+done
 kwriteconfig6 --file ksplashrc --group KSplash --key Theme eu.visualdeath.splash
 for _ in $(seq 20); do
     sleep 2

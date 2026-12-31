@@ -1,9 +1,11 @@
 [General]
-ColorScheme=BreezeDark
+ColorScheme=ITLabDunkel
 
 [Icons]
 Theme=visualdeath
 
 [KDE]
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=eu.visualdeath.desktop
+DefaultDarkLookAndFeel=eu.visualdeath.desktop
+DefaultLightLookAndFeel=eu.visualdeath.light
 AnimationDurationFactor=0.25

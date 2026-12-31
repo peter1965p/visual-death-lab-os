@@ -1,0 +1,8 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Id": "eu.visualdeath.desktop",
+    "Name": "VD Dunkel",
+    "Version": "1.0"
+  }
+}
